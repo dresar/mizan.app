@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:portal": "cd portal && npm run build",
-    "build:all": "npm run build && npm run build:portal",
+    "build:all": "npm run build",
     "start": "next start",
     "lint": "eslint"
   },

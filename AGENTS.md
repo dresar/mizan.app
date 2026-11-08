@@ -10,28 +10,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # 🤖 Mizan Apps — Agent Instructions & Boundaries
 
-## 1. Domain Separation (STRICT)
-- **`mizan.agentai.my.id` (Mizan Internal)**:
-  - Source: `app/` (Next.js 16, exported to `gobackend/web/`).
+## 1. Mizan Dedicated Architecture
+- **Sistem Mizan Pesantren**:
+  - Source: `app/` (Next.js 16 static export di `gobackend/web/`).
+  - Core Backend: `gobackend/` (Go Fiber v2).
   - Roles: `SUPER_ADMIN`, `PENGASUHAN`, `GURU`, `SATPAM`, `ORTU`.
-  - Routes: `/admin/*`, `/bk/*`, `/guru/*`, `/satpam`, `/ortu/*`, `/login`.
-  - NEVER redirect to `agentai.my.id` except for `/admin-cms`.
-- **`agentai.my.id` (Portal Publik & CMS)**:
-  - Source: `portal/` (Vite React SPA, built to `gobackend/web_public/`).
-  - Roles: `adminwebsite`, `author`/`penulis`, `santri`/PSB.
-  - Routes: `/`, `/berita/*`, `/galeri`, `/fasilitas`, `/psb/*`, `/admin-cms`, `/author/*`.
-  - Mizan routes (`/admin/*`, `/bk/*`, `/guru/*`, `/satpam`, `/ortu/*`) accessed here are 302 redirected to `https://mizan.agentai.my.id/...`.
+  - Routes: `/admin/*`, `/bk/*`, `/guru/*`, `/satpam`, `/ortu/*`, `/login`, `/share/*`.
+  - Zero dual-host branching or cross-domain redirects. Server serves Mizan directly across all hostnames.
 
 ## 2. Build & Resource Constraints (VPS cgroup 4GB RAM)
 - **Next.js Static Export**: Always build with Webpack & 1 CPU thread to prevent cgroup OOM kills:
   `NEXT_CPU_COUNT=1 NODE_OPTIONS="--max-old-space-size=768" npx next build --webpack`
 - After build, copy export to Go server:
   `cp -r out/* gobackend/web/`
-- **Portal Vite Build**:
-  `cd portal && npm run build` (outputs directly to `gobackend/web_public/`)
 - **Go Server Binary**:
   `cd gobackend && go build -o mizan-server ./cmd/server`
-  Restart: `kill $(pgrep -f "mizan-server" | head -n 1)` (auto-restarted by `scripts/run-server.sh`)
+  Restart: `kill $(pgrep -f "mizan-server" | head -n 1)`
 
 ## 3. Code Standards
 - **Zero Comments (NOKOMEN)** in Go, TypeScript, and TSX files.

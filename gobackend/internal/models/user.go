@@ -8,7 +8,6 @@ const (
 	RoleGuru         Role = "GURU"
 	RoleOrtu         Role = "ORTU"
 	RoleSatpam       Role = "SATPAM"
-	RoleAdminWebsite Role = "adminwebsite"
 )
 
 type UserProfile struct {

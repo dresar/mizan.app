@@ -1,5 +1,681 @@
 [
   {
+    "id": "log_1794143627249_59",
+    "timestamp": "2026-11-08T20:13:47+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (6ms)",
+    "details": {
+      "duration_ms": 6,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794143624035_58",
+    "timestamp": "2026-11-08T20:13:44+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (1ms)",
+    "details": {
+      "duration_ms": 1,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794143619868_57",
+    "timestamp": "2026-11-08T20:13:39+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (1ms)",
+    "details": {
+      "duration_ms": 1,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794143616960_56",
+    "timestamp": "2026-11-08T20:13:36+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (1ms)",
+    "details": {
+      "duration_ms": 1,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794143613184_55",
+    "timestamp": "2026-11-08T20:13:33+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (3ms)",
+    "details": {
+      "duration_ms": 3,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794143592521_54",
+    "timestamp": "2026-11-08T20:13:12+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794143574701_53",
+    "timestamp": "2026-11-08T20:12:54+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794141020009_62",
+    "timestamp": "2026-11-08T19:30:20+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/.env",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/.env (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/.env",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794136464103_90",
+    "timestamp": "2026-11-08T18:14:24+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/.env",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/.env (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/sendgrid",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794132851603_89",
+    "timestamp": "2026-11-08T17:14:11+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (1ms)",
+    "details": {
+      "duration_ms": 1,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132851576_88",
+    "timestamp": "2026-11-08T17:14:11+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (6ms)",
+    "details": {
+      "duration_ms": 6,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132851542_87",
+    "timestamp": "2026-11-08T17:14:11+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (3ms)",
+    "details": {
+      "duration_ms": 3,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132851513_86",
+    "timestamp": "2026-11-08T17:14:11+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (2ms)",
+    "details": {
+      "duration_ms": 2,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132851491_85",
+    "timestamp": "2026-11-08T17:14:11+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (3ms)",
+    "details": {
+      "duration_ms": 3,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132847512_84",
+    "timestamp": "2026-11-08T17:14:07+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (1ms)",
+    "details": {
+      "duration_ms": 1,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132847488_83",
+    "timestamp": "2026-11-08T17:14:07+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (4ms)",
+    "details": {
+      "duration_ms": 4,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132847462_82",
+    "timestamp": "2026-11-08T17:14:07+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (2ms)",
+    "details": {
+      "duration_ms": 2,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132847435_81",
+    "timestamp": "2026-11-08T17:14:07+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (3ms)",
+    "details": {
+      "duration_ms": 3,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132847409_80",
+    "timestamp": "2026-11-08T17:14:07+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (6ms)",
+    "details": {
+      "duration_ms": 6,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132840326_79",
+    "timestamp": "2026-11-08T17:14:00+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (18ms)",
+    "details": {
+      "duration_ms": 18,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794132825742_78",
+    "timestamp": "2026-11-08T17:13:45+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794125570982_77",
+    "timestamp": "2026-11-08T15:12:50+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/.env",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/.env (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/.env",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794112590700_76",
+    "timestamp": "2026-11-08T11:36:30+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794095779637_75",
+    "timestamp": "2026-11-08T06:56:19+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/health",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/health (3ms)",
+    "details": {
+      "duration_ms": 3,
+      "error": "",
+      "method": "GET",
+      "path": "/api/health",
+      "status": 401,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794095772655_74",
+    "timestamp": "2026-11-08T06:56:12+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794095757193_73",
+    "timestamp": "2026-11-08T06:55:57+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794086497985_72",
+    "timestamp": "2026-11-08T04:21:37+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/health",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/health (2ms)",
+    "details": {
+      "duration_ms": 2,
+      "error": "",
+      "method": "GET",
+      "path": "/api/health",
+      "status": 401,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794084940592_71",
+    "timestamp": "2026-11-08T03:55:40+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/health",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/health (1ms)",
+    "details": {
+      "duration_ms": 1,
+      "error": "",
+      "method": "GET",
+      "path": "/api/health",
+      "status": 401,
+      "user_agent": "curl/8.14.1"
+    }
+  },
+  {
+    "id": "log_1794084933981_70",
+    "timestamp": "2026-11-08T03:55:33+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794084891139_69",
+    "timestamp": "2026-11-08T03:54:51+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1794066436847_70",
+    "timestamp": "2026-11-07T22:47:16+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/core/seragam",
+    "actor": {
+      "id": "user-bk-ramadhani",
+      "name": "ramadhani",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/core/seragam (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/core/seragam",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794066432648_69",
+    "timestamp": "2026-11-07T22:47:12+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/core/whatsapp-templates",
+    "actor": {
+      "id": "user-bk-ramadhani",
+      "name": "ramadhani",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/core/seragamation-flow8",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794066428378_68",
+    "timestamp": "2026-11-07T22:47:08+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/core/whatsapp-templates",
+    "actor": {
+      "id": "user-bk-ramadhani",
+      "name": "ramadhani",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/core/seragamation-flow8",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794066426114_67",
+    "timestamp": "2026-11-07T22:47:06+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/core/whatsapp-templates",
+    "actor": {
+      "id": "user-bk-ramadhani",
+      "name": "ramadhani",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/core/seragamation-flow8",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1794066424807_69",
+    "timestamp": "2026-11-07T22:47:04+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/core/whatsapp-templates",
+    "actor": {
+      "id": "user-bk-ramadhani",
+      "name": "ramadhani",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/core/seragamation-flow8",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36"
+    }
+  },
+  {
     "id": "log_1794063734520_68",
     "timestamp": "2026-11-07T22:02:14+07:00",
     "level": "INFO",
@@ -453,936 +1129,6 @@
       "path": "/api/core/whatsapp-templates",
       "status": 401,
       "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794056979222_187",
-    "timestamp": "2026-11-07T20:09:39+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (18ms)",
-    "details": {
-      "duration_ms": 18,
-      "error": "",
-      "method": "GETT",
-      "path": "/logintth/login",
-      "status": 200,
-      "user_agent": "curl/8.14.1"
-    }
-  },
-  {
-    "id": "log_1794056974599_186",
-    "timestamp": "2026-11-07T20:09:34+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (102ms)",
-    "details": {
-      "duration_ms": 102,
-      "error": "",
-      "method": "GETT",
-      "path": "/logoutth/login",
-      "status": 200,
-      "user_agent": "curl/8.14.1"
-    }
-  },
-  {
-    "id": "log_1794056970276_185",
-    "timestamp": "2026-11-07T20:09:30+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (15ms)",
-    "details": {
-      "duration_ms": 15,
-      "error": "",
-      "method": "GETT",
-      "path": "/logintth/login",
-      "status": 200,
-      "user_agent": "curl/8.14.1"
-    }
-  },
-  {
-    "id": "log_1794056966120_184",
-    "timestamp": "2026-11-07T20:09:26+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (151ms)",
-    "details": {
-      "duration_ms": 151,
-      "error": "",
-      "method": "POST",
-      "path": "/api/auth/login",
-      "status": 200,
-      "user_agent": "curl/8.14.1"
-    }
-  },
-  {
-    "id": "log_1794055252625_183",
-    "timestamp": "2026-11-07T19:40:52+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/spp",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794055252620_182",
-    "timestamp": "2026-11-07T19:40:52+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/manifest.jsond/keuangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794055250634_181",
-    "timestamp": "2026-11-07T19:40:50+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/generic/websiteSettings",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/generic/websiteSettings (3ms)",
-    "details": {
-      "duration_ms": 3,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/kesehataneSettings",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794055250632_180",
-    "timestamp": "2026-11-07T19:40:50+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/stats",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/stats (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/stats",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794055249317_179",
-    "timestamp": "2026-11-07T19:40:49+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/keuangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794055249316_178",
-    "timestamp": "2026-11-07T19:40:49+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/statsspp",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794054016203_420",
-    "timestamp": "2026-11-07T19:20:16+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1794054014106_419",
-    "timestamp": "2026-11-07T19:20:14+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1794054013113_418",
-    "timestamp": "2026-11-07T19:20:13+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1794053541012_417",
-    "timestamp": "2026-11-07T19:12:21+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/spp",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053541007_416",
-    "timestamp": "2026-11-07T19:12:21+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/keuangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053539595_415",
-    "timestamp": "2026-11-07T19:12:19+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/stats",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/stats (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/stats",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053539591_414",
-    "timestamp": "2026-11-07T19:12:19+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/generic/websiteSettings",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/generic/websiteSettings (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/kesehataneSettings",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053535241_413",
-    "timestamp": "2026-11-07T19:12:15+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/statskeuangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053535236_412",
-    "timestamp": "2026-11-07T19:12:15+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/guru/profiling/cat",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053533562_411",
-    "timestamp": "2026-11-07T19:12:13+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/generic/websiteSettings",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/generic/websiteSettings (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/tahfidzaneSettings",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053533557_410",
-    "timestamp": "2026-11-07T19:12:13+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/stats",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/stats (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/stats",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053529095_409",
-    "timestamp": "2026-11-07T19:12:09+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/statsspp",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053529090_408",
-    "timestamp": "2026-11-07T19:12:09+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/statssppangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053524663_407",
-    "timestamp": "2026-11-07T19:12:04+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/keuangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053524659_406",
-    "timestamp": "2026-11-07T19:12:04+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/spp",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053521508_405",
-    "timestamp": "2026-11-07T19:12:01+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/spp",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/spp (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/spp",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053521507_404",
-    "timestamp": "2026-11-07T19:12:01+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/monitoring/keuangan",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[403] GET /api/monitoring/keuangan (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/monitoring/keuangan",
-      "status": 403,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053519237_403",
-    "timestamp": "2026-11-07T19:11:59+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/generic/websiteSettings",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/generic/websiteSettings (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/generic/websiteSettings",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053519230_402",
-    "timestamp": "2026-11-07T19:11:59+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/stats",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/stats (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/sw.jsonitoring/",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053514817_401",
-    "timestamp": "2026-11-07T19:11:54+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053510564_400",
-    "timestamp": "2026-11-07T19:11:50+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/sw.jsonitoring/tahfidzh.jpg",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053508321_399",
-    "timestamp": "2026-11-07T19:11:48+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053507471_398",
-    "timestamp": "2026-11-07T19:11:47+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/generic/websiteSettings",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/generic/websiteSettings (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templatesttings",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053507448_397",
-    "timestamp": "2026-11-07T19:11:47+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/stats",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/stats (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/sw.jsonitoring/",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053507027_396",
-    "timestamp": "2026-11-07T19:11:47+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053506188_395",
-    "timestamp": "2026-11-07T19:11:46+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/generic/websiteSettings",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/generic/websiteSettings (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templatesttings",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053506178_394",
-    "timestamp": "2026-11-07T19:11:46+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/admin/stats",
-    "actor": {
-      "id": "u-satpam-1",
-      "name": "satpam",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[404] GET /api/admin/stats (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/stats",
-      "status": 404,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1794053415929_393",
-    "timestamp": "2026-11-07T19:10:15+07:00",
-    "level": "WARN",
-    "category": "SANTRI",
-    "action": "GET /api/santri",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/santri (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/admin.html",
-      "status": 401,
-      "user_agent": "curl/8.14.1"
-    }
-  },
-  {
-    "id": "log_1794053403820_395",
-    "timestamp": "2026-11-07T19:10:03+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/health",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/health (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/admin/",
-      "status": 401,
-      "user_agent": "curl/8.14.1"
-    }
-  },
-  {
-    "id": "log_1793995014325_3001",
-    "timestamp": "2026-11-07T02:56:54+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 401,
-      "user_agent": "python-requests/2.32.5e; MSIE 6.0; Windows 98; PalmSource/hspr-H102; Blazer/4.0) 16;320x320"
-    }
-  },
-  {
-    "id": "log_1793995012870_3001",
-    "timestamp": "2026-11-07T02:56:52+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 401,
-      "user_agent": "python-requests/2.32.5e; MSIE 6.0; Windows 98; PalmSource/hspr-H102; Blazer/4.0) 16;320x320"
-    }
-  },
-  {
-    "id": "log_1793979868111_3001",
-    "timestamp": "2026-11-06T22:44:28+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 401,
-      "user_agent": "python-requests/2.32.5A Browser/NetFront/3.3 Profile/MIDP-2.0 Configuration/CLDC-1.1 UP.Link/6.3.1.13.0"
-    }
-  },
-  {
-    "id": "log_1793979865915_3001",
-    "timestamp": "2026-11-06T22:44:25+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/core/whatsapp-templates (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 401,
-      "user_agent": "python-requests/2.32.5A Browser/NetFront/3.3 Profile/MIDP-2.0 Configuration/CLDC-1.1 UP.Link/6.3.1.13.0"
-    }
-  },
-  {
-    "id": "log_1793979864665_3001",
-    "timestamp": "2026-11-06T22:44:24+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "GET /api/core/whatsapp-templates",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] GET /api/core/whatsapp-templates (1ms)",
-    "details": {
-      "duration_ms": 1,
-      "error": "",
-      "method": "GET",
-      "path": "/api/core/whatsapp-templates",
-      "status": 401,
-      "user_agent": "python-requests/2.32.5A Browser/NetFront/3.3 Profile/MIDP-2.0 Configuration/CLDC-1.1 UP.Link/6.3.1.13.0"
     }
   }
 ]

@@ -83,11 +83,7 @@ export default function LoginPage() {
 
       if (data.success && data.user) {
         loginUser(data.user, data.token);
-        const r = (data.user.role || "").toString().toLowerCase();
-        if (r === "adminwebsite") {
-          setErrorMessage("Akun CMS Website hanya dapat digunakan di portal publik: agentai.my.id");
-          return;
-        } else if (data.user.role === "SUPER_ADMIN") {
+        if (data.user.role === "SUPER_ADMIN") {
           router.push("/admin/dashboard");
         } else if (data.user.role === "PENGASUHAN") {
           router.push("/bk/dashboard");
@@ -137,11 +133,7 @@ export default function LoginPage() {
 
       if (data.success && data.user) {
         loginUser(data.user, data.token);
-        const r = (data.user.role || "").toString().toLowerCase();
-        if (r === "adminwebsite") {
-          setErrorMessage("Akun CMS Website hanya dapat digunakan di portal publik: agentai.my.id");
-          return;
-        } else if (data.user.role === "SUPER_ADMIN") {
+        if (data.user.role === "SUPER_ADMIN") {
           router.push("/admin/dashboard");
         } else if (data.user.role === "PENGASUHAN") {
           router.push("/bk/dashboard");

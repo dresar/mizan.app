@@ -244,85 +244,11 @@ func main() {
 		}
 	}))
 
-	publicV1 := app.Group("/api/v1/public")
-	publicV1.Get("/website-settings", handlers.GetPublicWebsiteSettings)
-	publicV1.Get("/hero-section", handlers.GetPublicHeroSection)
-	publicV1.Get("/visi-misi", handlers.GetPublicVisiMisi)
-	publicV1.Get("/fasilitas", handlers.GetPublicFasilitas)
-	publicV1.Get("/tenaga-pengajar", handlers.GetPublicTenagaPengajar)
-	publicV1.Get("/posts", handlers.GetPublicPosts)
-	publicV1.Get("/posts/:slug", handlers.GetPublicPostBySlug)
-	publicV1.Post("/psb/daftar", handlers.PostPublicPSBDaftar)
-	publicV1.Get("/psb/daftar", func(c *fiber.Ctx) error {
-		return c.Status(fiber.StatusMethodNotAllowed).JSON(fiber.Map{
-			"error": "Method Not Allowed",
-		})
-	})
-	publicV1.All("/"+string('*'), func(c *fiber.Ctx) error {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Not Found",
-		})
-	})
-
-	core := app.Group("/api/core")
-	core.Get("/settings", handlers.GetPublicWebsiteSettings)
-	core.Get("/hero", handlers.GetPublicHeroSection)
-	core.Get("/visi-misi", handlers.GetPublicVisiMisi)
-	core.Get("/fasilitas", handlers.GetPublicFasilitas)
-	core.Get("/tenaga-pengajar", handlers.GetPublicTenagaPengajar)
-	core.Get("/programs", handlers.GetPublicPrograms)
-	core.Get("/program-pendidikan", handlers.GetPublicProgramPendidikan)
-	core.Get("/sejarah-timeline", handlers.GetPublicSejarahTimeline)
-	core.Get("/ekstrakurikuler", handlers.GetPublicEkstrakurikuler)
-	core.Get("/jadwal-harian", handlers.GetPublicJadwalHarian)
-	core.Get("/persyaratan", handlers.GetPublicPersyaratan)
-	core.Get("/alur-pendaftaran", handlers.GetPublicAlurPendaftaran)
-	core.Get("/registration-flow", handlers.GetPublicAlurPendaftaran)
-	core.Get("/biaya-pendidikan", handlers.GetPublicBiayaPendidikan)
-	core.Get("/statistik", handlers.GetPublicStatistik)
-	core.Get("/founders", handlers.GetPublicFounders)
-	core.Get("/struktur-organisasi", handlers.GetPublicStrukturOrganisasi)
-	core.Get("/form-config", handlers.GetPublicFormConfig)
-	core.Get("/last-updates", handlers.GetPublicLastUpdates)
-	core.Post("/contact", handlers.PostPublicContact)
-
-	blog := app.Group("/api/blog")
-	blog.Get("/posts", handlers.GetPublicPosts)
-	blog.Get("/posts/:slug", handlers.GetPublicPostBySlug)
-	blog.Get("/categories", handlers.GetPublicBlogCategories)
-	blog.Get("/tags", handlers.GetPublicBlogTags)
-	blog.Get("/announcements", handlers.GetPublicBlogAnnouncements)
-	blog.Get("/testimonials", handlers.GetPublicBlogTestimonials)
-
-	psb := app.Group("/api/psb")
-	psb.Post("/daftar", handlers.PostPublicPSBDaftar)
-	psb.Post("/register", handlers.PostPublicPSBDaftar)
-
-	app.Post("/api/v1/auth/login", middleware.AdminLogin(cfg.SessionSecret))
-
-	adminV1 := app.Group("/api/v1/admin", middleware.AdminJWTAuth(cfg.SessionSecret))
-	adminV1.Get("/cms/:section", handlers.GetAdminCMSList)
-	adminV1.Get("/cms/:section/:id", handlers.GetAdminCMSDetail)
-	adminV1.Post("/cms/:section", handlers.PostAdminCMSItem)
-	adminV1.Put("/cms/:section/:id", handlers.PutAdminCMSItem)
-	adminV1.Delete("/cms/:section/:id", handlers.DeleteAdminCMSItem)
-	adminV1.Post("/cms/:section/bulk-delete", handlers.PostAdminCMSBulkDelete)
-	adminV1.Get("/blog/posts", handlers.GetAdminBlogPosts)
-	adminV1.Post("/blog/posts", handlers.PostAdminBlogPost)
-	adminV1.Put("/blog/posts/:id", handlers.PutAdminBlogPost)
-	adminV1.Delete("/blog/posts/:id", handlers.DeleteAdminBlogPost)
-	adminV1.Get("/psb/pendaftar", handlers.GetAdminPSBPendaftar)
-	adminV1.Get("/psb/pendaftar/:id", handlers.GetAdminPSBPendaftarDetail)
-	adminV1.Put("/psb/pendaftar/:id", handlers.PutAdminPSBPendaftar)
-	adminV1.Post("/psb/pendaftar/bulk-action", handlers.PostAdminPSBApplicantBulkAction)
-
 	api := app.Group("/api")
 
-	api.Post("/auth/login", middleware.DualAuthLogin(handlers.Login(cfg), cfg.SessionSecret))
+	api.Post("/auth/login", handlers.Login(cfg))
 	api.Post("/auth/logout", handlers.Logout(cfg))
 	api.Get("/auth/logout", handlers.Logout(cfg))
-	app.Post("/api/v1/auth/logout", handlers.Logout(cfg))
-	app.Get("/api/v1/auth/logout", handlers.Logout(cfg))
 	api.Get("/auth/me", handlers.GetMe(cfg))
 	api.Get("/share", handlers.GetShareCard)
 	api.Get("/data", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetData)
@@ -441,58 +367,6 @@ func main() {
 		return c.Next()
 	})
 
-	if _, err := os.Stat(cfg.StaticPublicWebDir + "/assets"); err == nil {
-		app.Static("/assets", cfg.StaticPublicWebDir+"/assets", fiber.Static{
-			Compress:      true,
-			ByteRange:     true,
-			Browse:        false,
-			MaxAge:        31536000,
-			CacheDuration: 365 * 24 * time.Hour,
-		})
-	}
-
-	app.Get("/robots.txt", func(c *fiber.Ctx) error {
-		robotsFile := cfg.StaticPublicWebDir + "/robots.txt"
-		if _, err := os.Stat(robotsFile); err == nil {
-			c.Set("Content-Type", "text/plain; charset=utf-8")
-			return c.SendFile(robotsFile)
-		}
-		return c.Status(fiber.StatusNotFound).SendString("User-agent: *\nAllow: /\n")
-	})
-
-	app.Get("/sitemap.xml", func(c *fiber.Ctx) error {
-		sitemapFile := cfg.StaticPublicWebDir + "/sitemap.xml"
-		if _, err := os.Stat(sitemapFile); err == nil {
-			c.Set("Content-Type", "application/xml; charset=utf-8")
-			return c.SendFile(sitemapFile)
-		}
-		return c.Status(fiber.StatusNotFound).SendString("Sitemap not found")
-	})
-
-	isMizanHost := func(c *fiber.Ctx) bool {
-		h := strings.ToLower(c.Hostname())
-		if xfh := c.Get("X-Forwarded-Host"); xfh != "" {
-			h = strings.ToLower(strings.TrimSpace(strings.Split(xfh, ",")[0]))
-		}
-		return strings.HasPrefix(h, "mizan.") || strings.HasPrefix(h, "mizan-") || c.Query("app") == "mizan"
-	}
-
-	cmsHandler := func(c *fiber.Ctx) error {
-		if isMizanHost(c) {
-			return c.Redirect("https://agentai.my.id/admin-cms")
-		}
-		cmsFile := cfg.StaticPublicWebDir + "/admin.html"
-		if _, err := os.Stat(cmsFile); err == nil {
-			c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
-			return c.SendFile(cmsFile)
-		}
-		return c.Status(fiber.StatusNotFound).SendString("CMS admin.html not found")
-	}
-
-	app.Get("/admin.html", cmsHandler)
-	app.Get("/admin-cms", cmsHandler)
-	app.Get("/admin-cms/"+string('*'), cmsHandler)
-
 	if _, err := os.Stat(cfg.StaticWebDir); err == nil {
 		app.Static("/", cfg.StaticWebDir, fiber.Static{
 			Compress:  true,
@@ -500,10 +374,7 @@ func main() {
 			Browse:    false,
 			Next: func(c *fiber.Ctx) bool {
 				p := strings.Trim(c.Path(), "/")
-				if p == "" {
-					return true
-				}
-				if !isMizanHost(c) {
+				if p == "" || p == "login" || p == "register" || p == "logout" {
 					return true
 				}
 				return false
@@ -524,32 +395,13 @@ func main() {
 		}
 
 		reqPath := strings.Trim(p, "/")
-		if reqPath == "" {
-			if isMizanHost(c) {
-				loginFile := cfg.StaticWebDir + "/login.html"
-				if _, err := os.Stat(loginFile); err == nil {
-					c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
-					return c.SendFile(loginFile)
-				}
-				return c.SendFile(cfg.StaticWebDir + "/index.html")
-			}
-			publicIndex := cfg.StaticPublicWebDir + "/index.html"
-			if _, err := os.Stat(publicIndex); err == nil {
-				return c.SendFile(publicIndex)
+		if reqPath == "" || reqPath == "login" || reqPath == "register" {
+			loginFile := cfg.StaticWebDir + "/login.html"
+			if _, err := os.Stat(loginFile); err == nil {
+				c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
+				return c.SendFile(loginFile)
 			}
 			return c.SendFile(cfg.StaticWebDir + "/index.html")
-		}
-
-		if reqPath == "admin-cms" || strings.HasPrefix(reqPath, "admin-cms/") || reqPath == "admin.html" {
-			if isMizanHost(c) {
-				return c.Redirect("https://agentai.my.id/admin-cms")
-			}
-			cmsFile := cfg.StaticPublicWebDir + "/admin.html"
-			if _, err := os.Stat(cmsFile); err == nil {
-				c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
-				return c.SendFile(cmsFile)
-			}
-			return c.Status(fiber.StatusNotFound).SendString("CMS admin.html not found")
 		}
 
 		if reqPath == "logout" {
@@ -593,161 +445,93 @@ func main() {
 				Secure:   isHTTPS,
 				MaxAge:   -1,
 			})
-			if isMizanHost(c) {
-				return c.Redirect("https://mizan.agentai.my.id/login")
-			}
-			return c.Redirect("https://agentai.my.id/")
+			return c.Redirect("/login")
 		}
 
-		if reqPath == "login" || reqPath == "register" {
-			if isMizanHost(c) {
-				loginFile := cfg.StaticWebDir + "/login.html"
-				if _, err := os.Stat(loginFile); err == nil {
-					c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
-					return c.SendFile(loginFile)
-				}
-				return c.SendFile(cfg.StaticWebDir + "/index.html")
-			}
-			publicIndex := cfg.StaticPublicWebDir + "/index.html"
-			if _, err := os.Stat(publicIndex); err == nil {
-				c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
-				return c.SendFile(publicIndex)
-			}
-			return c.SendFile(cfg.StaticWebDir + "/login.html")
-		}
-
-		if !isMizanHost(c) && strings.Contains(strings.ToLower(c.Hostname()), "agentai.my.id") {
-			isMizanPath := reqPath == "satpam" || strings.HasPrefix(reqPath, "satpam/") ||
-				reqPath == "guru" || strings.HasPrefix(reqPath, "guru/") ||
-				reqPath == "bk" || strings.HasPrefix(reqPath, "bk/") ||
-				reqPath == "santri" || strings.HasPrefix(reqPath, "santri/") ||
-				reqPath == "ortu" || strings.HasPrefix(reqPath, "ortu/") ||
-				reqPath == "admin" || (strings.HasPrefix(reqPath, "admin/") && !strings.HasPrefix(reqPath, "admin-cms"))
-			if isMizanPath {
-				return c.Redirect("https://mizan.agentai.my.id/" + reqPath)
-			}
-		}
-
-		isMizanRoute := reqPath == "admin" || strings.HasPrefix(reqPath, "admin/") ||
-			reqPath == "bk" || strings.HasPrefix(reqPath, "bk/") ||
-			reqPath == "guru" || strings.HasPrefix(reqPath, "guru/") ||
-			reqPath == "santri" || strings.HasPrefix(reqPath, "santri/") ||
-			reqPath == "ortu" || strings.HasPrefix(reqPath, "ortu/") ||
-			reqPath == "satpam" || strings.HasPrefix(reqPath, "satpam/") ||
-			reqPath == "share" || strings.HasPrefix(reqPath, "share/") ||
-			strings.HasPrefix(reqPath, "_next")
-
-		if isMizanRoute {
-			isRSC := c.Get("RSC") == "1" || c.Get("Next-Router-Prefetch") == "1" || c.Query("_rsc") != ""
-			if isRSC {
-				txtFile := cfg.StaticWebDir + "/" + reqPath + ".txt"
-				if _, err := os.Stat(txtFile); err == nil {
-					c.Set("Content-Type", "text/x-component; charset=utf-8")
-					c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
-					return c.SendFile(txtFile)
-				}
-				nestedTxt := cfg.StaticWebDir + "/" + reqPath + "/__next._full.txt"
-				if _, err := os.Stat(nestedTxt); err == nil {
-					c.Set("Content-Type", "text/x-component; charset=utf-8")
-					c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
-					return c.SendFile(nestedTxt)
-				}
-			}
-
-			htmlFile := cfg.StaticWebDir + "/" + reqPath + ".html"
-			if _, err := os.Stat(htmlFile); err == nil {
+		isRSC := c.Get("RSC") == "1" || c.Get("Next-Router-Prefetch") == "1" || c.Query("_rsc") != ""
+		if isRSC {
+			txtFile := cfg.StaticWebDir + "/" + reqPath + ".txt"
+			if _, err := os.Stat(txtFile); err == nil {
+				c.Set("Content-Type", "text/x-component; charset=utf-8")
 				c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
-				return c.SendFile(htmlFile)
+				return c.SendFile(txtFile)
 			}
-
-			directFile := cfg.StaticWebDir + "/" + reqPath
-			if !strings.HasPrefix(filepath.Clean(directFile), filepath.Clean(cfg.StaticWebDir)+string(filepath.Separator)) {
-				return c.Status(fiber.StatusForbidden).SendString("Forbidden")
+			nestedTxt := cfg.StaticWebDir + "/" + reqPath + "/__next._full.txt"
+			if _, err := os.Stat(nestedTxt); err == nil {
+				c.Set("Content-Type", "text/x-component; charset=utf-8")
+				c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
+				return c.SendFile(nestedTxt)
 			}
-			if info, err := os.Stat(directFile); err == nil && !info.IsDir() {
-				if strings.HasSuffix(reqPath, ".txt") {
-					c.Set("Content-Type", "text/x-component; charset=utf-8")
-					c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
-				}
-				return c.SendFile(directFile)
-			}
-
-			if strings.HasPrefix(reqPath, "guru/santri/") {
-				if strings.HasSuffix(reqPath, ".txt") {
-					return c.SendFile(cfg.StaticWebDir + "/guru/santri/detail.txt")
-				}
-				return c.SendFile(cfg.StaticWebDir + "/guru/santri/detail.html")
-			}
-
-			if strings.HasPrefix(reqPath, "bk/santri/") {
-				if strings.HasSuffix(reqPath, ".txt") {
-					return c.SendFile(cfg.StaticWebDir + "/bk/santri/detail.txt")
-				}
-				return c.SendFile(cfg.StaticWebDir + "/bk/santri/detail.html")
-			}
-
-			if strings.HasPrefix(reqPath, "admin/kategori-pelanggaran/") {
-				if strings.HasSuffix(reqPath, ".txt") {
-					return c.SendFile(cfg.StaticWebDir + "/admin/kategori-pelanggaran/detail.txt")
-				}
-				return c.SendFile(cfg.StaticWebDir + "/admin/kategori-pelanggaran/detail.html")
-			}
-
-			if strings.HasPrefix(reqPath, "admin/kelas/") {
-				if strings.HasSuffix(reqPath, ".txt") {
-					return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.txt")
-				}
-				return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.html")
-			}
-
-			if strings.HasPrefix(reqPath, "share/") {
-				if strings.HasSuffix(reqPath, ".txt") {
-					return c.SendFile(cfg.StaticWebDir + "/share/preview.txt")
-				}
-				return c.SendFile(cfg.StaticWebDir + "/share/preview.html")
-			}
-
-			nestedIndex := cfg.StaticWebDir + "/" + reqPath + "/index.html"
-			if _, err := os.Stat(nestedIndex); err == nil {
-				return c.SendFile(nestedIndex)
-			}
-
-			if strings.Contains(reqPath, ".") {
-				if strings.HasSuffix(reqPath, ".css") {
-					c.Set("Content-Type", "text/css; charset=utf-8")
-					return c.Status(fiber.StatusNotFound).SendString("")
-				}
-				if strings.HasSuffix(reqPath, ".js") {
-					c.Set("Content-Type", "application/javascript; charset=utf-8")
-					return c.Status(fiber.StatusNotFound).SendString("")
-				}
-				return c.Status(fiber.StatusNotFound).SendString("File not found")
-			}
-
-			if strings.HasPrefix(reqPath, "admin/") {
-				cmsFile := cfg.StaticPublicWebDir + "/admin.html"
-				if _, err := os.Stat(cmsFile); err == nil {
-					return c.SendFile(cmsFile)
-				}
-			}
-			return c.SendFile(cfg.StaticWebDir + "/index.html")
 		}
 
-		publicDirect := cfg.StaticPublicWebDir + "/" + reqPath
-		if !strings.HasPrefix(filepath.Clean(publicDirect), filepath.Clean(cfg.StaticPublicWebDir)+string(filepath.Separator)) {
+		htmlFile := cfg.StaticWebDir + "/" + reqPath + ".html"
+		if _, err := os.Stat(htmlFile); err == nil {
+			c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
+			return c.SendFile(htmlFile)
+		}
+
+		directFile := cfg.StaticWebDir + "/" + reqPath
+		if !strings.HasPrefix(filepath.Clean(directFile), filepath.Clean(cfg.StaticWebDir)+string(filepath.Separator)) {
 			return c.Status(fiber.StatusForbidden).SendString("Forbidden")
 		}
-		if info, err := os.Stat(publicDirect); err == nil && !info.IsDir() {
-			return c.SendFile(publicDirect)
+		if info, err := os.Stat(directFile); err == nil && !info.IsDir() {
+			if strings.HasSuffix(reqPath, ".txt") {
+				c.Set("Content-Type", "text/x-component; charset=utf-8")
+				c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
+			}
+			return c.SendFile(directFile)
+		}
+
+		if strings.HasPrefix(reqPath, "guru/santri/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				return c.SendFile(cfg.StaticWebDir + "/guru/santri/detail.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/guru/santri/detail.html")
+		}
+
+		if strings.HasPrefix(reqPath, "bk/santri/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				return c.SendFile(cfg.StaticWebDir + "/bk/santri/detail.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/bk/santri/detail.html")
+		}
+
+		if strings.HasPrefix(reqPath, "admin/kategori-pelanggaran/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				return c.SendFile(cfg.StaticWebDir + "/admin/kategori-pelanggaran/detail.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/admin/kategori-pelanggaran/detail.html")
+		}
+
+		if strings.HasPrefix(reqPath, "admin/kelas/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.html")
+		}
+
+		if strings.HasPrefix(reqPath, "share/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				return c.SendFile(cfg.StaticWebDir + "/share/preview.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/share/preview.html")
+		}
+
+		nestedIndex := cfg.StaticWebDir + "/" + reqPath + "/index.html"
+		if _, err := os.Stat(nestedIndex); err == nil {
+			return c.SendFile(nestedIndex)
 		}
 
 		if strings.Contains(reqPath, ".") {
+			if strings.HasSuffix(reqPath, ".css") {
+				c.Set("Content-Type", "text/css; charset=utf-8")
+				return c.Status(fiber.StatusNotFound).SendString("")
+			}
+			if strings.HasSuffix(reqPath, ".js") {
+				c.Set("Content-Type", "application/javascript; charset=utf-8")
+				return c.Status(fiber.StatusNotFound).SendString("")
+			}
 			return c.Status(fiber.StatusNotFound).SendString("File not found")
-		}
-
-		publicIndex := cfg.StaticPublicWebDir + "/index.html"
-		if _, err := os.Stat(publicIndex); err == nil {
-			return c.SendFile(publicIndex)
 		}
 
 		return c.SendFile(cfg.StaticWebDir + "/index.html")
