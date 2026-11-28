@@ -1,4 +1,5 @@
 import { AppSettings, PerizinanRecord, Santri } from "./mock-data";
+import { getWIBDate } from "./date-utils";
 
 export function parseWIBDateTime(value?: string): Date | null {
   if (!value) return null;
@@ -181,9 +182,28 @@ export function isSantriIzinLocked(santri?: Santri | null, now = new Date()) {
 
 export function countSantriPerizinan(perizinanList: PerizinanRecord[]): Record<string, number> {
   const counts: Record<string, number> = {};
+  const currentMonthWIB = getWIBDate(new Date()).slice(0, 7);
   for (const p of perizinanList) {
     if (p.status === "DITOLAK") continue;
+    const isActive = p.status === "MENUNGGU" || p.status === "DISETUJUI" || p.status === "BERJALAN";
+    const recordMonth = (p.createdAt || p.tglKeluar || "").slice(0, 7);
+    if (!isActive && recordMonth !== currentMonthWIB) continue;
     counts[p.santriId] = (counts[p.santriId] || 0) + 1;
   }
   return counts;
+}
+
+export function getSambanganStatusBadgeClass(status: string): string {
+  switch (status) {
+    case "MENUNGGU":
+      return "bg-amber-100 text-amber-800";
+    case "TERKONFIRMASI":
+    case "SELESAI":
+      return "bg-emerald-100 text-emerald-800";
+    case "DITOLAK":
+    case "BATAL":
+      return "bg-rose-100 text-rose-800";
+    default:
+      return "bg-slate-100 text-slate-700";
+  }
 }

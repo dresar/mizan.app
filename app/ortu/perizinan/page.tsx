@@ -7,7 +7,8 @@ import { PerizinanRecord } from "@/lib/mock-data";
 import { QrPassCard } from "@/components/QrPassCard";
 import { OrtuShell } from "@/components/OrtuShell";
 import { useOrtuSantri } from "@/lib/use-ortu-santri";
-import { formatLockDateTimeID, isGlobalIzinLocked, isSantriIzinLocked } from "@/lib/perizinan-lock";
+import { formatLockDateTimeID, getSambanganStatusBadgeClass, isGlobalIzinLocked, isSantriIzinLocked } from "@/lib/perizinan-lock";
+import { getWIBDate } from "@/lib/date-utils";
 import { IzinAttachmentPreview, IzinAttachmentUploader } from "@/components/IzinAttachments";
 
 export default function OrtuPerizinanPage() {
@@ -77,8 +78,12 @@ export default function OrtuPerizinanPage() {
   const handlePengajuanSambang = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSantri || !sambangTanggal) return;
+    if (sambangTanggal < getWIBDate(new Date())) {
+      showToast("Tanggal mudif / kunjungan tidak boleh lebih awal dari hari ini", "error");
+      return;
+    }
     setIsSubmitting(true);
-    await addSambangan({
+    const res = await addSambangan({
       santriId: selectedSantri.id,
       santriName: selectedSantri.name,
       gender: selectedSantri.gender,
@@ -88,8 +93,10 @@ export default function OrtuPerizinanPage() {
       jumlahPengunjung: Number(sambangPengunjung) || 2
     });
     setIsSubmitting(false);
-    setActiveForm("NONE");
-    setSambangTanggal("");
+    if (res.success) {
+      setActiveForm("NONE");
+      setSambangTanggal("");
+    }
   };
 
   return (
@@ -224,6 +231,7 @@ export default function OrtuPerizinanPage() {
                 <input
                   type="date"
                   required
+                  min={getWIBDate(new Date())}
                   value={sambangTanggal}
                   onChange={(e) => setSambangTanggal(e.target.value)}
                   className="w-full p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2EBF4] text-[#172033]"
@@ -319,7 +327,7 @@ export default function OrtuPerizinanPage() {
                     <p className="text-xs font-bold text-[#172033]">{s.tanggalSambang}</p>
                     <p className="text-[10px] text-[#64748B]">{s.sesiWaktu} • {s.jumlahPengunjung} orang</p>
                   </div>
-                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#ECFDF5] text-[#065F46]">
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${getSambanganStatusBadgeClass(s.status)}`}>
                     {s.status}
                   </span>
                 </div>

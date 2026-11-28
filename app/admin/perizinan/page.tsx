@@ -20,7 +20,7 @@ import { RoleShell } from "@/components/RoleShell";
 import { PerizinanRecord } from "@/lib/mock-data";
 import { QrPassCard } from "@/components/QrPassCard";
 import { PerizinanLockPanel } from "@/components/PerizinanLockPanel";
-import { formatLockDateTimeID, isGlobalIzinLocked } from "@/lib/perizinan-lock";
+import { formatLockDateTimeID, getSambanganStatusBadgeClass, isGlobalIzinLocked } from "@/lib/perizinan-lock";
 import { IzinAttachmentPreview } from "@/components/IzinAttachments";
 
 export default function AdminPerizinanPage() {
@@ -28,6 +28,7 @@ export default function AdminPerizinanPage() {
     perizinanList,
     sambanganList,
     approvePerizinan,
+    approveSambangan,
     deletePerizinan,
     deleteSambangan,
     settings
@@ -422,7 +423,7 @@ export default function AdminPerizinanPage() {
                         <p className="text-[10px] text-[#64748B]">Wali: {s.waliName}</p>
                       </div>
 
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
+                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 ${getSambanganStatusBadgeClass(s.status)}`}>
                         {s.status}
                       </span>
                     </div>
@@ -443,7 +444,25 @@ export default function AdminPerizinanPage() {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[#E2EBF4] flex items-center justify-end">
+                  <div className="pt-2 border-t border-[#E2EBF4] flex items-center justify-end gap-1">
+                    {s.status === "MENUNGGU" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => approveSambangan(s.id, "TERKONFIRMASI")}
+                          className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          Setujui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => approveSambangan(s.id, "DITOLAK")}
+                          className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold cursor-pointer"
+                        >
+                          Tolak
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

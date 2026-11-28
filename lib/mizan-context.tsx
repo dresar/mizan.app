@@ -161,6 +161,7 @@ interface MizanContextType {
   verifyGatePass: (token: string, action: "KELUAR" | "KEMBALI") => Promise<{ success: boolean; data?: PerizinanRecord; message: string }>;
   sambanganList: SambanganRecord[];
   addSambangan: (data: Omit<SambanganRecord, "id" | "createdAt" | "status">) => Promise<{ success: boolean; message: string }>;
+  approveSambangan: (id: string, status: "TERKONFIRMASI" | "DITOLAK" | "SELESAI" | "BATAL") => Promise<{ success: boolean; message: string }>;
   deleteSambangan: (id: string) => Promise<{ success: boolean; message: string }>;
   catatanMusyrifList: CatatanMusyrif[];
   addCatatanMusyrif: (data: Omit<CatatanMusyrif, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
@@ -386,20 +387,27 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const getAuthHeaders = (withJson = false): Record<string, string> => {
+    const headers: Record<string, string> = {};
+    if (withJson) {
+      headers["Content-Type"] = "application/json";
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const token = localStorage.getItem("mizan_token") || "";
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+      } catch {
+        void 0;
+      }
+    }
+    return headers;
+  };
+
   const refreshData = async () => {
     try {
-      let token = "";
-      if (typeof window !== "undefined") {
-        try {
-          token = localStorage.getItem("mizan_token") || "";
-        } catch {
-          void 0;
-        }
-      }
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
+      const headers = getAuthHeaders();
       const res = await fetch("/api/data", {
         headers,
         credentials: "include"
@@ -753,7 +761,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/penilaian", {
         method: "PUT",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ id: penilaianId, action: "sanggah", reason })
       });
       const data = await res.json();
@@ -774,7 +782,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/penilaian", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ id: penilaianId, action: "resolve_sanggahan", decision, staffName: staffName || currentUser.name, notes })
       });
       const data = await res.json();
@@ -1781,7 +1790,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/perizinan/approve", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ id, status })
       });
       const data = await res.json();
@@ -1802,7 +1812,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/perizinan/verify", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ token, action })
       });
       const data = await res.json();
@@ -1823,7 +1834,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/sambangan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getAuthHeaders(true),
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -1840,10 +1852,37 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const approveSambangan = async (
+    id: string,
+    status: "TERKONFIRMASI" | "DITOLAK" | "SELESAI" | "BATAL"
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/sambangan/approve", {
+        method: "PATCH",
+        credentials: "include",
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({ id, status })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || "Status mudif / kunjungan diperbarui", "success");
+        await refreshData();
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal memperbarui status mudif", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
   const deleteSambangan = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch(`/api/monitoring/sambangan?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        credentials: "include",
+        headers: getAuthHeaders()
       });
       const data = await res.json();
       if (data.success) {
@@ -2084,6 +2123,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         verifyGatePass,
         sambanganList,
         addSambangan,
+        approveSambangan,
         deleteSambangan,
         catatanMusyrifList,
         addCatatanMusyrif,

@@ -179,7 +179,7 @@ export interface SambanganRecord {
   tanggalSambang: string;
   sesiWaktu: string;
   jumlahPengunjung: number;
-  status: "TERKONFIRMASI" | "BATAL" | "SELESAI";
+  status: "MENUNGGU" | "TERKONFIRMASI" | "DITOLAK" | "BATAL" | "SELESAI";
   catatan?: string;
   createdAt?: string;
 }

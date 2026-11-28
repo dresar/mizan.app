@@ -55,6 +55,35 @@ function parseWIBTimestamp(raw?: string): number {
   return Date.parse(trimmed);
 }
 
+const SEEN_VIOLATIONS_LIMIT = 50;
+
+function getSeenViolationIds(santriId: string): string[] {
+  try {
+    const raw = localStorage.getItem(`mizan_seen_violations_${santriId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((id): id is string => typeof id === "string");
+      }
+    }
+    const legacy = localStorage.getItem(`mizan_seen_violation_${santriId}`);
+    if (legacy) return [legacy];
+  } catch {
+    void 0;
+  }
+  return [];
+}
+
+function markViolationIdsSeen(santriId: string, ids: string[]): void {
+  if (!ids.length) return;
+  try {
+    const merged = Array.from(new Set([...ids, ...getSeenViolationIds(santriId)])).slice(0, SEEN_VIOLATIONS_LIMIT);
+    localStorage.setItem(`mizan_seen_violations_${santriId}`, JSON.stringify(merged));
+  } catch {
+    void 0;
+  }
+}
+
 export default function OrtuDashboardPage() {
   const { settings, showToast, submitSanggahan } = useMizan();
   const {
@@ -97,26 +126,18 @@ export default function OrtuDashboardPage() {
       setIsViolationModalOpen(false);
       return;
     }
-    const latestId = sayyiahRecords[0]?.id || "";
-    if (!latestId) return;
-    const seenKey = `mizan_seen_violation_${selectedSantri.id}`;
-    let seenId = "";
-    try {
-      seenId = localStorage.getItem(seenKey) || "";
-    } catch {
-      void 0;
-    }
-    const triggerKey = `${selectedSantri.id}:${latestId}`;
-    if (seenId === latestId || popupShownKeyRef.current === triggerKey) return;
+    const seenIds = getSeenViolationIds(selectedSantri.id);
+    const unseenIndex = sayyiahRecords.findIndex((r) => !seenIds.includes(r.id));
+    if (unseenIndex === -1) return;
+    const unseenId = sayyiahRecords[unseenIndex].id;
+    const triggerKey = `${selectedSantri.id}:${unseenId}`;
+    if (popupShownKeyRef.current === triggerKey) return;
 
+    const allIds = sayyiahRecords.map((r) => r.id);
     const timer = setTimeout(() => {
       popupShownKeyRef.current = triggerKey;
-      try {
-        localStorage.setItem(seenKey, latestId);
-      } catch {
-        void 0;
-      }
-      setViolationModalIndex(0);
+      markViolationIdsSeen(selectedSantri.id, allIds);
+      setViolationModalIndex(unseenIndex);
       setIsViolationModalOpen(true);
     }, 2000);
 
@@ -237,12 +258,8 @@ export default function OrtuDashboardPage() {
   const openViolationDetailAt = (idx: number) => {
     setViolationModalIndex(idx);
     setSanggahanReason("");
-    if (selectedSantri && sayyiahRecords[0]?.id) {
-      try {
-        localStorage.setItem(`mizan_seen_violation_${selectedSantri.id}`, sayyiahRecords[0].id);
-      } catch {
-        void 0;
-      }
+    if (selectedSantri && sayyiahRecords.length > 0) {
+      markViolationIdsSeen(selectedSantri.id, sayyiahRecords.map((r) => r.id));
     }
     setIsViolationModalOpen(true);
   };

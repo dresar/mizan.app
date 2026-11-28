@@ -18,14 +18,21 @@ import (
 	"gobackend/internal/utils"
 )
 
-func clampAbsensiScore(v float64) float64 {
+func clampScoreWithMax(v float64, maxScore float64) float64 {
+	if maxScore <= 0 {
+		maxScore = 100
+	}
 	if v < 0 {
 		return 0
 	}
-	if v > 100 {
-		return 100
+	if v > maxScore {
+		return maxScore
 	}
 	return math.Round(v*1000) / 1000
+}
+
+func clampAbsensiScore(v float64) float64 {
+	return clampScoreWithMax(v, 100)
 }
 
 func absensiStatusFlags(status string) (int, int) {
@@ -146,9 +153,12 @@ func GetAbsensi(c *fiber.Ctx) error {
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
+		username, _ := c.Locals("username").(string)
 		santriID := strings.TrimPrefix(userID, "ortu-")
-		args = append(args, santriID)
-		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d))", len(args), len(args))
+		args = append(args, santriID, username)
+		sIdx := len(args) - 1
+		uIdx := len(args)
+		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", sIdx, sIdx, uIdx)
 	}
 
 	sql += " ORDER BY created_at DESC LIMIT 2000"

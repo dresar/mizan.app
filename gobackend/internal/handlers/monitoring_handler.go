@@ -488,6 +488,13 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 
 		roleVal := c.Locals("role")
 		role, _ := roleVal.(models.Role)
+		if role == models.RoleOrtu {
+			userID, _ := c.Locals("user_id").(string)
+			username, _ := c.Locals("username").(string)
+			if !ortuOwnsSantri(ctx, userID, username, p.SantriID) {
+				return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Santri tidak terdaftar pada akun wali ini")
+			}
+		}
 
 		var santriGender, santriLockedUntil, santriLockReason string
 		errSantri := pool.QueryRow(ctx, `
@@ -542,8 +549,18 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 
 			if frequentLimit > 0 {
 				var izinCount int
-				if errCount := pool.QueryRow(ctx, "SELECT COUNT(*) FROM perizinan_records WHERE santri_id = $1 AND status <> 'DITOLAK'", p.SantriID).Scan(&izinCount); errCount == nil && izinCount >= frequentLimit {
-					return utils.SendError(c, fiber.StatusForbidden, fmt.Sprintf("Santri telah mencapai batas kuota pengajuan izin (%d kali)", frequentLimit))
+				errCount := pool.QueryRow(ctx, `
+					SELECT COUNT(*)
+					FROM perizinan_records
+					WHERE santri_id = $1
+						AND status <> 'DITOLAK'
+						AND (
+							status IN ('MENUNGGU', 'DISETUJUI', 'BERJALAN')
+							OR created_at >= (date_trunc('month', NOW() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta')
+						)
+				`, p.SantriID).Scan(&izinCount)
+				if errCount == nil && izinCount >= frequentLimit {
+					return utils.SendError(c, fiber.StatusForbidden, fmt.Sprintf("Santri telah mencapai batas kuota pengajuan izin bulan ini (%d kali)", frequentLimit))
 				}
 			}
 		}
@@ -786,6 +803,57 @@ func GetSambangan(c *fiber.Ctx) error {
 	})
 }
 
+func ortuOwnsSantri(ctx context.Context, userID, username, santriID string) bool {
+	pool := database.GetPool()
+	if pool == nil || santriID == "" {
+		return false
+	}
+	childID := strings.TrimPrefix(userID, "ortu-")
+	var owns bool
+	_ = pool.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM santri
+			WHERE id = $1 AND (id = $2 OR LOWER(nis) = LOWER($3))
+		)
+	`, santriID, childID, username).Scan(&owns)
+	return owns
+}
+
+func isValidSambanganStatus(status string) bool {
+	switch status {
+	case "TERKONFIRMASI", "DITOLAK", "BATAL", "SELESAI":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateSambanganDate(tanggal string, nowWIB time.Time) error {
+	wib := time.FixedZone("WIB", 7*3600)
+	trimmed := strings.TrimSpace(tanggal)
+	parsed, err := time.ParseInLocation("2006-01-02", trimmed, wib)
+	if err != nil {
+		return fmt.Errorf("Format tanggal mudif / kunjungan tidak valid (gunakan YYYY-MM-DD)")
+	}
+	todayStart := time.Date(nowWIB.Year(), nowWIB.Month(), nowWIB.Day(), 0, 0, 0, 0, wib)
+	if parsed.Before(todayStart) {
+		return fmt.Errorf("Tanggal mudif / kunjungan tidak boleh lebih awal dari hari ini")
+	}
+	return nil
+}
+
+func shouldCountPerizinanQuota(status string, createdAt time.Time, nowWIB time.Time) bool {
+	if status == "DITOLAK" {
+		return false
+	}
+	if status == "MENUNGGU" || status == "DISETUJUI" || status == "BERJALAN" {
+		return true
+	}
+	wib := time.FixedZone("WIB", 7*3600)
+	createdWIB := createdAt.In(wib)
+	return createdWIB.Year() == nowWIB.Year() && createdWIB.Month() == nowWIB.Month()
+}
+
 func CreateSambangan(h *hub.Hub) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var s models.SambanganRecord
@@ -796,27 +864,36 @@ func CreateSambangan(h *hub.Hub) fiber.Handler {
 		if s.SantriID == "" || s.TanggalSambang == "" || s.SesiWaktu == "" {
 			return utils.SendError(c, fiber.StatusBadRequest, "Data santri, tanggal, dan sesi wajib diisi")
 		}
+		if err := validateSambanganDate(s.TanggalSambang, utils.NowWIB()); err != nil {
+			return utils.SendError(c, fiber.StatusBadRequest, err.Error())
+		}
 
 		pool := database.GetPool()
 		if pool == nil {
 			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 		}
 
-		if s.ID == "" {
-			s.ID = randomToken("smb")
-		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
 		role, _ := c.Locals("role").(models.Role)
 		if role == models.RoleOrtu {
+			userID, _ := c.Locals("user_id").(string)
+			username, _ := c.Locals("username").(string)
+			if !ortuOwnsSantri(ctx, userID, username, s.SantriID) {
+				return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Santri tidak terdaftar pada akun wali ini")
+			}
 			s.Status = "MENUNGGU"
 		} else if s.Status == "" {
 			s.Status = "TERKONFIRMASI"
 		}
+
+		if s.ID == "" {
+			s.ID = randomToken("smb")
+		}
 		if s.JumlahPengunjung <= 0 {
 			s.JumlahPengunjung = 2
 		}
-
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
 
 		_, err := pool.Exec(ctx, `
 			INSERT INTO sambangan_records (
@@ -839,6 +916,48 @@ func CreateSambangan(h *hub.Hub) fiber.Handler {
 		}
 
 		return utils.SendSuccess(c, s, "Jadwal mudif / kunjungan berhasil disimpan")
+	}
+}
+
+func ApproveSambangan(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		}
+		if err := c.BodyParser(&req); err != nil || req.ID == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID jadwal mudif / kunjungan dibutuhkan")
+		}
+		if !isValidSambanganStatus(req.Status) {
+			return utils.SendError(c, fiber.StatusBadRequest, "Status mudif / kunjungan tidak valid")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := pool.Exec(ctx, "UPDATE sambangan_records SET status = $1 WHERE id = $2", req.Status, req.ID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if res.RowsAffected() == 0 {
+			return utils.SendError(c, fiber.StatusNotFound, "Jadwal mudif / kunjungan tidak ditemukan")
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "sambangan",
+				"action":  "status_updated",
+				"data":    fiber.Map{"id": req.ID, "status": req.Status},
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, fiber.Map{"id": req.ID, "status": req.Status}, "Status jadwal mudif / kunjungan berhasil diperbarui")
 	}
 }
 

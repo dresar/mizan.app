@@ -30,6 +30,7 @@ import { IzinAttachmentPreview, IzinAttachmentUploader } from "@/components/Izin
 import {
   countSantriPerizinan,
   formatLockDateTimeID,
+  getSambanganStatusBadgeClass,
   isGlobalIzinLocked,
   isSantriIzinLocked
 } from "@/lib/perizinan-lock";
@@ -44,6 +45,7 @@ export default function PengasuhanPerizinanPage() {
     deletePerizinan,
     sambanganList,
     addSambangan,
+    approveSambangan,
     deleteSambangan,
     currentUser,
     settings
@@ -938,7 +940,7 @@ export default function PengasuhanPerizinanPage() {
                         <p className="text-[10px] text-[#64748B]">Wali: {s.waliName}</p>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${getSambanganStatusBadgeClass(s.status)}`}>
                           {s.status}
                         </span>
                         <button
@@ -976,6 +978,26 @@ export default function PengasuhanPerizinanPage() {
                       )}
                     </div>
                   </div>
+
+                  {s.status === "MENUNGGU" && (
+                    <div className="pt-2 border-t border-[#E2EBF4] flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => approveSambangan(s.id, "TERKONFIRMASI")}
+                        className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Setujui</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => approveSambangan(s.id, "DITOLAK")}
+                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        Tolak
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             )}

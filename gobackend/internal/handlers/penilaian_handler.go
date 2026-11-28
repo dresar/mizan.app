@@ -91,6 +91,20 @@ func GetPenilaian(c *fiber.Ctx) error {
 	})
 }
 
+func loadMaxScoreInTx(ctx context.Context, tx pgx.Tx) float64 {
+	maxScore := 100.0
+	var rawSettings []byte
+	if err := tx.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&rawSettings); err == nil {
+		var sm map[string]interface{}
+		if json.Unmarshal(rawSettings, &sm) == nil {
+			if v, ok := sm["maxScore"].(float64); ok && v > 0 {
+				maxScore = v
+			}
+		}
+	}
+	return maxScore
+}
+
 func CreatePenilaian(h *hub.Hub) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var p models.PenilaianRecord
@@ -113,24 +127,30 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 			p.DateKey = utils.NowWIB().Format("2006-01-02")
 		}
 
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi database")
+		}
+		defer tx.Rollback(ctx)
+
 		var santriName, santriClass, gender string
 		var currentScore float64
-		err := pool.QueryRow(ctx, "SELECT name, class, gender, current_score FROM santri WHERE id = $1", p.SantriID).
+		err = tx.QueryRow(ctx, "SELECT name, class, gender, current_score FROM santri WHERE id = $1 FOR UPDATE", p.SantriID).
 			Scan(&santriName, &santriClass, &gender, &currentScore)
-		if err == nil {
-			p.SantriName = santriName
-			p.SantriClass = santriClass
-			p.Gender = gender
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return utils.SendError(c, fiber.StatusNotFound, "Santri tidak ditemukan")
+			}
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 		}
+		p.SantriName = santriName
+		p.SantriClass = santriClass
+		p.Gender = gender
 
-		newScore := currentScore + p.Score
-		if newScore < 0 {
-			newScore = 0
-		} else if newScore > 100 {
-			newScore = 100
-		}
+		maxScore := loadMaxScoreInTx(ctx, tx)
+		newScore := clampScoreWithMax(currentScore+p.Score, maxScore)
 
-		_, err = pool.Exec(ctx, `
+		_, err = tx.Exec(ctx, `
 			INSERT INTO penilaian (
 				id, santri_id, santri_name, santri_class, santri_asrama,
 				guru_id, guru_name, type, category, unsur_name,
@@ -148,7 +168,13 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 		}
 
-		_, _ = pool.Exec(ctx, "UPDATE santri SET current_score = $1 WHERE id = $2", newScore, p.SantriID)
+		if _, err := tx.Exec(ctx, "UPDATE santri SET current_score = $1 WHERE id = $2", newScore, p.SantriID); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+
+		if err := tx.Commit(ctx); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menyimpan penilaian")
+		}
 
 		wsEvent := map[string]interface{}{
 			"channel":     "penilaian:sikap",
@@ -287,15 +313,7 @@ func UpdatePenilaian(h *hub.Hub) fiber.Handler {
 			if role == models.RoleOrtu {
 				userID, _ := c.Locals("user_id").(string)
 				username, _ := c.Locals("username").(string)
-				santriIDFromUser := strings.TrimPrefix(userID, "ortu-")
-				var owns bool
-				_ = pool.QueryRow(ctx, `
-					SELECT EXISTS(
-						SELECT 1 FROM santri
-						WHERE id = $1 AND (id = $2 OR LOWER(nis) = LOWER($3))
-					)
-				`, santriID, santriIDFromUser, username).Scan(&owns)
-				if !owns {
+				if !ortuOwnsSantri(ctx, userID, username, santriID) {
 					return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Catatan bukan milik santri Anda")
 				}
 			}

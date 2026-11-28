@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -130,5 +131,114 @@ func TestCreatePerizinanDateValidation(t *testing.T) {
 	}
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Fatalf("expected 400 when tglKembali < tglKeluar, got %d", resp.StatusCode)
+	}
+}
+
+func TestIsValidSambanganStatus(t *testing.T) {
+	cases := []struct {
+		status string
+		want   bool
+	}{
+		{"TERKONFIRMASI", true},
+		{"DITOLAK", true},
+		{"BATAL", true},
+		{"SELESAI", true},
+		{"MENUNGGU", false},
+		{"", false},
+		{"INVALID", false},
+	}
+	for _, tc := range cases {
+		if got := isValidSambanganStatus(tc.status); got != tc.want {
+			t.Fatalf("isValidSambanganStatus(%q) = %v, want %v", tc.status, got, tc.want)
+		}
+	}
+}
+
+func TestValidateSambanganDate(t *testing.T) {
+	wib := time.FixedZone("WIB", 7*3600)
+	nowWIB := time.Date(2026, 11, 28, 22, 30, 0, 0, wib)
+
+	if err := validateSambanganDate("2026-11-28", nowWIB); err != nil {
+		t.Fatalf("expected today to be valid, got %v", err)
+	}
+	if err := validateSambanganDate("2026-11-29", nowWIB); err != nil {
+		t.Fatalf("expected future date to be valid, got %v", err)
+	}
+	if err := validateSambanganDate("2026-11-27", nowWIB); err == nil {
+		t.Fatal("expected yesterday to return error")
+	}
+	if err := validateSambanganDate("invalid-date", nowWIB); err == nil {
+		t.Fatal("expected malformed date to return error")
+	}
+}
+
+func TestShouldCountPerizinanQuota(t *testing.T) {
+	wib := time.FixedZone("WIB", 7*3600)
+	nowWIB := time.Date(2026, 11, 28, 10, 0, 0, 0, wib)
+	thisMonth := time.Date(2026, 11, 2, 8, 0, 0, 0, wib)
+	prevMonth := time.Date(2026, 10, 29, 23, 0, 0, 0, wib)
+
+	cases := []struct {
+		name      string
+		status    string
+		createdAt time.Time
+		want      bool
+	}{
+		{"rejected current month excluded", "DITOLAK", thisMonth, false},
+		{"completed previous month excluded", "SELESAI", prevMonth, false},
+		{"completed current month counted", "SELESAI", thisMonth, true},
+		{"active approval from previous month counted", "BERJALAN", prevMonth, true},
+		{"pending from previous month counted", "MENUNGGU", prevMonth, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldCountPerizinanQuota(tc.status, tc.createdAt, nowWIB); got != tc.want {
+				t.Fatalf("shouldCountPerizinanQuota(%q) = %v, want %v", tc.status, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestApproveSambanganValidation(t *testing.T) {
+	app := fiber.New()
+	app.Patch("/sambangan/approve", ApproveSambangan(nil))
+
+	cases := []struct {
+		name    string
+		payload string
+	}{
+		{"missing id", `{"id":"","status":"TERKONFIRMASI"}`},
+		{"empty status", `{"id":"smb-1","status":""}`},
+		{"invalid status", `{"id":"smb-1","status":"DISETUJUI"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPatch, "/sambangan/approve", strings.NewReader(tc.payload))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != fiber.StatusBadRequest {
+				t.Fatalf("expected 400 for %s, got %d", tc.name, resp.StatusCode)
+			}
+		})
+	}
+}
+
+func TestCreateSambanganPastDateValidation(t *testing.T) {
+	app := fiber.New()
+	app.Post("/sambangan", CreateSambangan(nil))
+
+	payload := `{"santriId":"s1","tanggalSambang":"2020-01-01","sesiWaktu":"Sesi Pagi (09:00 - 11:30)"}`
+	req := httptest.NewRequest(http.MethodPost, "/sambangan", strings.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusBadRequest {
+		t.Fatalf("expected 400 for past tanggalSambang, got %d", resp.StatusCode)
 	}
 }
