@@ -30,3 +30,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 3. Code Standards
 - **Zero Comments (NOKOMEN)** in Go, TypeScript, and TSX files.
 - **Ponytail YAGNI**: Write the absolute minimum code to solve the problem. Standard library first.
+- **AI System Map**: Read `docs/AI_SYSTEM_MAP.md` first for the complete route map, Go API endpoints, PostgreSQL tables, role guards, and debugging checklist before scanning the codebase.

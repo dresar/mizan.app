@@ -20,14 +20,16 @@ Pesantren Modern Raudhatussalam Mahato (Gambangan, Mahato, Tambusai Utara, Rokan
 
 ## 2. Role & Rute Utama
 - **`SUPER_ADMIN`** (`admin` / `password123`) → `/admin/dashboard`
-  - Menu: Dashboard, Data Santri, Data Kelas, Wali & Pembina, Data Absensi, Rapor Santri, Rekap Kesehatan, Rekap Perizinan, Rekap Tahfidz, Keaktifan Santri, Kelola Pengguna, Master Kategori, Pengaturan Nilai, Pusat Notifikasi, Feedback & Bug, Log Real-Time, Dokumentasi (`/admin/dokumentasi`), Profil Admin.
+  - Menu: Dashboard, Data Santri, Data Kelas, Wali & Pembina, Data Absensi, Rapor Santri, Rekap Kesehatan, Rekap Perizinan, Rekap Tahfidz, Keaktifan Santri, Nilai Materi Rapor (`/bk/nilai-materi`), Kelola Pengguna, Master Kategori, Master KMI (`/admin/kmi-kategori`), Pengaturan Nilai, Pusat Notifikasi, Feedback & Bug, Log Real-Time, Dokumentasi (`/admin/dokumentasi`), Profil Admin.
 - **`PENGASUHAN`** (`doli` Putra / `sindih` Putri, `RDS123`) → `/bk/dashboard`
-  - Menu: Beranda, Poskestren (`/bk/kesehatan`), Perizinan & Mudif (`/bk/perizinan`), Tahfidz (`/bk/tahfidz`), Keaktifan (`/bk/keaktifan`), Penilaian (`/bk/penilaian`), Data Santri (`/bk/santri`), Absen Sholat (`/bk/absen`), Riwayat (`/bk/history`), Profil.
+  - Menu: Beranda, Poskestren (`/bk/kesehatan`), Perizinan & Mudif (`/bk/perizinan`), Tahfidz (`/bk/tahfidz`), Keaktifan (`/bk/keaktifan`), Nilai Materi Rapor (`/bk/nilai-materi`), Penilaian (`/bk/penilaian`), Data Santri (`/bk/santri`), Absen Sholat (`/bk/absen`), Riwayat (`/bk/history`), Profil.
 - **`GURU`** (`agung` Putra / `annurul` Putri, `RDS123`) → `/guru/dashboard`
   - Menu: Beranda, Daftar Santri, Input Penilaian, Keaktifan, Riwayat Penilaian, Profil.
+- **`KMI`** → `/kmi/dashboard` (Absen, Izin, Kategori, Penilaian, Rekap, Santri, Profil).
 - **`SATPAM`** (`satpam` / `password123`) → `/satpam` (Scan QR Keluar & Kembali Gerbang).
 - **`ORTU`** (`ortu` atau No. Stambuk/NIS santri, `RDS1234` / `password123`) → `/ortu/dashboard`, `/ortu/tahfidz`, `/ortu/perizinan`, `/ortu/masukan`, `/ortu/akun`.
-- **Isolasi Gender Ketat**: Akun `PENGASUHAN` & `GURU` Putra hanya mengakses santri Putra; akun Putri hanya santriwati Putri (divalidasi di frontend dan Go API).
+- **Isolasi Gender Ketat**: Akun `PENGASUHAN`, `GURU`, & `KMI` Putra hanya mengakses santri Putra; akun Putri hanya santriwati Putri (divalidasi di frontend dan Go API).
+- **Peta Sistem Lengkap**: Lihat `docs/AI_SYSTEM_MAP.md` untuk daftar lengkap seluruh rute, API endpoint, tabel DB, dan checklist debugging.
 
 ## 3. Aturan Bisnis Inti
 - **Skor Akhlak (Presisi 3 Desimal Indonesia, mis. `70,000`)**:
@@ -47,10 +49,11 @@ Pesantren Modern Raudhatussalam Mahato (Gambangan, Mahato, Tambusai Utara, Rokan
   - Mendukung pengajuan + multi-lampiran (dokumen/surat dokter, foto, video via `/api/upload-proof`).
   - **Kunci Massal** (periode ujian, cakupan `Semua` / `Putra` / `Putri`) dan **Kunci Per Santri** (batas sering izin `izinFrequentLimit` default `3`x, auto-unlock saat waktu berakhir).
   - **Scan QR Satpam**: `POST /api/monitoring/perizinan/verify` (`KELUAR`: `DISETUJUI` → `BERJALAN`; `KEMBALI`: `BERJALAN` → `SELESAI`).
-- **Rapor Mental PDF**:
-  - 2 tombol: **Lihat PDF** (preview di tab baru) & **Unduh** (`Rapor_Akhlak_<Nama>_<Stambuk>.pdf`).
+- **Rapor Mental PDF & Nilai Materi**:
+  - 2 tombol: **Lihat PDF** (tab baru atau fallback in-app overlay `#mizan-pdf-preview-overlay`) & **Unduh** (`Rapor_Akhlak_<Nama>_<Stambuk>.pdf`).
   - Menggunakan **Stambuk**, **Semester Aktif** global (`activeSemester`), avatar default 3x4 sesuai gender, dan **tanda tangan Ketua Pengasuhan & Pimpinan Ponpes terpisah Putra vs Putri**.
-- **Data Santri**: Template unduhan menggunakan format Excel (`template_import_santri.xlsx`), impor mendukung `.xlsx`, `.xls`, `.csv`, `.json`.
+  - **Nilai Materi Kepesantrenan** (`/bk/nilai-materi`): Guru BK & Super Admin dapat menginput nilai (`0–100`) & mengkustomisasi sub materi untuk **Ibadah**, **Bahasa**, **Pidato**, dan **Kepramukaan**, yang otomatis dilampirkan sebagai halaman tambahan pada Rapor PDF.
+- **Data Santri & Absensi (Excel Only)**: Semua fitur impor dan ekspor data wajib menggunakan format **Excel (`.xlsx` / `.xls`)** via `xlsx` (tanpa CSV); cadangan JSON tetap didukung untuk impor santri.
 
 ## 4. Standar Kode MIZAN
 - **Zero Comments (`NOKOMEN`)**: Dilarang menulis komentar (`//` atau `/* */`) di file `.go`, `.ts`, `.tsx` (kecuali directive wajib Go seperti `//go:embed`).
