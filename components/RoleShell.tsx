@@ -54,6 +54,10 @@ export function RoleShell({ children }: RoleShellProps) {
         if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN" && activeRole !== "GURU") {
           router.replace("/login");
         }
+      } else if (pathname === "/bk/nilai-materi") {
+        if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN") {
+          router.replace("/login");
+        }
       } else if (activeRole === "SUPER_ADMIN") {
         if (pathname === "/bk/history") {
           router.replace("/admin/absensi");
@@ -100,6 +104,7 @@ export function RoleShell({ children }: RoleShellProps) {
         "/admin/perizinan",
         "/admin/tahfidz",
         "/bk/keaktifan",
+        "/bk/nilai-materi",
         "/admin/users",
         "/admin/kategori-pelanggaran",
         "/admin/pengaturan-nilai",
@@ -116,6 +121,7 @@ export function RoleShell({ children }: RoleShellProps) {
         "/bk/perizinan",
         "/bk/tahfidz",
         "/bk/keaktifan",
+        "/bk/nilai-materi",
         "/bk/penilaian",
         "/bk/santri",
         "/bk/absen",

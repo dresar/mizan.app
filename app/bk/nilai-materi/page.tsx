@@ -371,7 +371,7 @@ export default function BkNilaiMateriPage() {
                 <div className="space-y-4 pt-2">
                   <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
                     <div className="flex items-center gap-3">
-                      <Avatar src={selectedSantri.avatarUrl || selectedSantri.avatar} name={selectedSantri.name} size="sm" />
+                      <Avatar src={selectedSantri.avatarUrl} initials={selectedSantri.avatar || selectedSantri.name.slice(0, 2).toUpperCase()} size="sm" />
                       <div>
                         <p className="text-sm font-bold text-[#172033]">{selectedSantri.name}</p>
                         <p className="text-[11px] text-[#64748B]">

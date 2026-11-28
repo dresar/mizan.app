@@ -468,7 +468,7 @@ export function renderSantriReportPage(
     doc.setFontSize(8);
     doc.setTextColor(60, 60, 60);
     doc.text(
-      `Santri: ${santri.name} (NIS: ${santri.nis})  |  Kelas: ${santri.class}  |  ${activeSemesterText}`,
+      `Santri: ${santri.name} (Stambuk: ${santri.nis})  |  Kelas: ${santri.class}  |  ${semester}`,
       pageWidth / 2,
       nY + 9.5,
       { align: "center" }
@@ -544,6 +544,58 @@ export function renderSantriReportPage(
 
 }
 
+function showPdfOverlay(blobUrl: string, fileName: string): void {
+  if (typeof document === "undefined") return;
+  const existing = document.getElementById("mizan-pdf-preview-overlay");
+  if (existing && existing.parentNode) {
+    existing.parentNode.removeChild(existing);
+  }
+  const overlay = document.createElement("div");
+  overlay.id = "mizan-pdf-preview-overlay";
+  overlay.style.cssText =
+    "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);display:flex;flex-direction:column;padding:16px;";
+
+  const bar = document.createElement("div");
+  bar.style.cssText =
+    "display:flex;align-items:center;justify-content:space-between;background:#1B4D3E;color:#fff;padding:10px 16px;border-radius:12px 12px 0 0;font-family:sans-serif;font-size:13px;font-weight:700;";
+  const titleEl = document.createElement("span");
+  titleEl.textContent = "Pratinjau Rapor PDF";
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:8px;align-items:center;";
+
+  const dlLink = document.createElement("a");
+  dlLink.href = blobUrl;
+  dlLink.download = fileName;
+  dlLink.textContent = "Unduh PDF";
+  dlLink.style.cssText =
+    "background:#fff;color:#1B4D3E;padding:6px 12px;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700;";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = "Tutup";
+  closeBtn.style.cssText =
+    "background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;";
+  closeBtn.onclick = () => {
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    URL.revokeObjectURL(blobUrl);
+  };
+
+  actions.appendChild(dlLink);
+  actions.appendChild(closeBtn);
+  bar.appendChild(titleEl);
+  bar.appendChild(actions);
+
+  const iframe = document.createElement("iframe");
+  iframe.src = blobUrl;
+  iframe.style.cssText =
+    "flex:1;width:100%;border:none;background:#fff;border-radius:0 0 12px 12px;";
+
+  overlay.appendChild(bar);
+  overlay.appendChild(iframe);
+  document.body.appendChild(overlay);
+}
+
 export async function previewSantriPdf(
   santri: Santri,
   penilaianList: PenilaianRecord[] = [],
@@ -553,7 +605,6 @@ export async function previewSantriPdf(
   semester = globalActiveSemester
 ): Promise<void> {
   if (typeof window === "undefined") return;
-  const previewWin = window.open("", "_blank");
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -565,14 +616,15 @@ export async function previewSantriPdf(
 
   const blob = doc.output("blob");
   const blobUrl = URL.createObjectURL(blob);
-  if (previewWin) {
-    previewWin.location.href = blobUrl;
+  const safeName = santri.name.replace(/[^a-zA-Z0-9]/g, "_");
+  const previewWin = window.open(blobUrl, "_blank");
+  if (!previewWin) {
+    showPdfOverlay(blobUrl, `Rapor_Akhlak_${safeName}_${santri.nis}.pdf`);
   } else {
-    window.open(blobUrl, "_blank");
+    setTimeout(() => {
+      URL.revokeObjectURL(blobUrl);
+    }, 60000);
   }
-  setTimeout(() => {
-    URL.revokeObjectURL(blobUrl);
-  }, 60000);
 }
 
 export async function previewClassBulkPdf(
@@ -584,7 +636,6 @@ export async function previewClassBulkPdf(
   semester = globalActiveSemester
 ): Promise<void> {
   if (!santriList || santriList.length === 0 || typeof window === "undefined") return;
-  const previewWin = window.open("", "_blank");
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -605,14 +656,14 @@ export async function previewClassBulkPdf(
 
   const blob = doc.output("blob");
   const blobUrl = URL.createObjectURL(blob);
-  if (previewWin) {
-    previewWin.location.href = blobUrl;
+  const previewWin = window.open(blobUrl, "_blank");
+  if (!previewWin) {
+    showPdfOverlay(blobUrl, `Rapor_Lengkap_Kelas_${santriList[0]?.class || "MIZAN"}.pdf`);
   } else {
-    window.open(blobUrl, "_blank");
+    setTimeout(() => {
+      URL.revokeObjectURL(blobUrl);
+    }, 60000);
   }
-  setTimeout(() => {
-    URL.revokeObjectURL(blobUrl);
-  }, 60000);
 }
 
 export async function generateSantriPdf(

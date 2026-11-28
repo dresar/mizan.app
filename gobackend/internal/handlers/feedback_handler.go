@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 
 	"gobackend/config"
 	"gobackend/internal/database"
@@ -19,6 +20,8 @@ import (
 	"gobackend/internal/models"
 	"gobackend/internal/utils"
 )
+
+type pgxRows = pgx.Rows
 
 func GetFeedback(c *fiber.Ctx) error {
 	roleVal := c.Locals("role")
@@ -34,7 +37,8 @@ func GetFeedback(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	rows, err := pool.Query(ctx, `
+	role, _ := roleVal.(models.Role)
+	baseQuery := `
 		SELECT 
 			id, type, category, title, description,
 			COALESCE(page_url, ''), COALESCE(user_id, ''),
@@ -44,8 +48,42 @@ func GetFeedback(c *fiber.Ctx) error {
 			to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'),
 			to_char(updated_at, 'YYYY-MM-DD HH24:MI:SS')
 		FROM feedbacks
-		ORDER BY created_at DESC
-	`)
+	`
+
+	var rows pgxRows
+	var err error
+	if role == models.RoleOrtu {
+		userID, _ := c.Locals("user_id").(string)
+		username, _ := c.Locals("username").(string)
+		santriID := strings.TrimPrefix(userID, "ortu-")
+		var resolvedID, resolvedNIS string
+		_ = pool.QueryRow(ctx, `
+			SELECT id, nis FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2) LIMIT 1
+		`, santriID, username).Scan(&resolvedID, &resolvedNIS)
+		if userID == "" && resolvedID == "" && resolvedNIS == "" {
+			return c.JSON(fiber.Map{"success": true, "data": []models.FeedbackRecord{}})
+		}
+		ortuID := ""
+		if resolvedID != "" {
+			ortuID = "ortu-" + resolvedID
+		} else if santriID != "" {
+			ortuID = "ortu-" + santriID
+		}
+		nisPattern := ""
+		if resolvedNIS != "" {
+			nisPattern = "%- " + resolvedNIS + "]%"
+		} else if username != "" {
+			nisPattern = "%- " + username + "]%"
+		}
+		rows, err = pool.Query(ctx, baseQuery+`
+			WHERE ($1 <> '' AND user_id = $1)
+			   OR ($2 <> '' AND user_id = $2)
+			   OR ($3 <> '' AND LOWER(title) LIKE LOWER($3))
+			ORDER BY created_at DESC
+		`, userID, ortuID, nisPattern)
+	} else {
+		rows, err = pool.Query(ctx, baseQuery+` ORDER BY created_at DESC`)
+	}
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}
@@ -94,6 +132,12 @@ func CreateFeedback(h *hub.Hub) fiber.Handler {
 		}
 		if req.Status == "" {
 			req.Status = models.StatusNew
+		}
+		if role, ok := c.Locals("role").(models.Role); ok && role == models.RoleOrtu {
+			if uid, ok := c.Locals("user_id").(string); ok && uid != "" {
+				req.UserID = uid
+			}
+			req.UserRole = "ORTU"
 		}
 
 		var rawAI []byte

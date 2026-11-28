@@ -129,20 +129,17 @@ export function useOrtuSantri() {
 
   const childFeedbacks = useMemo(() => {
     if (!selectedSantri) return [];
-    const nisLower = selectedSantri.nis.toLowerCase();
-    const nameLower = selectedSantri.name.toLowerCase();
+    const targetUserId = `ortu-${selectedSantri.id}`;
+    const currentUserId = currentUser?.role === "ORTU" ? currentUser.id : "";
+    const nisTag = `- ${selectedSantri.nis.toLowerCase()}]`;
     return feedbackList.filter((f) => {
+      if (f.userId && (f.userId === targetUserId || (currentUserId && f.userId === currentUserId))) {
+        return true;
+      }
       const titleLower = (f.title || "").toLowerCase();
-      const descLower = (f.description || "").toLowerCase();
-      return (
-        titleLower.includes(nisLower) ||
-        titleLower.includes(nameLower) ||
-        descLower.includes(nisLower) ||
-        descLower.includes(nameLower) ||
-        (f.userRole === "ORTU" && f.pageUrl?.startsWith("/ortu"))
-      );
+      return titleLower.includes(nisTag);
     });
-  }, [selectedSantri, feedbackList]);
+  }, [selectedSantri, feedbackList, currentUser]);
 
   const disciplineStatus = useMemo(
     () => (selectedSantri ? getSantriDisciplineStatus(selectedSantri.currentScore, settings) : null),

@@ -1394,6 +1394,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(data)
       });
       const resData = await res.json();
