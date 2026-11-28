@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import * as XLSX from "xlsx";
 import {
   ArrowLeft,
   Calendar,
@@ -156,32 +157,27 @@ export default function AdminAbsensiLogPage() {
     }
   };
 
-  const handleExportCSV = () => {
+  const handleExportExcel = () => {
     if (filteredLogs.length === 0) {
       showToast("Tidak ada data untuk diekspor", "error");
       return;
     }
-    const headers = ["No", "Tanggal", "Waktu Sholat", "Nama Santri", "Kelas", "Gender", "Status", "Petugas", "Catatan"];
-    const rows = filteredLogs.map((r, i) => [
-      i + 1,
-      r.date,
-      r.waktuSholat || "Subuh",
-      `"${r.santriName.replace(/"/g, '""')}"`,
-      r.santriClass,
-      r.gender,
-      r.status,
-      `"${(r.guruName || "").replace(/"/g, '""')}"`,
-      `"${(r.notes || "").replace(/"/g, '""')}"`
-    ]);
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Log_Presensi_Sholat_${selectedDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast("File CSV log presensi berhasil diunduh");
+    const rows = filteredLogs.map((r, i) => ({
+      No: i + 1,
+      Tanggal: r.date,
+      "Waktu Sholat": r.waktuSholat || "Subuh",
+      "Nama Santri": r.santriName,
+      Kelas: r.santriClass,
+      Gender: r.gender,
+      Status: r.status,
+      Petugas: r.guruName || "",
+      Catatan: r.notes || ""
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Log Presensi");
+    XLSX.writeFile(workbook, `Log_Presensi_Sholat_${selectedDate}.xlsx`);
+    showToast("File Excel log presensi berhasil diunduh");
   };
 
   return (
@@ -203,11 +199,11 @@ export default function AdminAbsensiLogPage() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={handleExportCSV}
+              onClick={handleExportExcel}
               className="px-3 py-1.5 rounded-xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-[#1B4D3E]" />
-              <span>CSV</span>
+              <span>Excel</span>
             </button>
             <button
               type="button"

@@ -192,20 +192,23 @@ export default function AdminSantriPage() {
     XLSX.writeFile(workbook, "template_import_santri.xlsx");
   };
 
-  const handleExportCsv = () => {
-    let csv = "NIS,Nama Santri,Gender,Kelas,Skor Akhlak,Status,Wali Santri,No HP Wali,Hadir,Alpa\n";
-    filteredSantri.forEach((s) => {
-      csv += `"${s.nis}","${s.name}","${s.gender}","${s.class}","${s.currentScore}","${s.status}","${s.waliName || ""}","${s.waliPhone || ""}","${s.totalHadir || 28}","${s.totalAlpa || 0}"\n`;
-    });
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", `data_santri_mizan_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExportExcel = () => {
+    const rows = filteredSantri.map((s) => ({
+      NIS: s.nis,
+      "Nama Santri": s.name,
+      Gender: s.gender,
+      Kelas: s.class,
+      "Skor Akhlak": s.currentScore,
+      Status: s.status,
+      "Wali Santri": s.waliName || "",
+      "No HP Wali": s.waliPhone || "",
+      Hadir: s.totalHadir || 28,
+      Alpa: s.totalAlpa || 0
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Data Santri");
+    XLSX.writeFile(workbook, `data_santri_mizan_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const handleExportJson = () => {
@@ -333,19 +336,19 @@ export default function AdminSantriPage() {
                       className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors"
                     >
                       <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                      <span>Import Berkas CSV/Excel</span>
+                      <span>Impor Berkas Excel</span>
                     </Link>
 
                     <button
                       type="button"
                       onClick={() => {
                         setShowToolsDropdown(false);
-                        handleExportCsv();
+                        handleExportExcel();
                       }}
                       className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#065F46] hover:bg-[#ECFDF5] flex items-center gap-2.5 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5 text-[#065F46]" />
-                      <span>Ekspor Data Santri</span>
+                      <span>Ekspor Excel Santri</span>
                     </button>
 
                     <button

@@ -17,41 +17,6 @@ export default function AdminSantriImportPage() {
   const [importFileName, setImportFileName] = useState("");
   const [isImporting, setIsImporting] = useState(false);
 
-  const parseCsvText = (text: string) => {
-    const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (lines.length === 0) return;
-
-    const parsed: Array<Partial<Santri>> = [];
-    const startIndex = lines[0].toLowerCase().includes("nis") ? 1 : 0;
-
-    for (let i = startIndex; i < lines.length; i++) {
-      const parts = lines[i].split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
-      if (parts.length >= 2 && parts[0] && parts[1]) {
-        const nis = parts[0];
-        const name = parts[1];
-        const gender = parts[2] === "Putri" ? "Putri" : "Putra";
-        const cls = parts[3] || (gender === "Putra" ? "1A" : "1C");
-        const waliName = parts[4] || "";
-        const waliPhone = parts[5] || "";
-        const baseScore = parseFloat(parts[6]) || 70.0;
-
-        parsed.push({
-          nis,
-          name,
-          gender,
-          class: cls,
-          waliName,
-          waliPhone,
-          baseScore,
-          currentScore: baseScore,
-          status: "Baik"
-        });
-      }
-    }
-
-    setImportPreview(parsed);
-  };
-
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -94,10 +59,10 @@ export default function AdminSantriImportPage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string;
-      if (file.name.endsWith(".json")) {
+    if (lowerName.endsWith(".json")) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const text = event.target?.result as string;
         try {
           const json = JSON.parse(text);
           const list = Array.isArray(json)
@@ -119,14 +84,15 @@ export default function AdminSantriImportPage() {
             }))
             .filter((s: any) => s.nis && s.name);
           setImportPreview(parsed);
-          return;
         } catch {
           showToast("Format berkas JSON tidak valid", "error");
         }
-      }
-      parseCsvText(text);
-    };
-    reader.readAsText(file);
+      };
+      reader.readAsText(file);
+      return;
+    }
+
+    showToast("Gunakan format Excel (.xlsx / .xls) atau JSON cadangan", "error");
   };
 
   const handleExecuteImport = async () => {
@@ -162,7 +128,7 @@ export default function AdminSantriImportPage() {
                 Impor Berkas Data Santri
               </h1>
               <p className="text-xs text-[#64748B]">
-                Unggah file Excel (.xlsx), CSV, atau cadangan JSON untuk impor massal
+                Unggah file Excel (.xlsx / .xls) atau cadangan JSON untuk impor massal
               </p>
             </div>
           </div>
@@ -170,11 +136,11 @@ export default function AdminSantriImportPage() {
           <div className="p-6 rounded-2xl bg-[#F8FAFC] border-2 border-dashed border-[#CBD5E1] text-center space-y-3">
             <FileSpreadsheet className="w-10 h-10 text-[#A8833E] mx-auto" />
             <p className="text-xs font-bold text-[#172033]">
-              Pilih file Excel (.xlsx), CSV, atau JSON cadangan
+              Pilih file Excel (.xlsx / .xls) atau JSON cadangan
             </p>
             <input
               type="file"
-              accept=".xlsx,.xls,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/json"
+              accept=".xlsx,.xls,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/json"
               onChange={handleFileChange}
               className="text-xs text-[#64748B] mx-auto block file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#1B4D3E] file:text-white hover:file:bg-[#153e32]"
             />

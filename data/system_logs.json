@@ -1,5 +1,103 @@
 [
   {
+    "id": "log_1795875410713_124",
+    "timestamp": "2026-11-28T21:16:50+07:00",
+    "level": "INFO",
+    "category": "FEEDBACK",
+    "action": "POST /api/feedback",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/feedback (191ms)",
+    "details": {
+      "duration_ms": 191,
+      "error": "",
+      "method": "POST",
+      "path": "/api/feedback",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1795875224593_124",
+    "timestamp": "2026-11-28T21:13:44+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (191ms)",
+    "details": {
+      "duration_ms": 191,
+      "error": "",
+      "method": "GETD",
+      "path": "/admin/santriin",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1795875200843_135",
+    "timestamp": "2026-11-28T21:13:20+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETD",
+      "path": "/api/monitoring/",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1795874705223_134",
+    "timestamp": "2026-11-28T21:05:05+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETD",
+      "path": "/manifest.jsonut",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36bile/15E148 Safari/604.1"
+    }
+  },
+  {
+    "id": "log_1795874409938_133",
+    "timestamp": "2026-11-28T21:00:09+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
     "id": "log_1795871686861_132",
     "timestamp": "2026-11-28T20:14:46+07:00",
     "level": "INFO",
@@ -2360,271 +2458,6 @@
   {
     "id": "log_1795789093212_14",
     "timestamp": "2026-11-27T21:18:13+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795788802955_13",
-    "timestamp": "2026-11-27T21:13:22+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/data",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788782962_12",
-    "timestamp": "2026-11-27T21:13:02+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/.well-kn",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788781911_11",
-    "timestamp": "2026-11-27T21:13:01+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/.well-kn",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788781618_10",
-    "timestamp": "2026-11-27T21:13:01+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/.well-kn",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788781100_9",
-    "timestamp": "2026-11-27T21:13:01+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/.well-kn",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788780913_8",
-    "timestamp": "2026-11-27T21:13:00+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/.well-kn",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788780748_7",
-    "timestamp": "2026-11-27T21:13:00+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/.well-kn",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788779765_6",
-    "timestamp": "2026-11-27T21:12:59+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/data",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788778096_5",
-    "timestamp": "2026-11-27T21:12:58+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/data",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788747736_4",
-    "timestamp": "2026-11-27T21:12:27+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/logs",
-      "status": 503,
-      "user_agent": "curl/8.21.0"
-    }
-  },
-  {
-    "id": "log_1795788700046_3",
-    "timestamp": "2026-11-27T21:11:40+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/data (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/data",
-      "status": 503,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795788645840_2",
-    "timestamp": "2026-11-27T21:10:45+07:00",
-    "level": "ERROR",
-    "category": "KELAS",
-    "action": "GET /api/classes",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[503] GET /api/classes (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GET",
-      "path": "/api/classes",
-      "status": 503,
-      "user_agent": "curl/8.21.0"
-    }
-  },
-  {
-    "id": "log_1795788629099_1",
-    "timestamp": "2026-11-27T21:10:29+07:00",
     "level": "INFO",
     "category": "SYSTEM",
     "action": "SERVER_INIT",

@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import * as XLSX from "xlsx";
 import {
   ArrowLeft,
   Calendar,
@@ -245,33 +246,28 @@ export default function SessionDetailClientPage() {
     }
   };
 
-  const handleExportCSV = () => {
+  const handleExportExcel = () => {
     if (filteredRecords.length === 0) {
       showToast("Data kosong", "error");
       return;
     }
-    const headers = ["No", "Nama Santri", "NIS", "Kelas", "Gender", "Status", "Waktu", "Tanggal", "Petugas", "Catatan"];
-    const rows = filteredRecords.map((r, i) => [
-      i + 1,
-      `"${r.santriName.replace(/"/g, '""')}"`,
-      r.santriId,
-      r.santriClass,
-      r.gender,
-      r.status,
-      r.waktuSholat || parsedPrayer,
-      r.date,
-      `"${(r.guruName || "").replace(/"/g, '""')}"`,
-      `"${(r.notes || "").replace(/"/g, '""')}"`
-    ]);
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Presensi_${parsedPrayer}_${parsedGender}_${sessionDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast("CSV diunduh");
+    const rows = filteredRecords.map((r, i) => ({
+      No: i + 1,
+      "Nama Santri": r.santriName,
+      NIS: r.santriId,
+      Kelas: r.santriClass,
+      Gender: r.gender,
+      Status: r.status,
+      Waktu: r.waktuSholat || parsedPrayer,
+      Tanggal: r.date,
+      Petugas: r.guruName || "",
+      Catatan: r.notes || ""
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Presensi");
+    XLSX.writeFile(workbook, `Presensi_${parsedPrayer}_${parsedGender}_${sessionDate}.xlsx`);
+    showToast("File Excel diunduh");
   };
 
   const handlePrintPDF = () => {
@@ -281,17 +277,24 @@ export default function SessionDetailClientPage() {
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".xls")) {
+      showToast("Gunakan format file Excel (.xlsx / .xls)", "error");
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = async () => {
+    reader.onload = async (event) => {
       try {
-        const text = reader.result as string;
-        const lines = text.split("\n").filter((l) => l.trim().length > 0);
+        const data = new Uint8Array(event.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: "array" });
+        const firstSheet = workbook.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[firstSheet], { defval: "" });
         let updatedCount = 0;
-        for (let i = 1; i < lines.length; i++) {
-          const cols = lines[i].split(",").map((c) => c.replace(/^"|"$/g, "").trim());
-          const nis = cols[2];
-          const st = cols[5] as StatusAbsensi;
-          const note = cols[9] || "";
+        for (const row of rows) {
+          const nis = String(row.NIS || row.nis || row.Stambuk || row.stambuk || "").trim();
+          const st = String(row.Status || row.status || "").trim() as StatusAbsensi;
+          const note = String(row.Catatan || row.catatan || row.notes || "").trim();
           const target = sessionRecords.find((r) => r.santriId === nis);
           if (target && ["Hadir", "Izin", "Sakit", "Alpa"].includes(st)) {
             await updateAbsensi(target.id, st, note);
@@ -300,10 +303,11 @@ export default function SessionDetailClientPage() {
         }
         showToast(`${updatedCount} data berhasil diimpor`);
       } catch {
-        showToast("Format file tidak valid", "error");
+        showToast("Format file Excel tidak valid", "error");
       }
+      e.target.value = "";
     };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   };
 
   return (
@@ -342,7 +346,7 @@ export default function SessionDetailClientPage() {
             <input
               type="file"
               ref={importInputRef}
-              accept=".csv,.txt"
+              accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               onChange={handleImportFile}
               className="hidden"
             />
@@ -352,16 +356,16 @@ export default function SessionDetailClientPage() {
               className="px-3 py-1.5 rounded-xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 text-[#1B4D3E]" />
-              <span>Impor</span>
+              <span>Impor Excel</span>
             </button>
 
             <button
               type="button"
-              onClick={handleExportCSV}
+              onClick={handleExportExcel}
               className="px-3 py-1.5 rounded-xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-[#1B4D3E]" />
-              <span>CSV</span>
+              <span>Excel</span>
             </button>
 
             <button

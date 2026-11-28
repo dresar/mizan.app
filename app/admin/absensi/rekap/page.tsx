@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import * as XLSX from "xlsx";
 import {
   ArrowLeft,
   Calendar,
@@ -134,48 +135,27 @@ export default function AdminAbsensiRekapPage() {
     };
   }, [filteredAbsensi, topClasses]);
 
-  const handleExportCSV = () => {
-    const headers = [
-      "Kelas",
-      "Gender",
-      "Wali Kelas",
-      "Total Absensi",
-      "Hadir",
-      "Izin/Sakit",
-      "Alpa",
-      "Persentase Kehadiran",
-      "Subuh %",
-      "Dzuhur %",
-      "Ashar %",
-      "Maghrib %",
-      "Isya %"
-    ];
-
-    const rows = classRecap.map((c) => [
-      c.class.name,
-      c.class.gender,
-      `"${c.class.waliKelas.replace(/"/g, '""')}"`,
-      c.total,
-      c.hadir,
-      c.izin,
-      c.alpa,
-      `${c.rate}%`,
-      `${c.prayerRates.Subuh}%`,
-      `${c.prayerRates.Dzuhur}%`,
-      `${c.prayerRates.Ashar}%`,
-      `${c.prayerRates.Maghrib}%`,
-      `${c.prayerRates.Isya}%`
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Rekap_Presensi_Kelas_${selectedMonth}_${selectedGender}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast("Rekapitulasi berhasil diunduh");
+  const handleExportExcel = () => {
+    const rows = classRecap.map((c) => ({
+      Kelas: c.class.name,
+      Gender: c.class.gender,
+      "Wali Kelas": c.class.waliKelas,
+      "Total Absensi": c.total,
+      Hadir: c.hadir,
+      "Izin/Sakit": c.izin,
+      Alpa: c.alpa,
+      "Persentase Kehadiran": `${c.rate}%`,
+      "Subuh %": `${c.prayerRates.Subuh}%`,
+      "Dzuhur %": `${c.prayerRates.Dzuhur}%`,
+      "Ashar %": `${c.prayerRates.Ashar}%`,
+      "Maghrib %": `${c.prayerRates.Maghrib}%`,
+      "Isya %": `${c.prayerRates.Isya}%`
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Rekap Presensi");
+    XLSX.writeFile(workbook, `Rekap_Presensi_Kelas_${selectedMonth}_${selectedGender}.xlsx`);
+    showToast("Rekapitulasi Excel berhasil diunduh");
   };
 
   return (
@@ -197,11 +177,11 @@ export default function AdminAbsensiRekapPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleExportCSV}
+              onClick={handleExportExcel}
               className="px-3 py-1.5 rounded-xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-[#1B4D3E]" />
-              <span>Unduh CSV</span>
+              <span>Unduh Excel</span>
             </button>
           </div>
         </div>
