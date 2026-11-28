@@ -41,8 +41,22 @@ function isVideoProof(url?: string, name?: string): boolean {
   return /\.(mp4|webm|mov|m4v|avi|3gp)(\?|$)/.test(target);
 }
 
+function parseWIBTimestamp(raw?: string): number {
+  if (!raw) return NaN;
+  const trimmed = raw.trim();
+  if (!trimmed) return NaN;
+  if (trimmed.includes("T") || trimmed.endsWith("Z")) {
+    return Date.parse(trimmed);
+  }
+  if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    const withSec = trimmed.length === 16 ? `${trimmed}:00` : trimmed;
+    return Date.parse(`${withSec.replace(" ", "T")}+07:00`);
+  }
+  return Date.parse(trimmed);
+}
+
 export default function OrtuDashboardPage() {
-  const { settings, showToast } = useMizan();
+  const { settings, showToast, submitSanggahan } = useMizan();
   const {
     isClient,
     selectedSantri,
@@ -57,19 +71,22 @@ export default function OrtuDashboardPage() {
     childTahfidz,
     childPerizinan,
     childKeaktifan,
+    childNilaiMateri,
     childFeedbacks,
     disciplineStatus,
     waContactUrl
   } = useOrtuSantri();
 
   const [activeTab, setActiveTab] = useState<
-    "RINGKASAN" | "KEBAIKAN" | "PELANGGARAN" | "PRESENSI" | "KEAKTIFAN" | "RAPOR"
+    "RINGKASAN" | "KEBAIKAN" | "PELANGGARAN" | "PRESENSI" | "KEAKTIFAN" | "NILAI" | "RAPOR"
   >("RINGKASAN");
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [absensiFilter, setAbsensiFilter] = useState<"SEMUA" | "TIDAK_HADIR" | "HADIR">("SEMUA");
   const [selectedSholatSlot, setSelectedSholatSlot] = useState<string | null>(null);
   const [isViolationModalOpen, setIsViolationModalOpen] = useState(false);
   const [violationModalIndex, setViolationModalIndex] = useState(0);
+  const [sanggahanReason, setSanggahanReason] = useState("");
+  const [isSubmittingSanggahan, setIsSubmittingSanggahan] = useState(false);
   const popupShownKeyRef = useRef<string>("");
 
   const sholatWaktu = ["Subuh", "Dhuha", "Dzuhur", "Ashar", "Maghrib", "Isya", "Tahajjud"] as const;
@@ -80,11 +97,25 @@ export default function OrtuDashboardPage() {
       setIsViolationModalOpen(false);
       return;
     }
-    const triggerKey = `${selectedSantri.id}:${sayyiahRecords.length}:${sayyiahRecords[0]?.id || ""}`;
-    if (popupShownKeyRef.current === triggerKey) return;
+    const latestId = sayyiahRecords[0]?.id || "";
+    if (!latestId) return;
+    const seenKey = `mizan_seen_violation_${selectedSantri.id}`;
+    let seenId = "";
+    try {
+      seenId = localStorage.getItem(seenKey) || "";
+    } catch {
+      void 0;
+    }
+    const triggerKey = `${selectedSantri.id}:${latestId}`;
+    if (seenId === latestId || popupShownKeyRef.current === triggerKey) return;
 
     const timer = setTimeout(() => {
       popupShownKeyRef.current = triggerKey;
+      try {
+        localStorage.setItem(seenKey, latestId);
+      } catch {
+        void 0;
+      }
       setViolationModalIndex(0);
       setIsViolationModalOpen(true);
     }, 2000);
@@ -100,12 +131,13 @@ export default function OrtuDashboardPage() {
           a.waktuSholat === waktu &&
           ((a.date || "").startsWith(todayKey) || (a.createdAt || "").toLowerCase().includes("hari ini"))
       );
-      const latestRec = todayRec || studentAbsensi.find((a) => a.waktuSholat === waktu);
+      const lastRec = todayRec ? null : studentAbsensi.find((a) => a.waktuSholat === waktu) || null;
       return {
         waktu,
-        status: todayRec ? todayRec.status : latestRec ? latestRec.status : "Belum Absen",
+        status: todayRec ? todayRec.status : "Belum Absen",
         isToday: Boolean(todayRec),
-        record: todayRec || latestRec || null
+        record: todayRec || null,
+        lastRecord: lastRec
       };
     });
   }, [selectedSantri, studentAbsensi, todayKey]);
@@ -176,8 +208,42 @@ export default function OrtuDashboardPage() {
   const activeViolation: PenilaianRecord | null =
     sayyiahRecords[violationModalIndex] || sayyiahRecords[0] || null;
 
+  const sanggahanLimitHours = settings.sanggahanTimeLimitHours || 24;
+
+  const isWithinSanggahanWindow = (rec: PenilaianRecord | null): boolean => {
+    if (!rec || rec.type !== "SAYYIAH") return false;
+    if (rec.dueProcessStatus === "DIBATALKAN" || rec.dueProcessStatus === "SANGGAHAN" || rec.sanggahanDecision) {
+      return false;
+    }
+    const createdMs = parseWIBTimestamp(rec.rawCreatedAt || rec.createdAt);
+    if (isNaN(createdMs)) return true;
+    return Date.now() - createdMs <= sanggahanLimitHours * 3600 * 1000;
+  };
+
+  const handleAjukanSanggahan = async (penilaianId: string) => {
+    const trimmed = sanggahanReason.trim();
+    if (!trimmed) {
+      showToast("Mohon tuliskan alasan sanggahan terlebih dahulu", "error");
+      return;
+    }
+    setIsSubmittingSanggahan(true);
+    const res = await submitSanggahan(penilaianId, trimmed);
+    setIsSubmittingSanggahan(false);
+    if (res.success) {
+      setSanggahanReason("");
+    }
+  };
+
   const openViolationDetailAt = (idx: number) => {
     setViolationModalIndex(idx);
+    setSanggahanReason("");
+    if (selectedSantri && sayyiahRecords[0]?.id) {
+      try {
+        localStorage.setItem(`mizan_seen_violation_${selectedSantri.id}`, sayyiahRecords[0].id);
+      } catch {
+        void 0;
+      }
+    }
     setIsViolationModalOpen(true);
   };
 
@@ -251,15 +317,26 @@ export default function OrtuDashboardPage() {
                 >
                   Detail
                 </button>
-                <a
-                  href={waContactUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded-xl bg-[#B91C1C] text-white text-[11px] font-bold flex items-center gap-1"
-                >
-                  <MessageSquare className="w-3 h-3" />
-                  <span>WA</span>
-                </a>
+                {waContactUrl ? (
+                  <a
+                    href={waContactUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1.5 rounded-xl bg-[#B91C1C] text-white text-[11px] font-bold flex items-center gap-1"
+                  >
+                    <MessageSquare className="w-3 h-3" />
+                    <span>WA</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => showToast("Nomor kontak belum diatur admin", "info")}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#B91C1C] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <MessageSquare className="w-3 h-3" />
+                    <span>WA</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -392,19 +469,28 @@ export default function OrtuDashboardPage() {
                 {activeSholatDetail.record ? (
                   <div className="space-y-0.5 min-w-0">
                     <p className="font-bold text-[#172033]">
-                      Sholat {activeSholatDetail.waktu}: {activeSholatDetail.record.status}
+                      Sholat {activeSholatDetail.waktu} Hari Ini: {activeSholatDetail.record.status}
                     </p>
                     <p className="text-[#64748B]">
-                      Tanggal: {activeSholatDetail.record.date || "-"} • Dicatat: {activeSholatDetail.record.createdAt} • Oleh: {activeSholatDetail.record.guruName || "Pengasuhan"}
+                      Tanggal: {activeSholatDetail.record.date || todayKey} • Dicatat: {activeSholatDetail.record.createdAt} • Oleh: {activeSholatDetail.record.guruName || "Pengasuhan"}
                     </p>
                     {activeSholatDetail.record.notes && (
                       <p className="text-[#475569]">Catatan: {activeSholatDetail.record.notes}</p>
                     )}
                   </div>
                 ) : (
-                  <p className="text-[#64748B]">
-                    Sholat {activeSholatDetail.waktu} belum memiliki riwayat absen tercatat.
-                  </p>
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-bold text-[#172033]">
+                      Sholat {activeSholatDetail.waktu} hari ini belum diabsen.
+                    </p>
+                    {activeSholatDetail.lastRecord ? (
+                      <p className="text-[#64748B]">
+                        Catatan terakhir: {activeSholatDetail.lastRecord.status} pada {activeSholatDetail.lastRecord.date || "-"} ({activeSholatDetail.lastRecord.createdAt}) • Oleh: {activeSholatDetail.lastRecord.guruName || "Pengasuhan"}
+                      </p>
+                    ) : (
+                      <p className="text-[#64748B]">Belum ada riwayat absen sebelumnya untuk waktu ini.</p>
+                    )}
+                  </div>
                 )}
                 <button
                   type="button"
@@ -477,7 +563,7 @@ export default function OrtuDashboardPage() {
 
           <div className="bg-white rounded-3xl shadow-sm border border-[#E2EBF4] overflow-hidden">
             <div className="flex items-center border-b border-[#E2EBF4] bg-[#F8FAFC] overflow-x-auto p-1.5 gap-1">
-              {(["RINGKASAN", "KEBAIKAN", "PELANGGARAN", "PRESENSI", "KEAKTIFAN", "RAPOR"] as const).map((tab) => (
+              {(["RINGKASAN", "KEBAIKAN", "PELANGGARAN", "PRESENSI", "KEAKTIFAN", "NILAI", "RAPOR"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -495,6 +581,7 @@ export default function OrtuDashboardPage() {
                   {tab === "PELANGGARAN" && `Pelanggaran (${sayyiahRecords.length})`}
                   {tab === "PRESENSI" && `Presensi (${studentAbsensi.length})`}
                   {tab === "KEAKTIFAN" && `Keaktifan (${childKeaktifan.length})`}
+                  {tab === "NILAI" && `Nilai Materi (${childNilaiMateri.length})`}
                   {tab === "RAPOR" && "Rapor Mental"}
                 </button>
               ))}
@@ -516,14 +603,24 @@ export default function OrtuDashboardPage() {
                         <span className="font-bold text-[#172033] truncate">
                           {selectedSantri.musyrifName || "Pembina"}
                         </span>
-                        <a
-                          href={`https://wa.me/${(selectedSantri.musyrifPhone || "6281234567890").replace(/[^0-9]/g, "")}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] font-bold text-[#065F46] flex items-center gap-0.5 shrink-0"
-                        >
-                          <PhoneCall className="w-3 h-3" /> WA
-                        </a>
+                        {waContactUrl ? (
+                          <a
+                            href={waContactUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] font-bold text-[#065F46] flex items-center gap-0.5 shrink-0"
+                          >
+                            <PhoneCall className="w-3 h-3" /> WA
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => showToast("Nomor kontak belum diatur admin", "info")}
+                            className="text-[10px] font-bold text-[#065F46] flex items-center gap-0.5 shrink-0 cursor-pointer"
+                          >
+                            <PhoneCall className="w-3 h-3" /> WA
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -794,6 +891,54 @@ export default function OrtuDashboardPage() {
                 </div>
               )}
 
+              {activeTab === "NILAI" && (
+                <div className="space-y-2.5">
+                  {childNilaiMateri.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[#94A3B8]">
+                      Belum ada nilai materi kepesantrenan yang diinput untuk santri.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="p-3 rounded-2xl bg-[#ECFDF5]/60 border border-[#A7F3D0] flex items-center justify-between text-xs">
+                        <span className="font-bold text-[#065F46]">
+                          Rata-rata ({childNilaiMateri.length} Sub Materi)
+                        </span>
+                        <span className="font-mono font-black text-[#1B4D3E] text-sm">
+                          {(
+                            childNilaiMateri.reduce((acc, item) => acc + Number(item.nilai || 0), 0) /
+                            childNilaiMateri.length
+                          ).toFixed(1)}
+                        </span>
+                      </div>
+                      {childNilaiMateri.map((item) => (
+                        <div key={item.id} className="p-3 rounded-2xl border border-[#E2EBF4] bg-[#F8FAFC] space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#172033]">{item.subMateri || item.materi}</p>
+                              <p className="text-[10px] text-[#64748B]">
+                                {item.materi} {item.semester ? `• ${item.semester}` : ""}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-black bg-[#1B4D3E] text-white">
+                                {Number(item.nilai || 0).toFixed(1).replace(/\.0$/, "")}
+                              </span>
+                              {item.predikat && (
+                                <p className="text-[10px] font-bold text-[#A8833E] mt-0.5">{item.predikat}</p>
+                              )}
+                            </div>
+                          </div>
+                          {item.catatan && <p className="text-[11px] text-[#475569] italic">&quot;{item.catatan}&quot;</p>}
+                          {item.guruName && (
+                            <p className="text-[10px] text-[#94A3B8]">Pengampu: {item.guruName}</p>
+                          )}
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+
               {activeTab === "RAPOR" && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -989,12 +1134,62 @@ export default function OrtuDashboardPage() {
                 </div>
               ) : null}
 
+              {activeViolation.dueProcessStatus === "SANGGAHAN" ? (
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                  <span className="text-[10px] font-bold text-amber-800 block">
+                    Status Sanggahan: Menunggu Tinjauan Pengasuhan
+                  </span>
+                  {activeViolation.sanggahanReason && (
+                    <p className="text-xs text-amber-900">
+                      &quot;{activeViolation.sanggahanReason}&quot;
+                    </p>
+                  )}
+                </div>
+              ) : activeViolation.sanggahanDecision === "TOLAK" ? (
+                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-700 block">
+                    Sanggahan Ditolak Pengasuhan
+                  </span>
+                  {activeViolation.sanggahanNotes && (
+                    <p className="text-xs text-slate-600">{activeViolation.sanggahanNotes}</p>
+                  )}
+                </div>
+              ) : isWithinSanggahanWindow(activeViolation) ? (
+                <div className="p-3 rounded-2xl bg-[#FAF7EE] border border-[#C5A059]/40 space-y-2">
+                  <span className="text-[10px] font-bold text-[#854D0E] block">
+                    Hak Sanggah Wali Santri (Maks. {sanggahanLimitHours} Jam)
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={sanggahanReason}
+                    onChange={(e) => setSanggahanReason(e.target.value)}
+                    placeholder="Tuliskan alasan sanggahan atau klarifikasi..."
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#CBD5E1] text-xs text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSubmittingSanggahan}
+                    onClick={() => handleAjukanSanggahan(activeViolation.id)}
+                    className="w-full py-2 rounded-xl bg-[#A8833E] hover:bg-[#8E6D31] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {isSubmittingSanggahan ? "Mengirim Sanggahan..." : "Ajukan Sanggahan"}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[10px] text-[#64748B]">
+                  Masa sanggah ({sanggahanLimitHours} jam) untuk catatan ini telah berakhir.
+                </p>
+              )}
+
               {sayyiahRecords.length > 1 && (
                 <div className="flex items-center justify-between pt-1">
                   <button
                     type="button"
                     disabled={violationModalIndex <= 0}
-                    onClick={() => setViolationModalIndex((i) => Math.max(0, i - 1))}
+                    onClick={() => {
+                      setSanggahanReason("");
+                      setViolationModalIndex((i) => Math.max(0, i - 1));
+                    }}
                     className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-[11px] font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" /> Sebelumnya
@@ -1002,7 +1197,10 @@ export default function OrtuDashboardPage() {
                   <button
                     type="button"
                     disabled={violationModalIndex >= sayyiahRecords.length - 1}
-                    onClick={() => setViolationModalIndex((i) => Math.min(sayyiahRecords.length - 1, i + 1))}
+                    onClick={() => {
+                      setSanggahanReason("");
+                      setViolationModalIndex((i) => Math.min(sayyiahRecords.length - 1, i + 1));
+                    }}
                     className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-[11px] font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
                     Berikutnya <ChevronRight className="w-3.5 h-3.5" />
@@ -1011,15 +1209,26 @@ export default function OrtuDashboardPage() {
               )}
 
               <div className="flex items-center gap-2 pt-1">
-                <a
-                  href={waContactUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-2.5 rounded-xl bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-1.5"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Konfirmasi Pengasuhan (WA)</span>
-                </a>
+                {waContactUrl ? (
+                  <a
+                    href={waContactUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-2.5 rounded-xl bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Konfirmasi Pengasuhan (WA)</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => showToast("Nomor kontak belum diatur admin", "info")}
+                    className="flex-1 py-2.5 rounded-xl bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Konfirmasi Pengasuhan (WA)</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsViolationModalOpen(false)}

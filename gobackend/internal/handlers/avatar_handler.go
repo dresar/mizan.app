@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -14,11 +15,33 @@ import (
 	"gobackend/internal/utils"
 )
 
+func sanitizeUploadPrefix(raw string) string {
+	clean := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, raw)
+	if clean == "" {
+		return "anonymous"
+	}
+	if len(clean) > 64 {
+		return clean[:64]
+	}
+	return clean
+}
+
 func UploadAvatar(cfg *config.Config) fiber.Handler {
+	allowedExt := map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
 	return func(c *fiber.Ctx) error {
 		file, err := c.FormFile("file")
 		if err != nil {
 			return utils.SendError(c, fiber.StatusBadRequest, "Berkas gambar tidak ditemukan")
+		}
+
+		ext := strings.ToLower(filepath.Ext(file.Filename))
+		if !allowedExt[ext] {
+			return utils.SendError(c, fiber.StatusBadRequest, "Format gambar tidak diizinkan (gunakan JPG, JPEG, PNG, atau WebP)")
 		}
 
 		userId := c.FormValue("userId")
@@ -27,15 +50,12 @@ func UploadAvatar(cfg *config.Config) fiber.Handler {
 		if santriId != "" {
 			prefix = santriId
 		}
-		if prefix == "" {
-			prefix = "anonymous"
-		}
+		safePrefix := sanitizeUploadPrefix(prefix)
 
 		uploadDir := filepath.Join(cfg.StaticWebDir, "avatars")
 		_ = os.MkdirAll(uploadDir, 0755)
 
-		ext := filepath.Ext(file.Filename)
-		filename := fmt.Sprintf("%s-%d%s", prefix, time.Now().UnixNano(), ext)
+		filename := fmt.Sprintf("%s-%d%s", safePrefix, time.Now().UnixNano(), ext)
 		dst := filepath.Join(uploadDir, filename)
 
 		if err := c.SaveFile(file, dst); err != nil {
@@ -62,16 +82,24 @@ func UploadAvatar(cfg *config.Config) fiber.Handler {
 }
 
 func UploadProof(cfg *config.Config) fiber.Handler {
+	allowedExt := map[string]bool{
+		".jpg": true, ".jpeg": true, ".png": true, ".webp": true,
+		".pdf": true, ".mp4": true, ".webm": true, ".mov": true,
+	}
 	return func(c *fiber.Ctx) error {
 		file, err := c.FormFile("file")
 		if err != nil {
 			return utils.SendError(c, fiber.StatusBadRequest, "Berkas bukti tidak ditemukan")
 		}
 
+		ext := strings.ToLower(filepath.Ext(file.Filename))
+		if !allowedExt[ext] {
+			return utils.SendError(c, fiber.StatusBadRequest, "Format lampiran tidak diizinkan (hanya JPG, JPEG, PNG, WebP, PDF, MP4, WebM, MOV)")
+		}
+
 		uploadDir := filepath.Join(cfg.StaticWebDir, "proofs")
 		_ = os.MkdirAll(uploadDir, 0755)
 
-		ext := filepath.Ext(file.Filename)
 		filename := fmt.Sprintf("proof-%d%s", time.Now().UnixNano(), ext)
 		dst := filepath.Join(uploadDir, filename)
 

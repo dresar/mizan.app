@@ -470,6 +470,13 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 		if p.SantriID == "" || p.JenisIzin == "" || p.TglKeluar == "" {
 			return utils.SendError(c, fiber.StatusBadRequest, "Data santri, jenis izin, dan tanggal wajib diisi")
 		}
+		if strings.TrimSpace(p.TglKembali) != "" {
+			tKeluar, ok1 := parseIzinLockTime(p.TglKeluar)
+			tKembali, ok2 := parseIzinLockTime(p.TglKembali)
+			if ok1 && ok2 && tKembali.Before(tKeluar) {
+				return utils.SendError(c, fiber.StatusBadRequest, "Tanggal kembali tidak boleh lebih awal dari tanggal keluar")
+			}
+		}
 
 		pool := database.GetPool()
 		if pool == nil {
@@ -497,10 +504,14 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 
 		if role == models.RoleOrtu || !req.BypassLock {
 			nowWIB := utils.NowWIB()
+			frequentLimit := 3
 			var rawSettings []byte
 			if errSet := pool.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&rawSettings); errSet == nil {
 				var settingsMap map[string]interface{}
 				if errJSON := json.Unmarshal(rawSettings, &settingsMap); errJSON == nil {
+					if fl, ok := settingsMap["izinFrequentLimit"].(float64); ok && fl > 0 {
+						frequentLimit = int(fl)
+					}
 					active, _ := settingsMap["izinGlobalLockActive"].(bool)
 					untilStr, _ := settingsMap["izinGlobalLockUntil"].(string)
 					reasonStr, _ := settingsMap["izinGlobalLockReason"].(string)
@@ -526,6 +537,13 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 						msg += fmt.Sprintf(" (%s)", strings.TrimSpace(santriLockReason))
 					}
 					return utils.SendError(c, fiber.StatusForbidden, msg)
+				}
+			}
+
+			if frequentLimit > 0 {
+				var izinCount int
+				if errCount := pool.QueryRow(ctx, "SELECT COUNT(*) FROM perizinan_records WHERE santri_id = $1 AND status <> 'DITOLAK'", p.SantriID).Scan(&izinCount); errCount == nil && izinCount >= frequentLimit {
+					return utils.SendError(c, fiber.StatusForbidden, fmt.Sprintf("Santri telah mencapai batas kuota pengajuan izin (%d kali)", frequentLimit))
 				}
 			}
 		}
@@ -787,7 +805,10 @@ func CreateSambangan(h *hub.Hub) fiber.Handler {
 		if s.ID == "" {
 			s.ID = randomToken("smb")
 		}
-		if s.Status == "" {
+		role, _ := c.Locals("role").(models.Role)
+		if role == models.RoleOrtu {
+			s.Status = "MENUNGGU"
+		} else if s.Status == "" {
 			s.Status = "TERKONFIRMASI"
 		}
 		if s.JumlahPengunjung <= 0 {

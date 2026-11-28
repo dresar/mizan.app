@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS santri (
     avatar_url TEXT DEFAULT '',
     wali_name VARCHAR(128),
     wali_phone VARCHAR(32),
-    total_hadir INTEGER DEFAULT 28,
+    total_hadir INTEGER DEFAULT 0,
     total_alpa INTEGER DEFAULT 0,
     musyrif_id VARCHAR(64) DEFAULT '',
     musyrif_name VARCHAR(128) DEFAULT '',
@@ -410,6 +410,7 @@ CREATE INDEX IF NOT EXISTS idx_absensi_santri_id ON absensi (santri_id);
 CREATE INDEX IF NOT EXISTS idx_absensi_date ON absensi (date);
 CREATE INDEX IF NOT EXISTS idx_absensi_class ON absensi (santri_class);
 CREATE INDEX IF NOT EXISTS idx_absensi_waktu_sholat ON absensi (waktu_sholat);
+CREATE INDEX IF NOT EXISTS idx_absensi_santri_date_waktu ON absensi (santri_id, date, waktu_sholat);
 CREATE INDEX IF NOT EXISTS idx_penilaian_santri_id ON penilaian (santri_id);
 CREATE INDEX IF NOT EXISTS idx_penilaian_guru_id ON penilaian (guru_id);
 CREATE INDEX IF NOT EXISTS idx_penilaian_date_key ON penilaian (date_key);

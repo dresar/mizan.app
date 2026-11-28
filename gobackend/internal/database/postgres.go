@@ -117,6 +117,7 @@ func ensureTables(ctx context.Context, pool *pgxpool.Pool) error {
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`,
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';`,
 		`ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';`,
+		`ALTER TABLE santri ALTER COLUMN total_hadir SET DEFAULT 0;`,
 		`CREATE TABLE IF NOT EXISTS keaktifan_records (
 			id VARCHAR(64) PRIMARY KEY,
 			santri_id VARCHAR(64) NOT NULL,

@@ -195,6 +195,15 @@ func GetNilaiMateri(c *fiber.Ctx) error {
 	if semester != "" {
 		query += fmt.Sprintf(" AND semester = $%d", argIdx)
 		args = append(args, semester)
+		argIdx++
+	}
+	if role, ok := c.Locals("role").(models.Role); ok && role == models.RoleOrtu {
+		userID, _ := c.Locals("user_id").(string)
+		username, _ := c.Locals("username").(string)
+		santriIDFromUser := strings.TrimPrefix(userID, "ortu-")
+		query += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", argIdx, argIdx, argIdx+1)
+		args = append(args, santriIDFromUser, username)
+		argIdx += 2
 	}
 	query += " ORDER BY updated_at DESC, materi ASC, sub_materi ASC"
 

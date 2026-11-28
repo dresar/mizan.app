@@ -59,7 +59,7 @@ func GetData(c *fiber.Ctx) error {
 				id, nis, name, gender, class, asrama, kamar, 
 				base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
 				COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
-				COALESCE(total_hadir, 28), COALESCE(total_alpa, 0),
+				COALESCE(total_hadir, 0), COALESCE(total_alpa, 0),
 				COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 				COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 				COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
@@ -94,7 +94,7 @@ func GetData(c *fiber.Ctx) error {
 			SELECT 
 				id, santri_id, santri_name, santri_class, gender, guru_id,
 				guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
-				notes, to_char(created_at, 'HH24:MI WIB')
+				notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 			FROM absensi 
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
 			ORDER BY created_at DESC LIMIT 2000
@@ -119,9 +119,11 @@ func GetData(c *fiber.Ctx) error {
 				id, santri_id, santri_name, santri_class, guru_id,
 				guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
 				tingkat, score, notes, proof_file_name, proof_file_size,
-				to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key,
+				to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
 				COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
-				COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN')
+				COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
+				sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
+				sanggahan_decision, sanggahan_decision_by, sanggahan_notes
 			FROM penilaian 
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
 			ORDER BY created_at DESC LIMIT 300
@@ -138,7 +140,11 @@ func GetData(c *fiber.Ctx) error {
 					&p.CreatedAt, &p.DateKey,
 					&p.ProofURL, &p.IncidentDate, &p.IncidentTime,
 					&p.Location, &p.WitnessName, &p.DueProcess,
+					&p.SanggahanReason, &p.SanggahanAt, &p.SanggahanDecision,
+					&p.SanggahanDecisionBy, &p.SanggahanNotes,
 				); err == nil {
+					p.SanggahanText = p.SanggahanReason
+					p.SanggahanState = p.SanggahanDecision
 					penList = append(penList, p)
 				}
 			}
@@ -168,7 +174,7 @@ func GetData(c *fiber.Ctx) error {
 			id, nis, name, gender, class, asrama, kamar, 
 			base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
 			COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
-			COALESCE(total_hadir, 28), COALESCE(total_alpa, 0),
+			COALESCE(total_hadir, 0), COALESCE(total_alpa, 0),
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 			COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
@@ -285,7 +291,7 @@ func GetData(c *fiber.Ctx) error {
 		SELECT 
 			id, santri_id, santri_name, santri_class, gender, guru_id,
 			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
-			notes, to_char(created_at, 'HH24:MI WIB')
+			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 		FROM absensi ORDER BY created_at DESC LIMIT 2000
 	`)
 	absList := make([]models.AbsensiRecord, 0)
@@ -308,9 +314,11 @@ func GetData(c *fiber.Ctx) error {
 			id, santri_id, santri_name, santri_class, guru_id,
 			guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
 			tingkat, score, notes, proof_file_name, proof_file_size,
-			to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key,
+			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
 			COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
-			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN')
+			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
+			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
+			sanggahan_decision, sanggahan_decision_by, sanggahan_notes
 		FROM penilaian ORDER BY created_at DESC LIMIT 300
 	`)
 	penList := make([]models.PenilaianRecord, 0)
@@ -325,7 +333,11 @@ func GetData(c *fiber.Ctx) error {
 				&p.CreatedAt, &p.DateKey,
 				&p.ProofURL, &p.IncidentDate, &p.IncidentTime,
 				&p.Location, &p.WitnessName, &p.DueProcess,
+				&p.SanggahanReason, &p.SanggahanAt, &p.SanggahanDecision,
+				&p.SanggahanDecisionBy, &p.SanggahanNotes,
 			); err == nil {
+				p.SanggahanText = p.SanggahanReason
+				p.SanggahanState = p.SanggahanDecision
 				penList = append(penList, p)
 			}
 		}

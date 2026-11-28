@@ -17,6 +17,7 @@ export function useOrtuSantri() {
     sambanganList,
     catatanMusyrifList,
     keaktifanList,
+    nilaiMateriList,
     feedbackList,
     showToast
   } = useMizan();
@@ -82,8 +83,14 @@ export function useOrtuSantri() {
       });
   }, [selectedSantri, penilaianList]);
 
-  const hasanahRecords = useMemo(() => studentPenilaian.filter((p) => p.type === "HASANAH"), [studentPenilaian]);
-  const sayyiahRecords = useMemo(() => studentPenilaian.filter((p) => p.type === "SAYYIAH"), [studentPenilaian]);
+  const hasanahRecords = useMemo(
+    () => studentPenilaian.filter((p) => p.type === "HASANAH" && p.dueProcessStatus !== "DIBATALKAN"),
+    [studentPenilaian]
+  );
+  const sayyiahRecords = useMemo(
+    () => studentPenilaian.filter((p) => p.type === "SAYYIAH" && p.dueProcessStatus !== "DIBATALKAN"),
+    [studentPenilaian]
+  );
   const latestSayyiah = useMemo(() => (sayyiahRecords.length > 0 ? sayyiahRecords[0] : null), [sayyiahRecords]);
 
   const studentAbsensi = useMemo(() => {
@@ -127,6 +134,11 @@ export function useOrtuSantri() {
     [selectedSantri, keaktifanList]
   );
 
+  const childNilaiMateri = useMemo(
+    () => (selectedSantri ? nilaiMateriList.filter((n) => n.santriId === selectedSantri.id) : []),
+    [selectedSantri, nilaiMateriList]
+  );
+
   const childFeedbacks = useMemo(() => {
     if (!selectedSantri) return [];
     const targetUserId = `ortu-${selectedSantri.id}`;
@@ -147,11 +159,17 @@ export function useOrtuSantri() {
   );
 
   const waContactUrl = useMemo(() => {
-    if (!selectedSantri) return "https://wa.me/6281234567890";
-    const baseNumber = selectedSantri.gender === "Putri" ? "6281234567891" : "6281234567890";
+    if (!selectedSantri) return "";
+    const configured =
+      selectedSantri.gender === "Putri"
+        ? settings.waPengasuhanPutri
+        : settings.waPengasuhanPutra;
+    const raw = (selectedSantri.musyrifPhone || configured || "").trim();
+    const cleaned = raw.replace(/\D/g, "");
+    if (!cleaned) return "";
     const msg = `Assalamu'alaikum Pengasuhan, saya wali dari ${selectedSantri.name} (${selectedSantri.class}).`;
-    return `https://wa.me/${baseNumber}?text=${encodeURIComponent(msg)}`;
-  }, [selectedSantri]);
+    return `https://wa.me/${cleaned}?text=${encodeURIComponent(msg)}`;
+  }, [selectedSantri, settings.waPengasuhanPutra, settings.waPengasuhanPutri]);
 
   return {
     isClient,
@@ -171,6 +189,7 @@ export function useOrtuSantri() {
     childSambangan,
     childCatatanMusyrif,
     childKeaktifan,
+    childNilaiMateri,
     childFeedbacks,
     disciplineStatus,
     waContactUrl

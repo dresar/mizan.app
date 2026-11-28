@@ -258,7 +258,9 @@ export default function AdminPengaturanNilaiPage() {
                         ketuaPengasuhanPutra: (formState.ketuaPengasuhanPutra || "").trim(),
                         ketuaPengasuhanPutri: (formState.ketuaPengasuhanPutri || "").trim(),
                         pimpinanPonpesPutra: (formState.pimpinanPonpesPutra || "").trim(),
-                        pimpinanPonpesPutri: (formState.pimpinanPonpesPutri || "").trim()
+                        pimpinanPonpesPutri: (formState.pimpinanPonpesPutri || "").trim(),
+                        waPengasuhanPutra: (formState.waPengasuhanPutra || "").trim(),
+                        waPengasuhanPutri: (formState.waPengasuhanPutri || "").trim()
                       });
                       setIsSaving(false);
                     }}
@@ -327,6 +329,18 @@ export default function AdminPengaturanNilaiPage() {
                       className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
                     />
                   </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-1">
+                      No. WA Pengasuhan Putra
+                    </label>
+                    <input
+                      type="text"
+                      value={formState.waPengasuhanPutra || ""}
+                      onChange={(e) => setFormState({ ...formState, waPengasuhanPutra: e.target.value })}
+                      placeholder="Contoh: 6281234567890"
+                      className="w-full px-3 py-1.5 text-xs font-mono font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
+                    />
+                  </div>
                 </div>
 
                 <div className="p-3 rounded-2xl bg-[#FAF7EE]/70 border border-[#C5A059]/30 space-y-2">
@@ -373,6 +387,18 @@ export default function AdminPengaturanNilaiPage() {
                       onChange={(e) => setFormState({ ...formState, pimpinanPonpesPutri: e.target.value })}
                       placeholder="Contoh: Ust. H. Ahmad Syukri, Lc."
                       className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-1">
+                      No. WA Pengasuhan Putri
+                    </label>
+                    <input
+                      type="text"
+                      value={formState.waPengasuhanPutri || ""}
+                      onChange={(e) => setFormState({ ...formState, waPengasuhanPutri: e.target.value })}
+                      placeholder="Contoh: 6281234567891"
+                      className="w-full px-3 py-1.5 text-xs font-mono font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
                     />
                   </div>
                 </div>

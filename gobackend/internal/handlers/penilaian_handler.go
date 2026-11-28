@@ -3,11 +3,13 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 
 	"gobackend/internal/database"
 	"gobackend/internal/hub"
@@ -33,8 +35,9 @@ func GetPenilaian(c *fiber.Ctx) error {
 			tingkat, score, notes, proof_file_name, proof_file_size,
 			COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
 			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
-			to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key,
-			sanggahan_reason, to_char(sanggahan_at, 'YYYY-MM-DD HH24:MI:SS'), sanggahan_decision
+			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
+			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
+			sanggahan_decision, sanggahan_decision_by, sanggahan_notes
 		FROM penilaian
 		WHERE 1=1
 	`
@@ -49,9 +52,12 @@ func GetPenilaian(c *fiber.Ctx) error {
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
+		username, _ := c.Locals("username").(string)
 		santriIDFromUser := strings.TrimPrefix(userID, "ortu-")
-		args = append(args, santriIDFromUser)
-		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d))", len(args), len(args))
+		args = append(args, santriIDFromUser, username)
+		pIdx := len(args) - 1
+		uIdx := len(args)
+		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", pIdx, pIdx, uIdx)
 	}
 	sql += " ORDER BY created_at DESC LIMIT 300"
 
@@ -70,8 +76,11 @@ func GetPenilaian(c *fiber.Ctx) error {
 			&p.Tingkat, &p.Score, &p.Notes, &p.ProofFileName, &p.ProofFileSize,
 			&p.ProofURL, &p.IncidentDate, &p.IncidentTime,
 			&p.Location, &p.WitnessName, &p.DueProcess,
-			&p.CreatedAt, &p.DateKey, &p.SanggahanText, &p.SanggahanAt, &p.SanggahanState,
+			&p.CreatedAt, &p.DateKey, &p.SanggahanReason, &p.SanggahanAt,
+			&p.SanggahanDecision, &p.SanggahanDecisionBy, &p.SanggahanNotes,
 		); err == nil {
+			p.SanggahanText = p.SanggahanReason
+			p.SanggahanState = p.SanggahanDecision
 			list = append(list, p)
 		}
 	}
@@ -160,6 +169,28 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 	}
 }
 
+func deletePenilaianInTx(ctx context.Context, tx pgx.Tx, id string) error {
+	var santriID, dueStatus string
+	var score float64
+	err := tx.QueryRow(ctx, `
+		SELECT santri_id, score, COALESCE(due_process_status, 'DISAHKAN')
+		FROM penilaian WHERE id = $1 FOR UPDATE
+	`, id).Scan(&santriID, &score, &dueStatus)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if dueStatus != "DIBATALKAN" && score != 0 {
+		if _, err := tx.Exec(ctx, "UPDATE santri SET current_score = LEAST(100, GREATEST(0, current_score - $1)) WHERE id = $2", score, santriID); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(ctx, "DELETE FROM penilaian WHERE id = $1", id)
+	return err
+}
+
 func DeletePenilaian(c *fiber.Ctx) error {
 	id := c.Query("id")
 	idsStr := c.Query("ids")
@@ -173,12 +204,23 @@ func DeletePenilaian(c *fiber.Ctx) error {
 	defer cancel()
 
 	if idsStr != "" {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+		}
+		defer tx.Rollback(ctx)
+
 		ids := strings.Split(idsStr, ",")
 		for _, singleID := range ids {
 			trimmed := strings.TrimSpace(singleID)
 			if trimmed != "" {
-				_, _ = pool.Exec(ctx, "DELETE FROM penilaian WHERE id = $1", trimmed)
+				if err := deletePenilaianInTx(ctx, tx, trimmed); err != nil {
+					return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+				}
 			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menghapus penilaian terpilih")
 		}
 		return utils.SendSuccess(c, nil, "Penilaian terpilih berhasil dihapus")
 	}
@@ -187,9 +229,17 @@ func DeletePenilaian(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusBadRequest, "ID penilaian dibutuhkan")
 	}
 
-	_, err := pool.Exec(ctx, "DELETE FROM penilaian WHERE id = $1", id)
+	tx, err := pool.Begin(ctx)
 	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
+	if err := deletePenilaianInTx(ctx, tx, id); err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menghapus penilaian")
 	}
 
 	return utils.SendSuccess(c, nil, "Penilaian berhasil dihapus")
@@ -217,14 +267,64 @@ func UpdatePenilaian(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
+		role, _ := c.Locals("role").(models.Role)
+
 		if req.Action == "sanggah" {
+			if strings.TrimSpace(req.Reason) == "" {
+				return utils.SendError(c, fiber.StatusBadRequest, "Alasan sanggahan wajib diisi")
+			}
+
+			var santriID, dueStatus, sanggahanDecision string
+			var createdAt time.Time
+			err := pool.QueryRow(ctx, `
+				SELECT santri_id, COALESCE(due_process_status, 'DISAHKAN'), COALESCE(sanggahan_decision, ''), created_at
+				FROM penilaian WHERE id = $1
+			`, req.ID).Scan(&santriID, &dueStatus, &sanggahanDecision, &createdAt)
+			if err != nil {
+				return utils.SendError(c, fiber.StatusNotFound, "Penilaian tidak ditemukan")
+			}
+
+			if role == models.RoleOrtu {
+				userID, _ := c.Locals("user_id").(string)
+				username, _ := c.Locals("username").(string)
+				santriIDFromUser := strings.TrimPrefix(userID, "ortu-")
+				var owns bool
+				_ = pool.QueryRow(ctx, `
+					SELECT EXISTS(
+						SELECT 1 FROM santri
+						WHERE id = $1 AND (id = $2 OR LOWER(nis) = LOWER($3))
+					)
+				`, santriID, santriIDFromUser, username).Scan(&owns)
+				if !owns {
+					return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Catatan bukan milik santri Anda")
+				}
+			}
+
+			if dueStatus == "DIBATALKAN" || dueStatus == "SANGGAHAN" || sanggahanDecision != "" {
+				return utils.SendError(c, fiber.StatusBadRequest, "Catatan ini sudah pernah disanggah atau diputuskan")
+			}
+
+			limitHours := 24.0
+			var rawSettings []byte
+			if errSet := pool.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&rawSettings); errSet == nil {
+				var sm map[string]interface{}
+				if json.Unmarshal(rawSettings, &sm) == nil {
+					if v, ok := sm["sanggahanTimeLimitHours"].(float64); ok && v > 0 {
+						limitHours = v
+					}
+				}
+			}
+			if time.Since(createdAt) > time.Duration(limitHours*float64(time.Hour)) {
+				return utils.SendError(c, fiber.StatusForbidden, fmt.Sprintf("Batas waktu sanggahan %.0f jam telah berakhir", limitHours))
+			}
+
 			res, err := pool.Exec(ctx, `
 				UPDATE penilaian SET
 					due_process_status = 'SANGGAHAN',
 					sanggahan_reason = $1,
 					sanggahan_at = NOW()
 				WHERE id = $2
-			`, req.Reason, req.ID)
+			`, strings.TrimSpace(req.Reason), req.ID)
 			if err != nil {
 				return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 			}
@@ -240,25 +340,38 @@ func UpdatePenilaian(h *hub.Hub) fiber.Handler {
 		}
 
 		if req.Action == "resolve_sanggahan" {
-			role, _ := c.Locals("role").(models.Role)
 			if role != models.RoleSuperAdmin && role != models.RolePengasuhan {
 				return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Hanya pengasuhan atau admin yang dapat memproses sanggahan")
 			}
 
-			var santriID string
+			tx, err := pool.Begin(ctx)
+			if err != nil {
+				return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+			}
+			defer tx.Rollback(ctx)
+
+			var santriID, curDueStatus, curDecision string
 			var score float64
-			err := pool.QueryRow(ctx, "SELECT santri_id, score FROM penilaian WHERE id = $1", req.ID).Scan(&santriID, &score)
+			err = tx.QueryRow(ctx, `
+				SELECT santri_id, score, COALESCE(due_process_status, 'DISAHKAN'), COALESCE(sanggahan_decision, '')
+				FROM penilaian WHERE id = $1 FOR UPDATE
+			`, req.ID).Scan(&santriID, &score, &curDueStatus, &curDecision)
 			if err != nil {
 				return utils.SendError(c, fiber.StatusNotFound, "Penilaian tidak ditemukan")
+			}
+			if curDueStatus == "DIBATALKAN" || curDecision != "" {
+				return utils.SendError(c, fiber.StatusBadRequest, "Sanggahan pada catatan ini sudah pernah diputuskan")
 			}
 
 			dueStatus := "DISAHKAN"
 			if strings.EqualFold(req.Decision, "TERIMA") {
 				dueStatus = "DIBATALKAN"
-				_, _ = pool.Exec(ctx, "UPDATE santri SET current_score = LEAST(100, GREATEST(0, current_score - $1)) WHERE id = $2", score, santriID)
+				if _, err := tx.Exec(ctx, "UPDATE santri SET current_score = LEAST(100, GREATEST(0, current_score - $1)) WHERE id = $2", score, santriID); err != nil {
+					return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+				}
 			}
 
-			_, err = pool.Exec(ctx, `
+			_, err = tx.Exec(ctx, `
 				UPDATE penilaian SET
 					due_process_status = $1,
 					sanggahan_decision = $2,
@@ -268,6 +381,9 @@ func UpdatePenilaian(h *hub.Hub) fiber.Handler {
 			`, dueStatus, req.Decision, req.StaffName, req.Notes, req.ID)
 			if err != nil {
 				return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memproses sanggahan")
 			}
 			if h != nil {
 				if eventBytes, err := json.Marshal(fiber.Map{"channel": "penilaian:sikap", "action": "resolve_sanggahan", "id": req.ID, "decision": req.Decision, "timestamp": time.Now().Format(time.RFC3339)}); err == nil {

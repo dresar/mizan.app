@@ -353,6 +353,8 @@ export interface AppSettings {
   activeSemester?: string;
   ketuaPengasuhanPutra?: string;
   ketuaPengasuhanPutri?: string;
+  waPengasuhanPutra?: string;
+  waPengasuhanPutri?: string;
   pimpinanPonpesPutra?: string;
   pimpinanPonpesPutri?: string;
 }
@@ -406,6 +408,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeSemester: "Ganjil 2026/2027",
   ketuaPengasuhanPutra: "",
   ketuaPengasuhanPutri: "",
+  waPengasuhanPutra: "",
+  waPengasuhanPutri: "",
   pimpinanPonpesPutra: "Ust. H. Ahmad Syukri, Lc.",
   pimpinanPonpesPutri: "Ust. H. Ahmad Syukri, Lc."
 };

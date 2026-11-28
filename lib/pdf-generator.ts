@@ -1,5 +1,14 @@
 import { jsPDF } from "jspdf";
-import { Santri, PenilaianRecord, AbsensiRecord, KeaktifanRecord, NilaiMateriRecord } from "./mock-data";
+import {
+  Santri,
+  PenilaianRecord,
+  AbsensiRecord,
+  KeaktifanRecord,
+  NilaiMateriRecord,
+  AppSettings,
+  DEFAULT_SETTINGS,
+  getSantriDisciplineStatus
+} from "./mock-data";
 import { KOP_SURAT_BASE64 } from "./kop-surat-base64";
 import {
   RAPORT_LOGO_BIRU_BASE64,
@@ -9,6 +18,13 @@ import {
 
 let globalActiveSemester = "Ganjil 2026/2027";
 let globalNilaiMateriList: NilaiMateriRecord[] = [];
+let globalAppSettings: AppSettings = DEFAULT_SETTINGS;
+
+export function setGlobalAppSettings(settings?: AppSettings): void {
+  if (settings) {
+    globalAppSettings = settings;
+  }
+}
 
 export function setGlobalNilaiMateriList(list?: NilaiMateriRecord[]): void {
   if (Array.isArray(list)) {
@@ -229,19 +245,21 @@ export function renderSantriReportPage(
     doc.text(fitPdfText(doc, val, rightValMaxW), rightValX, y);
   });
 
-  const totalHasanah = penilaianList
+  const activePenilaian = penilaianList.filter((p) => p.dueProcessStatus !== "DIBATALKAN");
+
+  const totalHasanah = activePenilaian
     .filter((p) => p.type === "HASANAH")
     .reduce((sum, p) => sum + p.score, 0);
 
-  const totalSayyiah = penilaianList
+  const totalSayyiah = activePenilaian
     .filter((p) => p.type === "SAYYIAH")
     .reduce((sum, p) => sum + Math.abs(p.score), 0);
 
-  const currentScore = typeof santri.currentScore === "number" && !isNaN(santri.currentScore) ? santri.currentScore : 70;
-  let predikatLabel = "JAYYID (BAIK)";
-  if (currentScore >= 90) predikatLabel = "MUMTAZ (ISTIMEWA)";
-  else if (currentScore >= 80) predikatLabel = "JAYYID JIDDAN (SANGAT BAIK)";
-  else if (currentScore < 60) predikatLabel = "PEMBINAAN KHUSUS";
+  const maxScore = globalAppSettings.maxScore || 100;
+  const baseScore = santri.baseScore || globalAppSettings.defaultBaseScore || 70;
+  const currentScore = typeof santri.currentScore === "number" && !isNaN(santri.currentScore) ? santri.currentScore : baseScore;
+  const discipline = getSantriDisciplineStatus(currentScore, globalAppSettings);
+  const predikatLabel = fitPdfText(doc, discipline.label.toUpperCase(), (contentWidth - 6) / 3 - 4);
 
   const statBoxY = 73.5;
   const statBoxWidth = (contentWidth - 6) / 3;
@@ -256,11 +274,16 @@ export function renderSantriReportPage(
   doc.text("SKOR AKHLAK SAAT INI", margin + statBoxWidth / 2, statBoxY + 5.2, { align: "center" });
   doc.setFontSize(11);
   doc.setTextColor(17, 17, 17);
-  doc.text(`${currentScore.toFixed(3).replace(".", ",")} / 99,000`, margin + statBoxWidth / 2, statBoxY + 12, { align: "center" });
+  doc.text(
+    `${currentScore.toFixed(3).replace(".", ",")} / ${maxScore.toFixed(3).replace(".", ",")}`,
+    margin + statBoxWidth / 2,
+    statBoxY + 12,
+    { align: "center" }
+  );
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(60, 60, 60);
-  doc.text("Skor Awal Baku: 70,000", margin + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
+  doc.text(`Skor Awal Baku: ${baseScore.toFixed(3).replace(".", ",")}`, margin + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
 
   const statBox2X = margin + statBoxWidth + 3;
   doc.setFillColor(248, 248, 248);
@@ -276,7 +299,7 @@ export function renderSantriReportPage(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(60, 60, 60);
-  doc.text(`${penilaianList.length} Catatan Perilaku`, statBox2X + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
+  doc.text(`${activePenilaian.length} Catatan Perilaku`, statBox2X + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
 
   const statBox3X = statBox2X + statBoxWidth + 3;
   doc.setFillColor(248, 248, 248);
@@ -285,15 +308,68 @@ export function renderSantriReportPage(
   doc.setFontSize(7.2);
   doc.setTextColor(60, 60, 60);
   doc.text("PREDIKAT & KEHADIRAN", statBox3X + statBoxWidth / 2, statBoxY + 5.2, { align: "center" });
-  doc.setFontSize(8.8);
+  doc.setFontSize(8.2);
   doc.setTextColor(17, 17, 17);
   doc.text(predikatLabel, statBox3X + statBoxWidth / 2, statBoxY + 11.8, { align: "center" });
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(60, 60, 60);
-  const totalHadir = santri.totalHadir ?? (absensiList.length > 0 ? absensiList.filter((a) => a.status === "Hadir").length : 28);
-  const totalAlpa = santri.totalAlpa ?? (absensiList.length > 0 ? absensiList.filter((a) => a.status === "Alpa").length : 0);
+  const totalHadir = santri.totalHadir ?? absensiList.filter((a) => a.status === "Hadir").length;
+  const totalAlpa = santri.totalAlpa ?? absensiList.filter((a) => a.status === "Alpa").length;
   doc.text(`Hadir: ${totalHadir} Hari | Alpa: ${totalAlpa}`, statBox3X + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
+
+  const signY = pageHeight - 42;
+  const maxBodyY = pageHeight - 16;
+
+  const startContinuationPage = (subtitle: string): number => {
+    doc.addPage();
+    doc.setFillColor(255, 255, 255);
+    doc.rect(0, 0, pageWidth, pageHeight, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(17, 17, 17);
+    doc.text(subtitle, pageWidth / 2, margin + 2, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    doc.setTextColor(60, 60, 60);
+    doc.text(
+      `Santri: ${santri.name} (Stambuk: ${santri.nis})  |  Kelas: ${santri.class}  |  ${semester}`,
+      pageWidth / 2,
+      margin + 7,
+      { align: "center" }
+    );
+    return margin + 13;
+  };
+
+  const drawPenilaianHeader = (startY: number): number => {
+    doc.setFillColor(24, 24, 27);
+    doc.setDrawColor(24, 24, 27);
+    doc.rect(margin, startY, contentWidth, 7, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.3);
+    doc.setTextColor(255, 255, 255);
+    doc.text("NO", margin + 2, startY + 4.7);
+    doc.text("TANGGAL", margin + 12, startY + 4.7);
+    doc.text("RINCIAN INDIKATOR PERILAKU", margin + 36, startY + 4.7);
+    doc.text("KATEGORI", margin + 132, startY + 4.7);
+    doc.text("BOBOT", margin + 164, startY + 4.7);
+    return startY + 7;
+  };
+
+  const drawKeaktifanHeader = (startY: number): number => {
+    doc.setFillColor(24, 24, 27);
+    doc.setDrawColor(24, 24, 27);
+    doc.rect(margin, startY, contentWidth, 6.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(255, 255, 255);
+    doc.text("NO", margin + 2, startY + 4.4);
+    doc.text("NAMA KEGIATAN", margin + 12, startY + 4.4);
+    doc.text("KATEGORI", margin + 86, startY + 4.4);
+    doc.text("PERAN & TINGKAT", margin + 122, startY + 4.4);
+    doc.text("TANGGAL", margin + 160, startY + 4.4);
+    return startY + 6.5;
+  };
 
   let curY = 99;
   doc.setFont("helvetica", "bold");
@@ -301,26 +377,9 @@ export function renderSantriReportPage(
   doc.setTextColor(17, 17, 17);
   doc.text("RINCIAN CATATAN AKHLAK & KEDISIPLINAN", margin, curY);
 
-  curY += 3;
-  doc.setFillColor(24, 24, 27);
-  doc.setDrawColor(24, 24, 27);
-  doc.rect(margin, curY, contentWidth, 7, "FD");
+  curY = drawPenilaianHeader(curY + 3);
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.3);
-  doc.setTextColor(255, 255, 255);
-  doc.text("NO", margin + 2, curY + 4.7);
-  doc.text("TANGGAL", margin + 12, curY + 4.7);
-  doc.text("RINCIAN INDIKATOR PERILAKU", margin + 36, curY + 4.7);
-  doc.text("KATEGORI", margin + 132, curY + 4.7);
-  doc.text("BOBOT", margin + 164, curY + 4.7);
-
-  curY += 7;
-
-  const signY = pageHeight - 42;
-  const maxPenRows = keaktifanList.length > 0 ? 7 : 11;
-  const displayPenilaian = penilaianList.slice(0, maxPenRows);
-  if (displayPenilaian.length === 0) {
+  if (activePenilaian.length === 0) {
     doc.setDrawColor(180, 180, 180);
     doc.setLineWidth(0.25);
     doc.rect(margin, curY, contentWidth, 10, "D");
@@ -330,8 +389,15 @@ export function renderSantriReportPage(
     doc.text("Belum ada catatan pelanggaran atau prestasi khusus.", margin + 4, curY + 6.3);
     curY += 12;
   } else {
-    displayPenilaian.forEach((p, index) => {
-      if (curY > signY - 30) return;
+    activePenilaian.forEach((p, index) => {
+      if (curY + 6.2 > maxBodyY) {
+        curY = startContinuationPage("RAPOR MENTAL SANTRI (LANJUTAN)");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(17, 17, 17);
+        doc.text("RINCIAN CATATAN AKHLAK & KEDISIPLINAN (LANJUTAN)", margin, curY);
+        curY = drawPenilaianHeader(curY + 3);
+      }
 
       const isEven = index % 2 === 0;
       doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
@@ -365,59 +431,61 @@ export function renderSantriReportPage(
   }
 
   curY += 6;
-  if (curY < signY - 22) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(17, 17, 17);
-    doc.text("KEAKTIFAN & PARTISIPASI KEGIATAN SANTRI", margin, curY);
-
-    curY += 3;
-    doc.setFillColor(24, 24, 27);
-    doc.setDrawColor(24, 24, 27);
-    doc.rect(margin, curY, contentWidth, 6.5, "FD");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
-    doc.setTextColor(255, 255, 255);
-    doc.text("NO", margin + 2, curY + 4.4);
-    doc.text("NAMA KEGIATAN", margin + 12, curY + 4.4);
-    doc.text("KATEGORI", margin + 86, curY + 4.4);
-    doc.text("PERAN & TINGKAT", margin + 122, curY + 4.4);
-    doc.text("TANGGAL", margin + 160, curY + 4.4);
-    curY += 6.5;
-
-    if (!keaktifanList || keaktifanList.length === 0) {
-      doc.setDrawColor(180, 180, 180);
-      doc.setLineWidth(0.25);
-      doc.rect(margin, curY, contentWidth, 10, "D");
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(80, 80, 80);
-      doc.text("Belum ada catatan keaktifan kegiatan santri.", margin + 4, curY + 6.3);
-    } else {
-      keaktifanList.slice(0, 8).forEach((k, index) => {
-        if (curY > signY - 10) return;
-
-        const isEven = index % 2 === 0;
-        doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
-        doc.rect(margin, curY, contentWidth, 5.8, "F");
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.2);
-        doc.line(margin, curY + 5.8, pageWidth - margin, curY + 5.8);
-
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.2);
-        doc.setTextColor(17, 17, 17);
-        doc.text(String(index + 1), margin + 2, curY + 4);
-        doc.text(fitPdfText(doc, k.namaKegiatan || "-", 70), margin + 12, curY + 4);
-        doc.text(fitPdfText(doc, k.kategori || "-", 33), margin + 86, curY + 4);
-        doc.text(fitPdfText(doc, `${k.peran || "-"} (${k.tingkat || "-"})`, 35), margin + 122, curY + 4);
-        doc.text((k.tanggal || "-").substring(0, 10), margin + 160, curY + 4);
-
-        curY += 5.8;
-      });
-    }
+  if (curY + 22 > maxBodyY) {
+    curY = startContinuationPage("RAPOR MENTAL SANTRI (LANJUTAN)");
   }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(17, 17, 17);
+  doc.text("KEAKTIFAN & PARTISIPASI KEGIATAN SANTRI", margin, curY);
+
+  curY = drawKeaktifanHeader(curY + 3);
+
+  if (!keaktifanList || keaktifanList.length === 0) {
+    doc.setDrawColor(180, 180, 180);
+    doc.setLineWidth(0.25);
+    doc.rect(margin, curY, contentWidth, 10, "D");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(80, 80, 80);
+    doc.text("Belum ada catatan keaktifan kegiatan santri.", margin + 4, curY + 6.3);
+    curY += 12;
+  } else {
+    keaktifanList.forEach((k, index) => {
+      if (curY + 5.8 > maxBodyY) {
+        curY = startContinuationPage("RAPOR MENTAL SANTRI (LANJUTAN)");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(17, 17, 17);
+        doc.text("KEAKTIFAN & PARTISIPASI KEGIATAN SANTRI (LANJUTAN)", margin, curY);
+        curY = drawKeaktifanHeader(curY + 3);
+      }
+
+      const isEven = index % 2 === 0;
+      doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
+      doc.rect(margin, curY, contentWidth, 5.8, "F");
+      doc.setDrawColor(180, 180, 180);
+      doc.setLineWidth(0.2);
+      doc.line(margin, curY + 5.8, pageWidth - margin, curY + 5.8);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.2);
+      doc.setTextColor(17, 17, 17);
+      doc.text(String(index + 1), margin + 2, curY + 4);
+      doc.text(fitPdfText(doc, k.namaKegiatan || "-", 70), margin + 12, curY + 4);
+      doc.text(fitPdfText(doc, k.kategori || "-", 33), margin + 86, curY + 4);
+      doc.text(fitPdfText(doc, `${k.peran || "-"} (${k.tingkat || "-"})`, 35), margin + 122, curY + 4);
+      doc.text((k.tanggal || "-").substring(0, 10), margin + 160, curY + 4);
+
+      curY += 5.8;
+    });
+  }
+
+  if (curY > signY - 6) {
+    startContinuationPage("PENGESAHAN RAPOR MENTAL");
+  }
+
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(17, 17, 17);
@@ -475,23 +543,30 @@ export function renderSantriReportPage(
     );
     nY += 14;
 
-    doc.setFillColor(24, 24, 27);
-    doc.rect(margin, nY, contentWidth, 7, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.4);
-    doc.setTextColor(255, 255, 255);
-    doc.text("NO", margin + 2, nY + 4.7);
-    doc.text("MATERI", margin + 12, nY + 4.7);
-    doc.text("SUB MATERI", margin + 44, nY + 4.7);
-    doc.text("NILAI", margin + 112, nY + 4.7);
-    doc.text("PREDIKAT", margin + 128, nY + 4.7);
-    doc.text("CATATAN", margin + 156, nY + 4.7);
-    nY += 7;
+    const drawNilaiHeader = (startY: number): number => {
+      doc.setFillColor(24, 24, 27);
+      doc.rect(margin, startY, contentWidth, 7, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.4);
+      doc.setTextColor(255, 255, 255);
+      doc.text("NO", margin + 2, startY + 4.7);
+      doc.text("MATERI", margin + 12, startY + 4.7);
+      doc.text("SUB MATERI", margin + 44, startY + 4.7);
+      doc.text("NILAI", margin + 112, startY + 4.7);
+      doc.text("PREDIKAT", margin + 128, startY + 4.7);
+      doc.text("CATATAN", margin + 156, startY + 4.7);
+      return startY + 7;
+    };
+
+    nY = drawNilaiHeader(nY);
 
     let rowIdx = 0;
     let sumNilai = 0;
     santriNilai.forEach((item) => {
-      if (nY > pageHeight - 46) return;
+      if (nY + 6.2 > maxBodyY) {
+        nY = startContinuationPage("LAMPIRAN NILAI MATERI KEPESANTRENAN (LANJUTAN)");
+        nY = drawNilaiHeader(nY);
+      }
       const isEven = rowIdx % 2 === 0;
       doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
       doc.rect(margin, nY, contentWidth, 6.2, "F");
@@ -519,6 +594,9 @@ export function renderSantriReportPage(
     });
 
     if (rowIdx > 0) {
+      if (nY + 8 > maxBodyY) {
+        nY = startContinuationPage("LAMPIRAN NILAI MATERI KEPESANTRENAN (LANJUTAN)");
+      }
       const avg = sumNilai / rowIdx;
       doc.setFillColor(240, 244, 242);
       doc.rect(margin, nY, contentWidth, 7, "F");
@@ -526,6 +604,11 @@ export function renderSantriReportPage(
       doc.setFontSize(8);
       doc.setTextColor(17, 17, 17);
       doc.text(`Rata-rata Nilai Materi (${rowIdx} Sub Materi): ${avg.toFixed(1)}`, margin + 4, nY + 4.8);
+      nY += 8;
+    }
+
+    if (nY > signY - 6) {
+      startContinuationPage("PENGESAHAN LAMPIRAN NILAI MATERI");
     }
 
     doc.setFont("helvetica", "normal");

@@ -130,7 +130,7 @@ export default function SantriProfilPage() {
               Capaian Nilai Akhlak Saya
             </span>
             <span className="text-sm font-bold font-mono text-[#1B4D3E]">
-              {santri.currentScore.toFixed(3).replace(".", ",")} / 99,000
+              {santri.currentScore.toFixed(3).replace(".", ",")} / 100,000
             </span>
           </div>
 

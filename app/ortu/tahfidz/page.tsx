@@ -47,7 +47,7 @@ export default function OrtuTahfidzPage() {
           <div className="bg-white rounded-3xl p-4 shadow-sm border border-[#E2EBF4] space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold text-[#172033] uppercase">Setoran Hafalan ({childTahfidz.length})</h2>
-              <span className="text-[10px] font-bold text-[#A8833E]">Target 3 Juz</span>
+              <span className="text-[10px] font-bold text-[#A8833E]">Target {childTahfidz[0]?.targetJuz || 3} Juz</span>
             </div>
 
             {childTahfidz.length === 0 ? (

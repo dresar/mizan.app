@@ -30,7 +30,7 @@ func GetSantri(c *fiber.Ctx) error {
 			id, nis, name, gender, class, asrama, kamar, 
 			base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
 			COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
-			COALESCE(total_hadir, 28), COALESCE(total_alpa, 0),
+			COALESCE(total_hadir, 0), COALESCE(total_alpa, 0),
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 			COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),

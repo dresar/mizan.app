@@ -11,7 +11,7 @@ import { formatLockDateTimeID, isGlobalIzinLocked, isSantriIzinLocked } from "@/
 import { IzinAttachmentPreview, IzinAttachmentUploader } from "@/components/IzinAttachments";
 
 export default function OrtuPerizinanPage() {
-  const { currentUser, addPerizinan, addSambangan, settings } = useMizan();
+  const { currentUser, addPerizinan, addSambangan, settings, showToast } = useMizan();
   const {
     isClient,
     selectedSantri,
@@ -47,6 +47,10 @@ export default function OrtuPerizinanPage() {
   const handlePengajuanIzin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSantri || !izinKeluar || !izinKembali || !izinAlasan || isIzinLocked) return;
+    if (new Date(izinKembali).getTime() < new Date(izinKeluar).getTime()) {
+      showToast("Tanggal kembali tidak boleh lebih awal dari tanggal keluar", "error");
+      return;
+    }
     setIsSubmitting(true);
     const res = await addPerizinan({
       santriId: selectedSantri.id,
@@ -290,7 +294,7 @@ export default function OrtuPerizinanPage() {
                   </div>
                   <p className="text-[11px] text-[#475569]">{p.alasan}</p>
                   <IzinAttachmentPreview value={p.buktiSuratUrl} />
-                  {p.qrCodeToken && (
+                  {p.qrCodeToken && (p.status === "DISETUJUI" || p.status === "BERJALAN") && (
                     <button
                       type="button"
                       onClick={() => setSelectedQrRecord(p)}

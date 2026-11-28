@@ -33,7 +33,7 @@ import {
   NilaiMateriRecord
 } from "./mock-data";
 import { formatWIBDate, formatWIBDateTime, getWIBDate, getWIBTime } from "./date-utils";
-import { setGlobalActiveSemester, setGlobalRaporOfficials, setGlobalNilaiMateriList } from "./pdf-generator";
+import { setGlobalActiveSemester, setGlobalRaporOfficials, setGlobalNilaiMateriList, setGlobalAppSettings } from "./pdf-generator";
 
 export type { UserProfile, MizanNotification } from "./mock-data";
 
@@ -231,6 +231,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
+    setGlobalAppSettings(settings);
     if (settings?.activeSemester) {
       setGlobalActiveSemester(settings.activeSemester);
     }
@@ -241,11 +242,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       pimpinanPonpesPutri: settings?.pimpinanPonpesPutri
     });
   }, [
-    settings?.activeSemester,
-    settings?.ketuaPengasuhanPutra,
-    settings?.ketuaPengasuhanPutri,
-    settings?.pimpinanPonpesPutra,
-    settings?.pimpinanPonpesPutri
+    settings
   ]);
 
   useEffect(() => {
@@ -755,6 +752,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/penilaian", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: penilaianId, action: "sanggah", reason })
       });

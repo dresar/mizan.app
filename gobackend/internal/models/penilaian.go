@@ -25,10 +25,14 @@ type PenilaianRecord struct {
 	DueProcess     string  `json:"dueProcessStatus,omitempty"`
 	CreatedAt      string  `json:"createdAt"`
 	DateKey        string  `json:"dateKey"`
-	SanggahanText  *string `json:"sanggahanText,omitempty"`
-	SanggahanBy    *string `json:"sanggahanBy,omitempty"`
-	SanggahanAt    *string `json:"sanggahanAt,omitempty"`
-	SanggahanState *string `json:"sanggahanStatus,omitempty"`
+	SanggahanText       *string `json:"sanggahanText,omitempty"`
+	SanggahanBy         *string `json:"sanggahanBy,omitempty"`
+	SanggahanAt         *string `json:"sanggahanAt,omitempty"`
+	SanggahanState      *string `json:"sanggahanStatus,omitempty"`
+	SanggahanReason     *string `json:"sanggahanReason,omitempty"`
+	SanggahanDecision   *string `json:"sanggahanDecision,omitempty"`
+	SanggahanDecisionBy *string `json:"sanggahanDecisionBy,omitempty"`
+	SanggahanNotes      *string `json:"sanggahanNotes,omitempty"`
 }
 
 type Indikator struct {
