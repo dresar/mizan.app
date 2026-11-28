@@ -311,6 +311,8 @@ func main() {
 	api.Get("/monitoring/sambangan", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetSambangan)
 	api.Get("/monitoring/catatan-musyrif", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetCatatanMusyrif)
 	api.Get("/monitoring/keaktifan", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetKeaktifan)
+	api.Get("/monitoring/nilai-materi/config", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetNilaiMateriConfig)
+	api.Get("/monitoring/nilai-materi", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetNilaiMateri)
 	api.Get("/classes", handlers.GetClasses)
 	api.Get("/categories", handlers.GetCategories)
 	api.Get("/logs", handlers.GetLogs(logSvc))
@@ -385,6 +387,9 @@ func main() {
 	api.Post("/monitoring/catatan-musyrif", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateCatatanMusyrif(realtimeHub))
 	api.Post("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreateKeaktifan(realtimeHub))
 	api.Delete("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteKeaktifan)
+	api.Put("/monitoring/nilai-materi/config", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdateNilaiMateriConfig(realtimeHub))
+	api.Post("/monitoring/nilai-materi/batch", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.SaveNilaiMateriBatch(realtimeHub))
+	api.Delete("/monitoring/nilai-materi", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteNilaiMateri)
 
 	api.Patch("/feedback", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateFeedbackStatus)
 	api.Delete("/feedback", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteFeedback)

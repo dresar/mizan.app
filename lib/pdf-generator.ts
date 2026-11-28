@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import { Santri, PenilaianRecord, AbsensiRecord, KeaktifanRecord } from "./mock-data";
+import { Santri, PenilaianRecord, AbsensiRecord, KeaktifanRecord, NilaiMateriRecord } from "./mock-data";
 import { KOP_SURAT_BASE64 } from "./kop-surat-base64";
 import {
   RAPORT_LOGO_BIRU_BASE64,
@@ -8,6 +8,13 @@ import {
 } from "./raport-assets-base64";
 
 let globalActiveSemester = "Ganjil 2026/2027";
+let globalNilaiMateriList: NilaiMateriRecord[] = [];
+
+export function setGlobalNilaiMateriList(list?: NilaiMateriRecord[]): void {
+  if (Array.isArray(list)) {
+    globalNilaiMateriList = list;
+  }
+}
 
 export interface RaporOfficials {
   ketuaPengasuhanPutra?: string;
@@ -445,6 +452,95 @@ export function renderSantriReportPage(
   doc.setTextColor(60, 60, 60);
   doc.text(isPutri ? "Pengasuhan Putri (BK)" : "Pengasuhan Putra (BK)", leftSignX, signY + 30);
   doc.text("Pesantren Modern Raudhatussalam", rightSignX, signY + 30);
+
+  const santriNilai = globalNilaiMateriList.filter((n) => n.santriId === santri.id);
+  if (santriNilai.length > 0) {
+    doc.addPage();
+    doc.setFillColor(255, 255, 255);
+    doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+    let nY = margin;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(17, 17, 17);
+    doc.text("LAMPIRAN NILAI MATERI KEPESANTRENAN", pageWidth / 2, nY + 4, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(60, 60, 60);
+    doc.text(
+      `Santri: ${santri.name} (NIS: ${santri.nis})  |  Kelas: ${santri.class}  |  ${activeSemesterText}`,
+      pageWidth / 2,
+      nY + 9.5,
+      { align: "center" }
+    );
+    nY += 14;
+
+    doc.setFillColor(24, 24, 27);
+    doc.rect(margin, nY, contentWidth, 7, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.4);
+    doc.setTextColor(255, 255, 255);
+    doc.text("NO", margin + 2, nY + 4.7);
+    doc.text("MATERI", margin + 12, nY + 4.7);
+    doc.text("SUB MATERI", margin + 44, nY + 4.7);
+    doc.text("NILAI", margin + 112, nY + 4.7);
+    doc.text("PREDIKAT", margin + 128, nY + 4.7);
+    doc.text("CATATAN", margin + 156, nY + 4.7);
+    nY += 7;
+
+    let rowIdx = 0;
+    let sumNilai = 0;
+    santriNilai.forEach((item) => {
+      if (nY > pageHeight - 46) return;
+      const isEven = rowIdx % 2 === 0;
+      doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
+      doc.rect(margin, nY, contentWidth, 6.2, "F");
+      doc.setDrawColor(190, 190, 190);
+      doc.setLineWidth(0.2);
+      doc.line(margin, nY + 6.2, pageWidth - margin, nY + 6.2);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(17, 17, 17);
+      doc.text(String(rowIdx + 1), margin + 2, nY + 4.3);
+      doc.setFont("helvetica", "bold");
+      doc.text(fitPdfText(doc, item.materi || "-", 29), margin + 12, nY + 4.3);
+      doc.setFont("helvetica", "normal");
+      doc.text(fitPdfText(doc, item.subMateri || "-", 65), margin + 44, nY + 4.3);
+      doc.setFont("helvetica", "bold");
+      doc.text(String(Number(item.nilai || 0).toFixed(1).replace(/\.0$/, "")), margin + 112, nY + 4.3);
+      doc.setFont("helvetica", "normal");
+      doc.text(fitPdfText(doc, item.predikat || "-", 26), margin + 128, nY + 4.3);
+      doc.text(fitPdfText(doc, item.catatan || "-", 28), margin + 156, nY + 4.3);
+
+      sumNilai += Number(item.nilai || 0);
+      rowIdx++;
+      nY += 6.2;
+    });
+
+    if (rowIdx > 0) {
+      const avg = sumNilai / rowIdx;
+      doc.setFillColor(240, 244, 242);
+      doc.rect(margin, nY, contentWidth, 7, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(17, 17, 17);
+      doc.text(`Rata-rata Nilai Materi (${rowIdx} Sub Materi): ${avg.toFixed(1)}`, margin + 4, nY + 4.8);
+    }
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(`Mahato, ${printDate || getTodayWIBLabel()}`, rightSignX, signY);
+    doc.text(pengasuhanTitle, leftSignX, signY + 5);
+    doc.text(pimpinanTitle, rightSignX, signY + 5);
+    doc.setFont("helvetica", "bold");
+    doc.text(
+      pengasuhanName ? `( ${pengasuhanName} )` : "( .................................................... )",
+      leftSignX,
+      signY + 26
+    );
+    doc.text(`( ${pimpinanName} )`, rightSignX, signY + 26);
+  }
 
 }
 

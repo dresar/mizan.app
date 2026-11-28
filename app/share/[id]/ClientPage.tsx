@@ -6,8 +6,7 @@ import {
   Download,
   Share2,
   Check,
-  AlertTriangle,
-  Printer
+  AlertTriangle
 } from "lucide-react";
 import { ShareCard, ShareCardData } from "@/components/ShareCard";
 
@@ -99,10 +98,6 @@ function ShareContent() {
     } finally {
       setIsDownloading(false);
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const formatPeriodLabel = (p: string) => {
@@ -287,15 +282,6 @@ function ShareContent() {
             >
               <Download className="w-3.5 h-3.5" />
               <span>{isDownloading ? "Proses" : "Unduh"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#CBD5E1] text-[#172033] text-xs font-bold hover:bg-[#F8FAFC] transition-colors shadow-xs"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak</span>
             </button>
           </div>
         </div>

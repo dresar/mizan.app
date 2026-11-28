@@ -6,8 +6,7 @@ import {
   Share2,
   Check,
   X,
-  Download,
-  Printer
+  Download
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { Santri, UserProfile } from "@/lib/mock-data";
@@ -352,10 +351,6 @@ export function ShareModal({
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -478,15 +473,6 @@ export function ShareModal({
             >
               <Download className="w-3.5 h-3.5 text-[#1B4D3E]" />
               <span>{isDownloading ? "Proses" : "Unduh"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#CBD5E1] bg-white text-[#64748B] hover:text-[#172033] text-xs font-bold hover:bg-[#F8FAFC] transition-colors shadow-2xs"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak</span>
             </button>
           </div>
 

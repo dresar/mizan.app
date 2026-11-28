@@ -326,6 +326,24 @@ CREATE TABLE IF NOT EXISTS keaktifan_records (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS nilai_materi_records (
+    id VARCHAR(64) PRIMARY KEY,
+    santri_id VARCHAR(64) NOT NULL,
+    santri_name VARCHAR(128) NOT NULL,
+    santri_class VARCHAR(32) NOT NULL DEFAULT '',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    semester VARCHAR(64) NOT NULL DEFAULT '',
+    materi VARCHAR(64) NOT NULL,
+    sub_materi VARCHAR(128) NOT NULL,
+    nilai NUMERIC(5,2) NOT NULL DEFAULT 0,
+    predikat VARCHAR(32) DEFAULT '',
+    catatan TEXT DEFAULT '',
+    guru_id VARCHAR(64) DEFAULT '',
+    guru_name VARCHAR(128) DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
     id VARCHAR(64) PRIMARY KEY,
     user_id VARCHAR(64),
@@ -419,3 +437,4 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs (action);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_expires_at ON user_sessions (expires_at);
+CREATE INDEX IF NOT EXISTS idx_nilai_materi_santri_id ON nilai_materi_records (santri_id);

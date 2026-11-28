@@ -1,6 +1,6 @@
-:HL["/_next/static/css/bdad24864e40ae55.css","style"]
+:HL["/_next/static/css/55576483e5d65dcd.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":"absen","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"bk","h":96,"c":"$Q2"}]]
-0:{"b":"1RqjO1hCbHD-Yr2qrjnT1","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"mRUmdCCXKWYxTzRJbvjjE","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

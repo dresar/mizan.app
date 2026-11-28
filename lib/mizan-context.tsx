@@ -28,10 +28,12 @@ import {
   PerizinanRecord,
   SambanganRecord,
   CatatanMusyrif,
-  KeaktifanRecord
+  KeaktifanRecord,
+  NilaiMateriConfigItem,
+  NilaiMateriRecord
 } from "./mock-data";
 import { formatWIBDate, formatWIBDateTime, getWIBDate, getWIBTime } from "./date-utils";
-import { setGlobalActiveSemester, setGlobalRaporOfficials } from "./pdf-generator";
+import { setGlobalActiveSemester, setGlobalRaporOfficials, setGlobalNilaiMateriList } from "./pdf-generator";
 
 export type { UserProfile, MizanNotification } from "./mock-data";
 
@@ -165,6 +167,18 @@ interface MizanContextType {
   keaktifanList: KeaktifanRecord[];
   addKeaktifan: (data: Omit<KeaktifanRecord, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
   deleteKeaktifan: (id: string) => Promise<{ success: boolean; message: string }>;
+  nilaiMateriConfig: NilaiMateriConfigItem[];
+  nilaiMateriList: NilaiMateriRecord[];
+  updateNilaiMateriConfig: (config: NilaiMateriConfigItem[]) => Promise<{ success: boolean; message: string }>;
+  saveNilaiMateriBatch: (payload: {
+    santriId: string;
+    santriName: string;
+    santriClass: string;
+    gender: string;
+    semester: string;
+    items: Array<{ materi: string; subMateri: string; nilai: number; catatan?: string }>;
+  }) => Promise<{ success: boolean; message: string }>;
+  deleteNilaiMateri: (id: string) => Promise<{ success: boolean; message: string }>;
 }
 
 const MizanContext = createContext<MizanContextType | undefined>(undefined);
@@ -211,6 +225,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const [sambanganList, setSambanganList] = useState<SambanganRecord[]>([]);
   const [catatanMusyrifList, setCatatanMusyrifList] = useState<CatatanMusyrif[]>([]);
   const [keaktifanList, setKeaktifanList] = useState<KeaktifanRecord[]>([]);
+  const [nilaiMateriConfig, setNilaiMateriConfig] = useState<NilaiMateriConfigItem[]>([]);
+  const [nilaiMateriList, setNilaiMateriList] = useState<NilaiMateriRecord[]>([]);
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
@@ -503,13 +519,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
           }
         }
         try {
-          const [tRes, kRes, pRes, sRes, cRes, keRes] = await Promise.allSettled([
+          const [tRes, kRes, pRes, sRes, cRes, keRes, nmCfgRes, nmRes] = await Promise.allSettled([
             fetch("/api/monitoring/tahfidz", { headers, credentials: "include" }),
             fetch("/api/monitoring/kesehatan", { headers, credentials: "include" }),
             fetch("/api/monitoring/perizinan", { headers, credentials: "include" }),
             fetch("/api/monitoring/sambangan", { headers, credentials: "include" }),
             fetch("/api/monitoring/catatan-musyrif", { headers, credentials: "include" }),
-            fetch("/api/monitoring/keaktifan", { headers, credentials: "include" })
+            fetch("/api/monitoring/keaktifan", { headers, credentials: "include" }),
+            fetch("/api/monitoring/nilai-materi/config", { headers, credentials: "include" }),
+            fetch("/api/monitoring/nilai-materi", { headers, credentials: "include" })
           ]);
           if (tRes.status === "fulfilled" && tRes.value.ok) {
             const td = await tRes.value.json();
@@ -534,6 +552,17 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
           if (keRes.status === "fulfilled" && keRes.value.ok) {
             const ked = await keRes.value.json();
             if (ked.success && Array.isArray(ked.keaktifan)) setKeaktifanList(ked.keaktifan);
+          }
+          if (nmCfgRes.status === "fulfilled" && nmCfgRes.value.ok) {
+            const nmCfg = await nmCfgRes.value.json();
+            if (nmCfg.success && Array.isArray(nmCfg.config)) setNilaiMateriConfig(nmCfg.config);
+          }
+          if (nmRes.status === "fulfilled" && nmRes.value.ok) {
+            const nmData = await nmRes.value.json();
+            if (nmData.success && Array.isArray(nmData.nilaiMateri)) {
+              setNilaiMateriList(nmData.nilaiMateri);
+              setGlobalNilaiMateriList(nmData.nilaiMateri);
+            }
           }
         } catch {
           void 0;
@@ -1892,6 +1921,79 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateNilaiMateriConfig = async (config: NilaiMateriConfigItem[]): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/nilai-materi/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNilaiMateriConfig(config);
+        showToast(data.message || "Struktur materi disimpan", "success");
+        await refreshData();
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal menyimpan struktur materi", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
+  const saveNilaiMateriBatch = async (payload: {
+    santriId: string;
+    santriName: string;
+    santriClass: string;
+    gender: string;
+    semester: string;
+    items: Array<{ materi: string; subMateri: string; nilai: number; catatan?: string }>;
+  }): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/nilai-materi/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          guruId: currentUser.id,
+          guruName: currentUser.name
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || "Nilai materi santri disimpan", "success");
+        await refreshData();
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal menyimpan nilai materi", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
+  const deleteNilaiMateri = async (id: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch(`/api/monitoring/nilai-materi?id=${encodeURIComponent(id)}`, {
+        method: "DELETE"
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || "Nilai materi dihapus", "success");
+        await refreshData();
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal menghapus nilai materi", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
   return (
     <MizanContext.Provider
       value={{
@@ -1989,6 +2091,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         keaktifanList,
         addKeaktifan,
         deleteKeaktifan,
+        nilaiMateriConfig,
+        nilaiMateriList,
+        updateNilaiMateriConfig,
+        saveNilaiMateriBatch,
+        deleteNilaiMateri,
         theme,
         resolvedTheme,
         setTheme,

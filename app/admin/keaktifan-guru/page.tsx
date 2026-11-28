@@ -299,7 +299,7 @@ export default function AdminKeaktifanGuruPage() {
                       className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#854D0E] hover:bg-[#FAF7EE] flex items-center gap-2.5 transition-colors"
                     >
                       <FileText className="w-3.5 h-3.5 text-[#C5A059]" />
-                      <span>Cetak PDF (.pdf)</span>
+                      <span>Unduh PDF (.pdf)</span>
                     </button>
                   </div>
                 </>

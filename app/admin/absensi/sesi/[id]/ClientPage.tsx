@@ -17,7 +17,6 @@ import {
   Moon,
   Download,
   Upload,
-  Printer,
   Edit2,
   Check,
   X,
@@ -270,10 +269,6 @@ export default function SessionDetailClientPage() {
     showToast("File Excel diunduh");
   };
 
-  const handlePrintPDF = () => {
-    window.print();
-  };
-
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -366,15 +361,6 @@ export default function SessionDetailClientPage() {
             >
               <Download className="w-3.5 h-3.5 text-[#1B4D3E]" />
               <span>Excel</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrintPDF}
-              className="px-3 py-1.5 rounded-xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#1B4D3E]" />
-              <span>PDF</span>
             </button>
 
             <Link

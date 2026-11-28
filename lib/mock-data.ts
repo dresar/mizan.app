@@ -218,6 +218,30 @@ export interface KeaktifanRecord {
   createdAt?: string;
 }
 
+export interface NilaiMateriConfigItem {
+  id: string;
+  name: string;
+  subMateri: string[];
+}
+
+export interface NilaiMateriRecord {
+  id: string;
+  santriId: string;
+  santriName: string;
+  santriClass: string;
+  gender: string;
+  semester: string;
+  materi: string;
+  subMateri: string;
+  nilai: number;
+  predikat: string;
+  catatan?: string;
+  guruId?: string;
+  guruName?: string;
+  updatedAt?: string;
+  createdAt?: string;
+}
+
 export interface GuruMonitoring {
   id: string;
   name: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Download, QrCode, CheckCircle2, ShieldCheck, Printer, X } from "lucide-react";
+import { Download, QrCode, CheckCircle2, ShieldCheck, X } from "lucide-react";
 import { PerizinanRecord } from "@/lib/mock-data";
 
 interface QrPassCardProps {

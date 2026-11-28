@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import {
   ArrowLeft,
-  Printer,
   Download,
   Share2,
   Award,
@@ -188,9 +187,6 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
 
   const predikat = santri ? getPredikat(santri.currentScore) : getPredikat(70);
 
-  const handlePrint = () => {
-    window.print();
-  };
 
   if (!santri) {
     return (
@@ -256,15 +252,6 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
             >
               <Download className="w-4 h-4" />
               <span>Unduh</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full mizan-card bg-white text-[#172033] border border-[#CBD5E1] text-xs font-bold hover:bg-[#F8FAFC] transition-colors"
-            >
-              <Printer className="w-4 h-4" />
-              <span>Cetak</span>
             </button>
           </div>
         </div>

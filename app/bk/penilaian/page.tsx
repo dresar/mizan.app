@@ -14,7 +14,6 @@ import {
   SlidersHorizontal,
   Layers,
   FileText,
-  Printer,
   Download,
   Share2,
   Eye,
