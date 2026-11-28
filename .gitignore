@@ -31,6 +31,8 @@ gobackend/mizan-server
 gobackend/mizan-mcp
 gobackend/server
 *.fiber.gz
+gobackend/web/avatars/
+gobackend/web/proofs/
 
 # misc
 .DS_Store

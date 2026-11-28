@@ -109,6 +109,9 @@ export interface Santri {
   dailyPocketLimit?: number;
   pocketBalance?: number;
   currentHealthStatus?: string;
+  izinLockedUntil?: string;
+  izinLockReason?: string;
+  izinLockedBy?: string;
 }
 
 export interface TahfidzRecord {
@@ -181,40 +184,6 @@ export interface SambanganRecord {
   createdAt?: string;
 }
 
-export interface TransaksiKeuangan {
-  id: string;
-  santriId: string;
-  santriName: string;
-  gender: "Putra" | "Putri";
-  kategori: "UANG_SAKU" | "SPP" | "ASRAMA" | "KESEHATAN" | string;
-  jenis: "IN" | "OUT";
-  nominal: number;
-  saldoTerakhir: number;
-  deskripsi: string;
-  metodePembayaran: "CASH" | "TRANSFER" | "QRIS" | "KOPERASI" | string;
-  referensiKode?: string;
-  petugasId?: string;
-  petugasNama?: string;
-  tanggal: string;
-  status: "BERHASIL" | "PENDING" | "BATAL";
-  createdAt?: string;
-}
-
-export interface TagihanSPP {
-  id: string;
-  santriId: string;
-  santriName: string;
-  gender: "Putra" | "Putri";
-  bulan: string;
-  tahun: number;
-  nominal: number;
-  status: "LUNAS" | "BELUM_LUNAS" | "CICIL";
-  jatuhTempo: string;
-  tglBayar?: string;
-  kuitansiNomor?: string;
-  createdAt?: string;
-}
-
 export interface CatatanMusyrif {
   id: string;
   santriId: string;
@@ -228,6 +197,24 @@ export interface CatatanMusyrif {
   kebersihanKamarSkor: "Sangat Baik" | "Baik" | "Cukup" | "Butuh Perhatian";
   catatanPerkembangan: string;
   rekomendasiUntukWali?: string;
+  createdAt?: string;
+}
+
+export interface KeaktifanRecord {
+  id: string;
+  santriId: string;
+  santriName: string;
+  santriClass?: string;
+  gender: string;
+  namaKegiatan: string;
+  kategori: string;
+  peran: string;
+  tingkat: string;
+  tanggal: string;
+  poinApresiasi: number;
+  catatan?: string;
+  pembinaId?: string;
+  pembinaName?: string;
   createdAt?: string;
 }
 
@@ -276,6 +263,7 @@ export interface PenilaianRecord {
   notes: string;
   proofFileName?: string;
   proofFileSize?: number;
+  proofUrl?: string;
   createdAt: string;
   dateKey: string;
   date?: string;
@@ -332,6 +320,17 @@ export interface AppSettings {
   sp2Action?: string;
   sp3Action?: string;
   pengembalianAction?: string;
+  izinGlobalLockActive?: boolean;
+  izinGlobalLockUntil?: string;
+  izinGlobalLockReason?: string;
+  izinGlobalLockScope?: "Semua" | "Putra" | "Putri" | string;
+  izinGlobalLockedBy?: string;
+  izinFrequentLimit?: number;
+  activeSemester?: string;
+  ketuaPengasuhanPutra?: string;
+  ketuaPengasuhanPutri?: string;
+  pimpinanPonpesPutra?: string;
+  pimpinanPonpesPutri?: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -373,7 +372,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sp1Action: "Pemanggilan santri, penulisan surat pengakuan & surat perjanjian, wali santri diinformasikan via WA",
   sp2Action: "Pemanggilan orangtua/wali ke pesantren, hukuman khidmat/kebersihan khusus 3 hari",
   sp3Action: "Surat peringatan terakhir, sanksi botak (putra)/khimar (putri), hafalan Yasin, Al-Waqiah, Ar-Rahman, perjanjian bermaterai",
-  pengembalianAction: "Santri dikembalikan secara resmi kepada orangtua (dikeluarkan dari pesantren)"
+  pengembalianAction: "Santri dikembalikan secara resmi kepada orangtua (dikeluarkan dari pesantren)",
+  izinGlobalLockActive: false,
+  izinGlobalLockUntil: "",
+  izinGlobalLockReason: "",
+  izinGlobalLockScope: "Semua",
+  izinGlobalLockedBy: "",
+  izinFrequentLimit: 3,
+  activeSemester: "Ganjil 2026/2027",
+  ketuaPengasuhanPutra: "",
+  ketuaPengasuhanPutri: "",
+  pimpinanPonpesPutra: "Ust. H. Ahmad Syukri, Lc.",
+  pimpinanPonpesPutri: "Ust. H. Ahmad Syukri, Lc."
 };
 
 export function getSantriDisciplineStatus(score: number, settings?: AppSettings) {

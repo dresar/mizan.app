@@ -222,13 +222,6 @@ export default function TambahNotifikasiPage() {
                 >
                   /admin/absensi
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData({ ...formData, link: "/admin/keuangan" })}
-                  className="px-2 py-0.5 rounded-md bg-[#FAF7EE] border border-[#D4C9B5] text-[#1B4D3E] hover:bg-white cursor-pointer"
-                >
-                  /admin/keuangan
-                </button>
               </div>
             </div>
 

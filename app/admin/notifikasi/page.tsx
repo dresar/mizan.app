@@ -63,8 +63,6 @@ export default function AdminNotificationPage() {
   const {
     notificationList,
     readNotifIds,
-    addNotification,
-    updateNotification,
     deleteNotification,
     toggleNotificationActive,
     markNotificationAsRead,
@@ -79,11 +77,6 @@ export default function AdminNotificationPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<"ALL" | "ACTIVE" | "INACTIVE" | "UNREAD">("ALL");
   const [selectedType, setSelectedType] = useState<string>("ALL");
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [formData, setFormData] = useState<NotificationFormData>(INITIAL_FORM_DATA);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -118,74 +111,6 @@ export default function AdminNotificationPage() {
       return true;
     });
   }, [notificationList, selectedCategory, selectedType, selectedStatus, searchQuery, readNotifIds]);
-
-  const handleOpenAddModal = () => {
-    setEditingId(null);
-    setFormData(INITIAL_FORM_DATA);
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEditModal = (item: MizanNotification) => {
-    setEditingId(item.id);
-    setFormData({
-      id: item.id,
-      title: item.title,
-      message: item.message,
-      category: item.category || "Pengumuman Pondok",
-      type: item.type || "info",
-      link: item.link || "",
-      isActive: item.isActive ?? true,
-      targetRole: item.targetRole || "ALL"
-    });
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setEditingId(null);
-    setFormData(INITIAL_FORM_DATA);
-  };
-
-  const handleSubmitForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.title.trim()) {
-      showToast("Judul notifikasi wajib diisi", "error");
-      return;
-    }
-    if (!formData.message.trim()) {
-      showToast("Pesan notifikasi wajib diisi", "error");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      if (editingId) {
-        await updateNotification(editingId, {
-          title: formData.title.trim(),
-          message: formData.message.trim(),
-          category: formData.category,
-          type: formData.type,
-          link: formData.link.trim(),
-          isActive: formData.isActive,
-          targetRole: formData.targetRole
-        });
-      } else {
-        await addNotification({
-          title: formData.title.trim(),
-          message: formData.message.trim(),
-          category: formData.category,
-          type: formData.type,
-          link: formData.link.trim(),
-          isActive: formData.isActive,
-          targetRole: formData.targetRole,
-          time: "Baru saja"
-        });
-      }
-      handleCloseModal();
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTargetId) return;
@@ -490,14 +415,13 @@ export default function AdminNotificationPage() {
                         </Link>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(item)}
+                      <Link
+                        href={`/admin/notifikasi/edit?id=${item.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#D4C9B5] text-[#172033] hover:bg-[#FAF7EE] text-xs font-bold transition-colors cursor-pointer"
                       >
                         <Edit className="w-3 h-3 text-[#1B4D3E]" />
                         <span>Ubah</span>
-                      </button>
+                      </Link>
 
                       <button
                         type="button"
@@ -581,186 +505,6 @@ export default function AdminNotificationPage() {
             </button>
           </div>
         </div>
-
-        {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#E2EBF4] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-5 py-4 bg-[#FAF7EE] border-b border-[#C5A059]/30 flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-bold text-[#172033]">
-                    {editingId ? "Ubah Notifikasi" : "Tambah Notifikasi"}
-                  </h2>
-                  <p className="text-[11px] text-[#64748B]">
-                    Informasi tayang pada header lonceng pengguna
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="p-1 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-white transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmitForm} className="p-5 space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-[#172033] block">
-                    Judul Pemberitahuan
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="Contoh: Evaluasi Rapor Santri Semester Genap"
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none focus:ring-1 focus:ring-[#1B4D3E]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-[#172033] block">
-                    Pesan Lengkap
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={formData.message}
-                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    placeholder="Rincian informasi atau arahan untuk santri dan pembina..."
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none focus:ring-1 focus:ring-[#1B4D3E] resize-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#172033] block">
-                      Kategori
-                    </label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value as NotificationCategory })}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none"
-                    >
-                      {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#172033] block">
-                      Tingkat Urgensi
-                    </label>
-                    <select
-                      value={formData.type}
-                      onChange={(e) => setFormData({ ...formData, type: e.target.value as NotificationType })}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none"
-                    >
-                      <option value="info">Informasi (Kuning)</option>
-                      <option value="success">Sukses (Hijau)</option>
-                      <option value="warning">Peringatan (Oranye)</option>
-                      <option value="urgent">Mendesak (Merah)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#172033] block">
-                      Target Penerima
-                    </label>
-                    <select
-                      value={formData.targetRole}
-                      onChange={(e) => setFormData({ ...formData, targetRole: e.target.value as any })}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none"
-                    >
-                      <option value="ALL">Semua Pengguna</option>
-                      <option value="SUPER_ADMIN">Super Admin Saja</option>
-                      <option value="PENGASUHAN">Pengasuhan (BK)</option>
-                      <option value="GURU">Pembina / Asatidzah</option>
-                      <option value="ORTU">Wali Santri</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#172033] block">
-                      Status Tayang
-                    </label>
-                    <div className="pt-2">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.isActive}
-                          onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#1B4D3E] focus:ring-[#1B4D3E] border-[#D4C9B5]"
-                        />
-                        <span className="text-xs font-bold text-[#172033]">Aktifkan Notifikasi</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-[#172033] block">
-                    Tautan Halaman Tujuan (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.link}
-                    onChange={(e) => setFormData({ ...formData, link: e.target.value })}
-                    placeholder="Contoh: /admin/rapor atau /admin/santri"
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none focus:ring-1 focus:ring-[#1B4D3E]"
-                  />
-                  <div className="flex items-center gap-1.5 pt-1 flex-wrap text-[10px]">
-                    <span className="text-[#64748B]">Pintasan:</span>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, link: "/admin/rapor" })}
-                      className="px-2 py-0.5 rounded-md bg-[#FAF7EE] border border-[#D4C9B5] text-[#1B4D3E] hover:bg-white"
-                    >
-                      /admin/rapor
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, link: "/admin/santri" })}
-                      className="px-2 py-0.5 rounded-md bg-[#FAF7EE] border border-[#D4C9B5] text-[#1B4D3E] hover:bg-white"
-                    >
-                      /admin/santri
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, link: "/admin/absensi" })}
-                      className="px-2 py-0.5 rounded-md bg-[#FAF7EE] border border-[#D4C9B5] text-[#1B4D3E] hover:bg-white"
-                    >
-                      /admin/absensi
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2EBF4]">
-                  <button
-                    type="button"
-                    onClick={handleCloseModal}
-                    className="px-3.5 py-2 rounded-xl border border-[#D4C9B5] bg-white text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-colors cursor-pointer"
-                  >
-                    Batal
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold hover:bg-[#153e32] transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
-                  >
-                    <span>{isSubmitting ? "Proses" : "Simpan"}</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
 
         {deleteTargetId && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">

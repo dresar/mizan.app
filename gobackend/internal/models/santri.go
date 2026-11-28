@@ -12,6 +12,7 @@ type Santri struct {
 	CurrentScore        float64 `json:"currentScore"`
 	Status              string  `json:"status"`
 	Avatar              string  `json:"avatar"`
+	AvatarURL           string  `json:"avatarUrl,omitempty"`
 	WaliName            string  `json:"waliName,omitempty"`
 	WaliPhone           string  `json:"waliPhone,omitempty"`
 	TotalHadir          int     `json:"totalHadir"`
@@ -24,6 +25,9 @@ type Santri struct {
 	DailyPocketLimit    float64 `json:"dailyPocketLimit,omitempty"`
 	PocketBalance       float64 `json:"pocketBalance,omitempty"`
 	CurrentHealthStatus string  `json:"currentHealthStatus,omitempty"`
+	IzinLockedUntil     string  `json:"izinLockedUntil,omitempty"`
+	IzinLockReason      string  `json:"izinLockReason,omitempty"`
+	IzinLockedBy        string  `json:"izinLockedBy,omitempty"`
 }
 
 type ClassInfo struct {

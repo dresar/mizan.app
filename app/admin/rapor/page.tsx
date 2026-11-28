@@ -44,6 +44,8 @@ export default function AdminRaporPage() {
     userList,
     penilaianList,
     absensiList,
+    keaktifanList,
+    settings,
     showToast
   } = useMizan();
 
@@ -132,7 +134,7 @@ export default function AdminRaporPage() {
 
     try {
       setDownloadingClassId(cls.name);
-      await generateClassBulkPdf(cls.name, studentsInClass, penilaianList, absensiList);
+      await generateClassBulkPdf(cls.name, studentsInClass, penilaianList, absensiList, undefined, keaktifanList);
       showToast(`Rapor lengkap Kelas ${cls.name} (${studentsInClass.length} santri) berhasil diunduh.`, "success");
     } catch {
       showToast(`Gagal mengunduh rapor Kelas ${cls.name}`, "error");
@@ -152,6 +154,9 @@ export default function AdminRaporPage() {
             <p className="text-xs text-[#64748B] mt-0.5">
               Pilih kelas untuk melihat peringkat santri, statistik adab & sholat, serta unduh rapor buku kendali per kelas.
             </p>
+          </div>
+          <div className="px-3.5 py-2 rounded-2xl bg-[#FAF7EE] border border-[#C5A059]/40 text-xs font-bold text-[#172033] shrink-0">
+            Semester Aktif: <span className="text-[#1B4D3E]">{settings?.activeSemester || "Ganjil 2026/2027"}</span>
           </div>
         </div>
 

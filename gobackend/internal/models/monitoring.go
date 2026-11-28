@@ -70,40 +70,6 @@ type SambanganRecord struct {
 	CreatedAt        string `json:"createdAt"`
 }
 
-type TransaksiKeuangan struct {
-	ID               string  `json:"id"`
-	SantriID         string  `json:"santriId"`
-	SantriName       string  `json:"santriName"`
-	Gender           string  `json:"gender"`
-	Kategori         string  `json:"kategori"`
-	Jenis            string  `json:"jenis"`
-	Nominal          float64 `json:"nominal"`
-	SaldoTerakhir    float64 `json:"saldoTerakhir"`
-	Deskripsi        string  `json:"deskripsi"`
-	MetodePembayaran string  `json:"metodePembayaran"`
-	ReferensiKode    string  `json:"referensiKode,omitempty"`
-	PetugasID        string  `json:"petugasId,omitempty"`
-	PetugasNama      string  `json:"petugasNama,omitempty"`
-	Tanggal          string  `json:"tanggal"`
-	Status           string  `json:"status"`
-	CreatedAt        string  `json:"createdAt"`
-}
-
-type TagihanSPP struct {
-	ID            string  `json:"id"`
-	SantriID      string  `json:"santriId"`
-	SantriName    string  `json:"santriName"`
-	Gender        string  `json:"gender"`
-	Bulan         string  `json:"bulan"`
-	Tahun         int     `json:"tahun"`
-	Nominal       float64 `json:"nominal"`
-	Status        string  `json:"status"`
-	JatuhTempo    string  `json:"jatuhTempo"`
-	TglBayar      string  `json:"tglBayar,omitempty"`
-	KuitansiNomor string  `json:"kuitansiNomor,omitempty"`
-	CreatedAt     string  `json:"createdAt"`
-}
-
 type CatatanMusyrif struct {
 	ID                   string `json:"id"`
 	SantriID             string `json:"santriId"`
@@ -123,4 +89,22 @@ type CatatanMusyrif struct {
 type VerifyPassRequest struct {
 	Token  string `json:"token"`
 	Action string `json:"action"`
+}
+
+type KeaktifanRecord struct {
+	ID            string  `json:"id"`
+	SantriID      string  `json:"santriId"`
+	SantriName    string  `json:"santriName"`
+	SantriClass   string  `json:"santriClass"`
+	Gender        string  `json:"gender"`
+	NamaKegiatan  string  `json:"namaKegiatan"`
+	Kategori      string  `json:"kategori"`
+	Peran         string  `json:"peran"`
+	Tingkat       string  `json:"tingkat"`
+	Tanggal       string  `json:"tanggal"`
+	PoinApresiasi float64 `json:"poinApresiasi"`
+	Catatan       string  `json:"catatan,omitempty"`
+	PembinaID     string  `json:"pembinaId,omitempty"`
+	PembinaName   string  `json:"pembinaName,omitempty"`
+	CreatedAt     string  `json:"createdAt"`
 }

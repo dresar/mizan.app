@@ -10,7 +10,8 @@ import {
   Sun,
   Sunrise,
   Sunset,
-  Moon
+  Moon,
+  Ticket
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -155,7 +156,7 @@ export default function PengasuhanDashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
           <Link
             href={`/bk/absen${uParam}`}
             className="mizan-card p-4 flex flex-col justify-between hover:border-[#1B4D3E]/50 group"
@@ -218,6 +219,28 @@ export default function PengasuhanDashboardPage() {
               </h2>
               <p className="text-[10px] text-[#64748B] mt-0.5">
                 Kelola Presensi
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            href={`/bk/perizinan${uParam}`}
+            className="mizan-card p-4 flex flex-col justify-between hover:border-[#1B4D3E]/50 group"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="w-9 h-9 rounded-2xl mizan-inset flex items-center justify-center text-[#854D0E] group-hover:scale-105 transition-transform">
+                <Ticket className="w-4 h-4 text-[#C5A059]" />
+              </div>
+              <span className="text-[10px] font-bold text-[#854D0E] bg-[#FAF7EE] px-2 py-0.5 rounded-full mizan-pill border border-[#C5A059]/30">
+                Izin & Kunci
+              </span>
+            </div>
+            <div>
+              <h2 className="text-xs sm:text-sm font-bold text-[#172033] group-hover:text-[#1B4D3E] transition-colors">
+                Perizinan Santri
+              </h2>
+              <p className="text-[10px] text-[#64748B] mt-0.5">
+                Aturan & Batasan Izin
               </p>
             </div>
           </Link>

@@ -27,11 +27,11 @@ import {
   KesehatanRecord,
   PerizinanRecord,
   SambanganRecord,
-  TransaksiKeuangan,
-  TagihanSPP,
-  CatatanMusyrif
+  CatatanMusyrif,
+  KeaktifanRecord
 } from "./mock-data";
 import { formatWIBDate, formatWIBDateTime, getWIBDate, getWIBTime } from "./date-utils";
+import { setGlobalActiveSemester, setGlobalRaporOfficials } from "./pdf-generator";
 
 export type { UserProfile, MizanNotification } from "./mock-data";
 
@@ -140,23 +140,31 @@ interface MizanContextType {
   addKesehatan: (data: Omit<KesehatanRecord, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
   deleteKesehatan: (id: string) => Promise<{ success: boolean; message: string }>;
   perizinanList: PerizinanRecord[];
-  addPerizinan: (data: Omit<PerizinanRecord, "id" | "createdAt" | "qrCodeToken" | "status">) => Promise<{ success: boolean; message: string }>;
+  addPerizinan: (data: Omit<PerizinanRecord, "id" | "createdAt" | "qrCodeToken" | "status"> & { bypassLock?: boolean }) => Promise<{ success: boolean; message: string }>;
   updatePerizinan: (data: Partial<PerizinanRecord> & { id: string }) => Promise<{ success: boolean; message: string }>;
   deletePerizinan: (id: string) => Promise<{ success: boolean; message: string }>;
   approvePerizinan: (id: string, status: "DISETUJUI" | "DITOLAK") => Promise<{ success: boolean; message: string }>;
+  updatePerizinanSettings: (payload: {
+    izinGlobalLockActive: boolean;
+    izinGlobalLockUntil: string;
+    izinGlobalLockReason: string;
+    izinGlobalLockScope: string;
+    izinFrequentLimit: number;
+  }) => Promise<{ success: boolean; message: string }>;
+  updateSantriIzinLock: (payload: {
+    santriId: string;
+    izinLockedUntil: string;
+    izinLockReason: string;
+  }) => Promise<{ success: boolean; message: string }>;
   verifyGatePass: (token: string, action: "KELUAR" | "KEMBALI") => Promise<{ success: boolean; data?: PerizinanRecord; message: string }>;
   sambanganList: SambanganRecord[];
   addSambangan: (data: Omit<SambanganRecord, "id" | "createdAt" | "status">) => Promise<{ success: boolean; message: string }>;
   deleteSambangan: (id: string) => Promise<{ success: boolean; message: string }>;
-  transaksiList: TransaksiKeuangan[];
-  addTransaksi: (data: Omit<TransaksiKeuangan, "id" | "createdAt" | "saldoTerakhir">) => Promise<{ success: boolean; message: string }>;
-  deleteTransaksi: (id: string) => Promise<{ success: boolean; message: string }>;
-  tagihanSppList: TagihanSPP[];
-  addTagihanSpp: (data: Omit<TagihanSPP, "id" | "createdAt" | "status">) => Promise<{ success: boolean; message: string }>;
-  deleteTagihanSpp: (id: string) => Promise<{ success: boolean; message: string }>;
-  payTagihanSpp: (id: string) => Promise<{ success: boolean; message: string }>;
   catatanMusyrifList: CatatanMusyrif[];
   addCatatanMusyrif: (data: Omit<CatatanMusyrif, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
+  keaktifanList: KeaktifanRecord[];
+  addKeaktifan: (data: Omit<KeaktifanRecord, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
+  deleteKeaktifan: (id: string) => Promise<{ success: boolean; message: string }>;
 }
 
 const MizanContext = createContext<MizanContextType | undefined>(undefined);
@@ -201,11 +209,40 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const [kesehatanList, setKesehatanList] = useState<KesehatanRecord[]>([]);
   const [perizinanList, setPerizinanList] = useState<PerizinanRecord[]>([]);
   const [sambanganList, setSambanganList] = useState<SambanganRecord[]>([]);
-  const [transaksiList, setTransaksiList] = useState<TransaksiKeuangan[]>([]);
-  const [tagihanSppList, setTagihanSppList] = useState<TagihanSPP[]>([]);
   const [catatanMusyrifList, setCatatanMusyrifList] = useState<CatatanMusyrif[]>([]);
+  const [keaktifanList, setKeaktifanList] = useState<KeaktifanRecord[]>([]);
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    if (settings?.activeSemester) {
+      setGlobalActiveSemester(settings.activeSemester);
+    }
+    setGlobalRaporOfficials({
+      ketuaPengasuhanPutra: settings?.ketuaPengasuhanPutra,
+      ketuaPengasuhanPutri: settings?.ketuaPengasuhanPutri,
+      pimpinanPonpesPutra: settings?.pimpinanPonpesPutra,
+      pimpinanPonpesPutri: settings?.pimpinanPonpesPutri
+    });
+  }, [
+    settings?.activeSemester,
+    settings?.ketuaPengasuhanPutra,
+    settings?.ketuaPengasuhanPutri,
+    settings?.pimpinanPonpesPutra,
+    settings?.pimpinanPonpesPutri
+  ]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const logoUrl = settings?.appLogoUrl?.trim();
+    if (!logoUrl) return;
+    const links = document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+    );
+    links.forEach((link) => {
+      link.href = logoUrl;
+    });
+  }, [settings?.appLogoUrl]);
 
   useEffect(() => {
     try {
@@ -430,18 +467,18 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         if (data.penilaianList) setPenilaianList(data.penilaianList);
         if (data.absensiList) setAbsensiList(data.absensiList);
         if (data.settings) setSettings(data.settings);
-        if (authUser) {
-          try {
-            const fbRes = await fetch("/api/feedback", { headers, credentials: "include" });
-            if (fbRes.ok) {
-              const fbData = await fbRes.json();
-              if (fbData.success && Array.isArray(fbData.data)) {
-                setFeedbackList(fbData.data);
-              }
+        try {
+          const fbRes = await fetch("/api/feedback", { headers, credentials: "include" });
+          if (fbRes.ok) {
+            const fbData = await fbRes.json();
+            if (fbData.success && Array.isArray(fbData.data)) {
+              setFeedbackList(fbData.data);
             }
-          } catch {
-            void 0;
           }
+        } catch {
+          void 0;
+        }
+        if (authUser) {
           try {
             const notifRes = await fetch("/api/notifications?all=1", { headers, credentials: "include" });
             if (notifRes.ok) {
@@ -464,47 +501,42 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
           } catch {
             void 0;
           }
-          try {
-            const [tRes, kRes, pRes, sRes, qRes, spRes, cRes] = await Promise.allSettled([
-              fetch("/api/monitoring/tahfidz", { headers, credentials: "include" }),
-              fetch("/api/monitoring/kesehatan", { headers, credentials: "include" }),
-              fetch("/api/monitoring/perizinan", { headers, credentials: "include" }),
-              fetch("/api/monitoring/sambangan", { headers, credentials: "include" }),
-              fetch("/api/monitoring/keuangan", { headers, credentials: "include" }),
-              fetch("/api/monitoring/spp", { headers, credentials: "include" }),
-              fetch("/api/monitoring/catatan-musyrif", { headers, credentials: "include" })
-            ]);
-            if (tRes.status === "fulfilled" && tRes.value.ok) {
-              const td = await tRes.value.json();
-              if (td.success && Array.isArray(td.tahfidz)) setTahfidzList(td.tahfidz);
-            }
-            if (kRes.status === "fulfilled" && kRes.value.ok) {
-              const kd = await kRes.value.json();
-              if (kd.success && Array.isArray(kd.kesehatan)) setKesehatanList(kd.kesehatan);
-            }
-            if (pRes.status === "fulfilled" && pRes.value.ok) {
-              const pd = await pRes.value.json();
-              if (pd.success && Array.isArray(pd.perizinan)) setPerizinanList(pd.perizinan);
-            }
-            if (sRes.status === "fulfilled" && sRes.value.ok) {
-              const sd = await sRes.value.json();
-              if (sd.success && Array.isArray(sd.sambangan)) setSambanganList(sd.sambangan);
-            }
-            if (qRes.status === "fulfilled" && qRes.value.ok) {
-              const qd = await qRes.value.json();
-              if (qd.success && Array.isArray(qd.transaksi)) setTransaksiList(qd.transaksi);
-            }
-            if (spRes.status === "fulfilled" && spRes.value.ok) {
-              const spd = await spRes.value.json();
-              if (spd.success && Array.isArray(spd.tagihan)) setTagihanSppList(spd.tagihan);
-            }
-            if (cRes.status === "fulfilled" && cRes.value.ok) {
-              const cd = await cRes.value.json();
-              if (cd.success && Array.isArray(cd.catatanMusyrif)) setCatatanMusyrifList(cd.catatanMusyrif);
-            }
-          } catch {
-            void 0;
+        }
+        try {
+          const [tRes, kRes, pRes, sRes, cRes, keRes] = await Promise.allSettled([
+            fetch("/api/monitoring/tahfidz", { headers, credentials: "include" }),
+            fetch("/api/monitoring/kesehatan", { headers, credentials: "include" }),
+            fetch("/api/monitoring/perizinan", { headers, credentials: "include" }),
+            fetch("/api/monitoring/sambangan", { headers, credentials: "include" }),
+            fetch("/api/monitoring/catatan-musyrif", { headers, credentials: "include" }),
+            fetch("/api/monitoring/keaktifan", { headers, credentials: "include" })
+          ]);
+          if (tRes.status === "fulfilled" && tRes.value.ok) {
+            const td = await tRes.value.json();
+            if (td.success && Array.isArray(td.tahfidz)) setTahfidzList(td.tahfidz);
           }
+          if (kRes.status === "fulfilled" && kRes.value.ok) {
+            const kd = await kRes.value.json();
+            if (kd.success && Array.isArray(kd.kesehatan)) setKesehatanList(kd.kesehatan);
+          }
+          if (pRes.status === "fulfilled" && pRes.value.ok) {
+            const pd = await pRes.value.json();
+            if (pd.success && Array.isArray(pd.perizinan)) setPerizinanList(pd.perizinan);
+          }
+          if (sRes.status === "fulfilled" && sRes.value.ok) {
+            const sd = await sRes.value.json();
+            if (sd.success && Array.isArray(sd.sambangan)) setSambanganList(sd.sambangan);
+          }
+          if (cRes.status === "fulfilled" && cRes.value.ok) {
+            const cd = await cRes.value.json();
+            if (cd.success && Array.isArray(cd.catatanMusyrif)) setCatatanMusyrifList(cd.catatanMusyrif);
+          }
+          if (keRes.status === "fulfilled" && keRes.value.ok) {
+            const ked = await keRes.value.json();
+            if (ked.success && Array.isArray(ked.keaktifan)) setKeaktifanList(ked.keaktifan);
+          }
+        } catch {
+          void 0;
         }
       }
     } catch {
@@ -1596,7 +1628,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addPerizinan = async (payload: Omit<PerizinanRecord, "id" | "createdAt" | "qrCodeToken" | "status">): Promise<{ success: boolean; message: string }> => {
+  const addPerizinan = async (payload: Omit<PerizinanRecord, "id" | "createdAt" | "qrCodeToken" | "status"> & { bypassLock?: boolean }): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch("/api/monitoring/perizinan", {
         method: "POST",
@@ -1610,6 +1642,66 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: data.message };
       }
       showToast(data.message || "Gagal mengajukan izin", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
+  const updatePerizinanSettings = async (payload: {
+    izinGlobalLockActive: boolean;
+    izinGlobalLockUntil: string;
+    izinGlobalLockReason: string;
+    izinGlobalLockScope: string;
+    izinFrequentLimit: number;
+  }): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/perizinan/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSettings((prev) => ({
+          ...prev,
+          izinGlobalLockActive: payload.izinGlobalLockActive,
+          izinGlobalLockUntil: payload.izinGlobalLockUntil,
+          izinGlobalLockReason: payload.izinGlobalLockReason,
+          izinGlobalLockScope: payload.izinGlobalLockScope,
+          izinFrequentLimit: payload.izinFrequentLimit
+        }));
+        await refreshData();
+        showToast(data.message || "Pengaturan izin diperbarui", "success");
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal menyimpan pengaturan izin", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
+  const updateSantriIzinLock = async (payload: {
+    santriId: string;
+    izinLockedUntil: string;
+    izinLockReason: string;
+  }): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/perizinan/santri-lock", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        await refreshData();
+        showToast(data.message || "Status kunci izin santri diperbarui", "success");
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal memperbarui kunci izin santri", "error");
       return { success: false, message: data.message };
     } catch (e: any) {
       showToast(e?.message || "Kesalahan jaringan", "error");
@@ -1708,11 +1800,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(data.message || "Reservasi sambang berhasil", "success");
+        showToast(data.message || "Jadwal mudif / kunjungan berhasil disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menjadwalkan sambang", "error");
+      showToast(data.message || "Gagal menjadwalkan mudif / kunjungan", "error");
       return { success: false, message: data.message };
     } catch (e: any) {
       showToast(e?.message || "Kesalahan jaringan", "error");
@@ -1727,112 +1819,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(data.message || "Jadwal sambang berhasil dihapus", "success");
+        showToast(data.message || "Jadwal mudif / kunjungan berhasil dihapus", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus sambangan", "error");
-      return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
-    }
-  };
-
-  const addTransaksi = async (payload: Omit<TransaksiKeuangan, "id" | "createdAt" | "saldoTerakhir">): Promise<{ success: boolean; message: string }> => {
-    try {
-      const res = await fetch("/api/monitoring/keuangan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(data.message || "Transaksi uang saku dicatat", "success");
-        await refreshData();
-        return { success: true, message: data.message };
-      }
-      showToast(data.message || "Gagal mencatat transaksi", "error");
-      return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
-    }
-  };
-
-  const deleteTransaksi = async (id: string): Promise<{ success: boolean; message: string }> => {
-    try {
-      const res = await fetch(`/api/monitoring/keuangan?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(data.message || "Transaksi berhasil dihapus", "success");
-        await refreshData();
-        return { success: true, message: data.message };
-      }
-      showToast(data.message || "Gagal menghapus transaksi", "error");
-      return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
-    }
-  };
-
-  const addTagihanSpp = async (payload: Omit<TagihanSPP, "id" | "createdAt" | "status">): Promise<{ success: boolean; message: string }> => {
-    try {
-      const res = await fetch("/api/monitoring/spp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(data.message || "Tagihan SPP berhasil dibuat", "success");
-        await refreshData();
-        return { success: true, message: data.message };
-      }
-      showToast(data.message || "Gagal membuat tagihan SPP", "error");
-      return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
-    }
-  };
-
-  const deleteTagihanSpp = async (id: string): Promise<{ success: boolean; message: string }> => {
-    try {
-      const res = await fetch(`/api/monitoring/spp?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(data.message || "Tagihan SPP berhasil dihapus", "success");
-        await refreshData();
-        return { success: true, message: data.message };
-      }
-      showToast(data.message || "Gagal menghapus tagihan SPP", "error");
-      return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
-    }
-  };
-
-  const payTagihanSpp = async (id: string): Promise<{ success: boolean; message: string }> => {
-    try {
-      const res = await fetch("/api/monitoring/spp/pay", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id })
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(data.message || "SPP disahkan lunas", "success");
-        await refreshData();
-        return { success: true, message: data.message };
-      }
-      showToast(data.message || "Gagal memproses pembayaran SPP", "error");
+      showToast(data.message || "Gagal menghapus jadwal mudif", "error");
       return { success: false, message: data.message };
     } catch (e: any) {
       showToast(e?.message || "Kesalahan jaringan", "error");
@@ -1854,6 +1845,46 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: data.message };
       }
       showToast(data.message || "Gagal menyimpan ulasan musyrif", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
+  const addKeaktifan = async (payload: Omit<KeaktifanRecord, "id" | "createdAt">): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/keaktifan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || "Keaktifan santri disimpan", "success");
+        await refreshData();
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal menyimpan keaktifan santri", "error");
+      return { success: false, message: data.message };
+    } catch (e: any) {
+      showToast(e?.message || "Kesalahan jaringan", "error");
+      return { success: false, message: e?.message };
+    }
+  };
+
+  const deleteKeaktifan = async (id: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch(`/api/monitoring/keaktifan?id=${encodeURIComponent(id)}`, {
+        method: "DELETE"
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || "Catatan keaktifan dihapus", "success");
+        await refreshData();
+        return { success: true, message: data.message };
+      }
+      showToast(data.message || "Gagal menghapus keaktifan", "error");
       return { success: false, message: data.message };
     } catch (e: any) {
       showToast(e?.message || "Kesalahan jaringan", "error");
@@ -1947,19 +1978,17 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         updatePerizinan,
         deletePerizinan,
         approvePerizinan,
+        updatePerizinanSettings,
+        updateSantriIzinLock,
         verifyGatePass,
         sambanganList,
         addSambangan,
         deleteSambangan,
-        transaksiList,
-        addTransaksi,
-        deleteTransaksi,
-        tagihanSppList,
-        addTagihanSpp,
-        deleteTagihanSpp,
-        payTagihanSpp,
         catatanMusyrifList,
         addCatatanMusyrif,
+        keaktifanList,
+        addKeaktifan,
+        deleteKeaktifan,
         theme,
         resolvedTheme,
         setTheme,

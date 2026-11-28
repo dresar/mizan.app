@@ -239,7 +239,7 @@ function ShareContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F1E8]">
+      <div className="min-h-screen flex items-center justify-center bg-transparent relative z-10">
         <div className="w-8 h-8 rounded-full border-2 border-[#1B4D3E] border-t-transparent animate-spin" />
       </div>
     );
@@ -247,7 +247,7 @@ function ShareContent() {
 
   if (!shareData || !formattedCardData) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F1E8] p-4">
+      <div className="min-h-screen flex items-center justify-center bg-transparent relative z-10 p-4">
         <div className="max-w-md w-full bg-white p-6 rounded-3xl border border-[#E2E8F0] text-center space-y-3 shadow-sm">
           <AlertTriangle className="w-10 h-10 text-[#C5A059] mx-auto" />
           <h1 className="text-base font-serif font-black text-[#172033]">
@@ -262,7 +262,7 @@ function ShareContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F1E8] py-8 px-4 flex flex-col items-center justify-center">
+    <div className="min-h-screen bg-transparent relative z-10 py-8 px-4 flex flex-col items-center justify-center">
       <div className="max-w-md w-full space-y-4">
         <div className="flex items-center justify-between gap-2 px-1">
           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
@@ -310,7 +310,7 @@ export default function PublicSharePage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F5F1E8]">
+        <div className="min-h-screen flex items-center justify-center bg-transparent relative z-10">
           <div className="w-8 h-8 rounded-full border-2 border-[#1B4D3E] border-t-transparent animate-spin" />
         </div>
       }

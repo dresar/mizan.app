@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS santri (
     current_score NUMERIC(7,3) DEFAULT 70.000,
     status VARCHAR(32) DEFAULT 'Baik',
     avatar VARCHAR(255) NOT NULL,
+    avatar_url TEXT DEFAULT '',
     wali_name VARCHAR(128),
     wali_phone VARCHAR(32),
     total_hadir INTEGER DEFAULT 28,
@@ -39,6 +40,9 @@ CREATE TABLE IF NOT EXISTS santri (
     daily_pocket_limit NUMERIC(12,2) DEFAULT 25000,
     pocket_balance NUMERIC(12,2) DEFAULT 0,
     current_health_status VARCHAR(32) DEFAULT 'Sehat',
+    izin_locked_until VARCHAR(64) DEFAULT '',
+    izin_lock_reason TEXT DEFAULT '',
+    izin_locked_by VARCHAR(128) DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -88,6 +92,7 @@ CREATE TABLE IF NOT EXISTS penilaian (
     notes TEXT DEFAULT '',
     proof_file_name VARCHAR(255),
     proof_file_size INTEGER,
+    proof_url TEXT DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     date_key VARCHAR(32) DEFAULT 'today',
     incident_date VARCHAR(32),
@@ -303,6 +308,24 @@ CREATE TABLE IF NOT EXISTS catatan_musyrif (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS keaktifan_records (
+    id VARCHAR(64) PRIMARY KEY,
+    santri_id VARCHAR(64) NOT NULL,
+    santri_name VARCHAR(128) NOT NULL,
+    santri_class VARCHAR(32) NOT NULL DEFAULT '',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    nama_kegiatan VARCHAR(255) NOT NULL,
+    kategori VARCHAR(64) NOT NULL DEFAULT 'Ekstrakurikuler',
+    peran VARCHAR(64) NOT NULL DEFAULT 'Peserta',
+    tingkat VARCHAR(64) NOT NULL DEFAULT 'Pondok',
+    tanggal VARCHAR(32) NOT NULL,
+    poin_apresiasi NUMERIC(6,3) DEFAULT 0,
+    catatan TEXT DEFAULT '',
+    pembina_id VARCHAR(64) DEFAULT '',
+    pembina_name VARCHAR(128) DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
     id VARCHAR(64) PRIMARY KEY,
     user_id VARCHAR(64),
@@ -349,6 +372,9 @@ ALTER TABLE santri ADD COLUMN IF NOT EXISTS riwayat_penyakit TEXT DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS daily_pocket_limit NUMERIC(12,2) DEFAULT 25000;
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS pocket_balance NUMERIC(12,2) DEFAULT 0;
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS current_health_status VARCHAR(32) DEFAULT 'Sehat';
+ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_until VARCHAR(64) DEFAULT '';
+ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_lock_reason TEXT DEFAULT '';
+ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_by VARCHAR(128) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::jsonb;

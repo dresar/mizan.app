@@ -15,13 +15,24 @@ import {
   Edit2,
   Download,
   AlertTriangle,
-  ChevronDown
+  ChevronDown,
+  Lock,
+  Unlock,
+  ShieldAlert
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { PerizinanRecord, SambanganRecord } from "@/lib/mock-data";
 import { QrPassCard } from "@/components/QrPassCard";
+import { PerizinanLockPanel } from "@/components/PerizinanLockPanel";
+import { IzinAttachmentPreview, IzinAttachmentUploader } from "@/components/IzinAttachments";
+import {
+  countSantriPerizinan,
+  formatLockDateTimeID,
+  isGlobalIzinLocked,
+  isSantriIzinLocked
+} from "@/lib/perizinan-lock";
 
 export default function PengasuhanPerizinanPage() {
   const {
@@ -34,15 +45,17 @@ export default function PengasuhanPerizinanPage() {
     sambanganList,
     addSambangan,
     deleteSambangan,
-    currentUser
+    currentUser,
+    settings
   } = useMizan();
 
-  const [activeTab, setActiveTab] = useState<"IZIN" | "SAMBANG">("IZIN");
+  const [activeTab, setActiveTab] = useState<"IZIN" | "SAMBANG" | "ATURAN">("IZIN");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   const [isIzinFormOpen, setIsIzinFormOpen] = useState(false);
   const [editingIzinId, setEditingIzinId] = useState<string | null>(null);
+  const [bypassLock, setBypassLock] = useState(false);
 
   const [isSambangFormOpen, setIsSambangFormOpen] = useState(false);
   const [selectedQrRecord, setSelectedQrRecord] = useState<PerizinanRecord | null>(null);
@@ -114,8 +127,32 @@ export default function PengasuhanPerizinanPage() {
     return list;
   }, [sambanganList, currentUser?.gender, searchQuery]);
 
+  const izinCounts = useMemo(() => countSantriPerizinan(perizinanList), [perizinanList]);
+  const frequentLimit = settings?.izinFrequentLimit || 3;
+  const globalLock = useMemo(
+    () => isGlobalIzinLocked(settings, currentUser?.gender),
+    [settings, currentUser?.gender]
+  );
+  const lockedSantriCount = useMemo(
+    () => accessibleSantriList.filter((s) => isSantriIzinLocked(s).locked).length,
+    [accessibleSantriList]
+  );
+  const selectedFormSantri = useMemo(
+    () => accessibleSantriList.find((s) => s.id === izinForm.santriId),
+    [accessibleSantriList, izinForm.santriId]
+  );
+  const selectedFormGlobalLock = useMemo(
+    () => isGlobalIzinLocked(settings, selectedFormSantri?.gender || currentUser?.gender),
+    [settings, selectedFormSantri?.gender, currentUser?.gender]
+  );
+  const selectedFormSantriLock = useMemo(
+    () => isSantriIzinLocked(selectedFormSantri),
+    [selectedFormSantri]
+  );
+
   const openAddIzinForm = () => {
     setEditingIzinId(null);
+    setBypassLock(false);
     setIzinForm({
       santriId: accessibleSantriList[0]?.id || "",
       jenisIzin: "Pulang",
@@ -159,8 +196,11 @@ export default function PengasuhanPerizinanPage() {
         status: izinForm.status as any,
         buktiSuratUrl: izinForm.buktiSuratUrl
       });
+      setIsSubmitting(false);
+      setIsIzinFormOpen(false);
+      setEditingIzinId(null);
     } else {
-      await addPerizinan({
+      const res = await addPerizinan({
         santriId: santri.id,
         santriName: santri.name,
         santriClass: santri.class,
@@ -171,13 +211,16 @@ export default function PengasuhanPerizinanPage() {
         tglKembali: izinForm.tglKembali,
         diajukanOleh: currentUser?.name || "Pengasuhan",
         disetujuiOleh: currentUser?.name || "Pengasuhan",
-        buktiSuratUrl: izinForm.buktiSuratUrl
+        buktiSuratUrl: izinForm.buktiSuratUrl,
+        bypassLock
       });
+      setIsSubmitting(false);
+      if (res.success) {
+        setIsIzinFormOpen(false);
+        setEditingIzinId(null);
+        setBypassLock(false);
+      }
     }
-
-    setIsSubmitting(false);
-    setIsIzinFormOpen(false);
-    setEditingIzinId(null);
   };
 
   const handleSaveSambang = async (e: React.FormEvent) => {
@@ -231,15 +274,32 @@ export default function PengasuhanPerizinanPage() {
               </div>
               <div>
                 <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight">
-                  Perizinan & Sambang Santri {currentUser?.gender ? `(${currentUser.gender})` : ""}
+                  Perizinan & Mudif / Kunjungan {currentUser?.gender ? `(${currentUser.gender})` : ""}
                 </h1>
                 <p className="text-xs text-[#64748B]">
-                  Persetujuan izin keluar/pulang santri, token QR pos satpam, dan kuota sambangan
+                  Persetujuan izin keluar/pulang santri, lampiran bukti, token QR pos satpam, dan jadwal mudif/kunjungan
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("ATURAN");
+                  setIsIzinFormOpen(false);
+                  setIsSambangFormOpen(false);
+                }}
+                className={`px-3 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  globalLock.locked
+                    ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100"
+                    : "bg-[#FAF7EE] border-[#C5A059]/40 text-[#854D0E] hover:bg-[#F3ECD8]"
+                }`}
+              >
+                {globalLock.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                <span>{globalLock.locked ? "Izin Dikunci" : "Atur Batasan"}</span>
+              </button>
+
               {activeTab === "IZIN" ? (
                 <button
                   type="button"
@@ -256,27 +316,50 @@ export default function PengasuhanPerizinanPage() {
                   <Plus className={`w-4 h-4 transition-transform duration-200 ${isIzinFormOpen ? "rotate-45" : ""}`} />
                   <span>{isIzinFormOpen ? "Tutup Form" : "Buat Izin Santri"}</span>
                 </button>
-              ) : (
+              ) : activeTab === "SAMBANG" ? (
                 <button
                   type="button"
                   onClick={() => setIsSambangFormOpen(!isSambangFormOpen)}
                   className="px-4 py-2 rounded-2xl bg-[#1B4D3E] hover:bg-[#153e32] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className={`w-4 h-4 transition-transform duration-200 ${isSambangFormOpen ? "rotate-45" : ""}`} />
-                  <span>{isSambangFormOpen ? "Tutup Form" : "Reservasi Sambang"}</span>
+                  <span>{isSambangFormOpen ? "Tutup Form" : "Jadwal Mudif / Kunjungan"}</span>
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
 
-          <div className="flex border-b border-[#E2EBF4] gap-6 text-xs font-bold">
+          {globalLock.locked && (
+            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="flex items-start gap-2 text-rose-900">
+                <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    Kunci Izin Massal Aktif ({globalLock.scope}): {globalLock.reason}
+                  </p>
+                  <p className="text-[11px] text-rose-700">
+                    Otomatis terbuka pada <span className="font-bold">{formatLockDateTimeID(globalLock.until)}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("ATURAN")}
+                className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-700 text-[11px] font-bold hover:bg-rose-100 cursor-pointer shrink-0"
+              >
+                Kelola Kunci
+              </button>
+            </div>
+          )}
+
+          <div className="flex border-b border-[#E2EBF4] gap-5 text-xs font-bold overflow-x-auto">
             <button
               type="button"
               onClick={() => {
                 setActiveTab("IZIN");
                 setIsSambangFormOpen(false);
               }}
-              className={`pb-2.5 transition-colors cursor-pointer ${
+              className={`pb-2.5 whitespace-nowrap transition-colors cursor-pointer ${
                 activeTab === "IZIN"
                   ? "border-b-2 border-[#1B4D3E] text-[#1B4D3E]"
                   : "text-[#64748B] hover:text-[#172033]"
@@ -290,13 +373,34 @@ export default function PengasuhanPerizinanPage() {
                 setActiveTab("SAMBANG");
                 setIsIzinFormOpen(false);
               }}
-              className={`pb-2.5 transition-colors cursor-pointer ${
+              className={`pb-2.5 whitespace-nowrap transition-colors cursor-pointer ${
                 activeTab === "SAMBANG"
                   ? "border-b-2 border-[#1B4D3E] text-[#1B4D3E]"
                   : "text-[#64748B] hover:text-[#172033]"
               }`}
             >
-              Reservasi Sambangan ({filteredSambangan.length})
+              Mudif / Kunjungan ({filteredSambangan.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("ATURAN");
+                setIsIzinFormOpen(false);
+                setIsSambangFormOpen(false);
+              }}
+              className={`pb-2.5 whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "ATURAN"
+                  ? "border-b-2 border-[#1B4D3E] text-[#1B4D3E]"
+                  : "text-[#64748B] hover:text-[#172033]"
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-[#A8833E]" />
+              <span>Aturan & Kunci Izin</span>
+              {(globalLock.locked || lockedSantriCount > 0) && (
+                <span className="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">
+                  {lockedSantriCount + (globalLock.locked ? 1 : 0)}
+                </span>
+              )}
             </button>
           </div>
 
@@ -385,6 +489,44 @@ export default function PengasuhanPerizinanPage() {
                   />
                 </div>
 
+                <div className="sm:col-span-2">
+                  <IzinAttachmentUploader
+                    value={izinForm.buktiSuratUrl}
+                    onChange={(val) => setIzinForm({ ...izinForm, buktiSuratUrl: val })}
+                  />
+                </div>
+
+                {!editingIzinId && (selectedFormGlobalLock.locked || selectedFormSantriLock.locked) && (
+                  <div className="sm:col-span-2 p-3 rounded-2xl bg-rose-50 border border-rose-200 space-y-2 text-xs text-rose-900">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div>
+                        {selectedFormGlobalLock.locked && (
+                          <p className="font-bold">
+                            Kunci Massal Aktif ({selectedFormGlobalLock.reason}) s/d{" "}
+                            {formatLockDateTimeID(selectedFormGlobalLock.until)}
+                          </p>
+                        )}
+                        {selectedFormSantriLock.locked && (
+                          <p className="font-bold">
+                            Izin Santri Dikunci s/d {formatLockDateTimeID(selectedFormSantriLock.until)} •{" "}
+                            {selectedFormSantriLock.reason}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-[11px] font-bold text-[#172033] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={bypassLock}
+                        onChange={(e) => setBypassLock(e.target.checked)}
+                        className="rounded border-rose-300 text-[#1B4D3E]"
+                      />
+                      <span>Izinkan sebagai Kondisi Darurat / Sakit (Abaikan Kunci)</span>
+                    </label>
+                  </div>
+                )}
+
                 {editingIzinId && (
                   <div className="space-y-1 sm:col-span-2">
                     <label className="text-[11px] font-bold text-[#172033]">Status Persetujuan</label>
@@ -428,7 +570,7 @@ export default function PengasuhanPerizinanPage() {
           {isSambangFormOpen && activeTab === "SAMBANG" && (
             <form onSubmit={handleSaveSambang} className="p-4 sm:p-5 rounded-3xl bg-[#FAF7EE] border border-[#C5A059]/40 space-y-3.5 animate-in fade-in duration-200">
               <div className="flex items-center justify-between pb-2 border-b border-[#D4C9B5]/40">
-                <span className="text-xs font-bold text-[#172033]">Formulir Reservasi Sambangan Santri</span>
+                <span className="text-xs font-bold text-[#172033]">Formulir Jadwal Mudif / Kunjungan Santri</span>
                 <button
                   type="button"
                   onClick={() => setIsSambangFormOpen(false)}
@@ -528,43 +670,45 @@ export default function PengasuhanPerizinanPage() {
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-[#1B4D3E] hover:bg-[#153e32] text-white text-xs font-bold transition-colors shadow-2xs disabled:opacity-50"
                 >
-                  {isSubmitting ? "Menyimpan..." : "Daftarkan Sambangan"}
+                  {isSubmitting ? "Menyimpan..." : "Simpan Jadwal Mudif"}
                 </button>
               </div>
             </form>
           )}
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
-              <input
-                type="text"
-                placeholder={activeTab === "IZIN" ? "Cari santri, alasan, atau jenis izin..." : "Cari santri, wali, tanggal sambang..."}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
-              />
-            </div>
-
-            {activeTab === "IZIN" && (
-              <div className="flex items-center gap-1 overflow-x-auto pb-1 text-xs">
-                {["ALL", "MENUNGGU", "DISETUJUI", "BERJALAN", "SELESAI", "DITOLAK"].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                      statusFilter === st
-                        ? "bg-[#1B4D3E] text-white shadow-2xs"
-                        : "bg-[#F8FAFC] text-[#64748B] hover:text-[#172033] border border-[#CBD5E1]"
-                    }`}
-                  >
-                    {st === "ALL" ? "Semua Status" : st}
-                  </button>
-                ))}
+          {activeTab !== "ATURAN" && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
+                <input
+                  type="text"
+                  placeholder={activeTab === "IZIN" ? "Cari santri, alasan, atau jenis izin..." : "Cari santri, wali, tanggal mudif/kunjungan..."}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
+                />
               </div>
-            )}
-          </div>
+
+              {activeTab === "IZIN" && (
+                <div className="flex items-center gap-1 overflow-x-auto pb-1 text-xs">
+                  {["ALL", "MENUNGGU", "DISETUJUI", "BERJALAN", "SELESAI", "DITOLAK"].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      className={`px-3 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                        statusFilter === st
+                          ? "bg-[#1B4D3E] text-white shadow-2xs"
+                          : "bg-[#F8FAFC] text-[#64748B] hover:text-[#172033] border border-[#CBD5E1]"
+                      }`}
+                    >
+                      {st === "ALL" ? "Semua Status" : st}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {selectedQrRecord && (
@@ -583,7 +727,7 @@ export default function PengasuhanPerizinanPage() {
               <div>
                 <p className="text-xs font-bold">Konfirmasi Hapus Data</p>
                 <p className="text-[11px] text-[#7F1D1D]">
-                  Apakah Anda yakin ingin menghapus {deleteTargetType === "IZIN" ? "perizinan" : "sambangan"} ini?
+                  Apakah Anda yakin ingin menghapus {deleteTargetType === "IZIN" ? "perizinan" : "jadwal mudif / kunjungan"} ini?
                 </p>
               </div>
             </div>
@@ -606,7 +750,9 @@ export default function PengasuhanPerizinanPage() {
           </div>
         )}
 
-        {activeTab === "IZIN" ? (
+        {activeTab === "ATURAN" ? (
+          <PerizinanLockPanel />
+        ) : activeTab === "IZIN" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {filteredPerizinan.length === 0 ? (
               <div className="col-span-full p-8 text-center bg-white rounded-3xl border border-[#E2EBF4] text-[#64748B] space-y-2">
@@ -614,7 +760,12 @@ export default function PengasuhanPerizinanPage() {
                 <p className="text-xs font-semibold">Tidak ada riwayat perizinan santri</p>
               </div>
             ) : (
-              filteredPerizinan.map((p) => (
+              filteredPerizinan.map((p) => {
+                const targetSantri = accessibleSantriList.find((s) => s.id === p.santriId);
+                const sLock = isSantriIzinLocked(targetSantri);
+                const count = izinCounts[p.santriId] || 0;
+                const isFrequent = count >= frequentLimit;
+                return (
                 <div key={p.id} className="mizan-card p-4 bg-white flex flex-col justify-between space-y-3 shadow-2xs">
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
@@ -636,6 +787,21 @@ export default function PengasuhanPerizinanPage() {
                             </span>
                           </div>
                           <span className="text-[10px] text-[#64748B] font-mono">Kelas {p.santriClass}</span>
+                          {(isFrequent || sLock.locked) && (
+                            <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                              {isFrequent && (
+                                <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">
+                                  Sering Izin ({count}x)
+                                </span>
+                              )}
+                              {sLock.locked && (
+                                <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 text-[9px] font-bold inline-flex items-center gap-0.5">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Dikunci
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -698,6 +864,7 @@ export default function PengasuhanPerizinanPage() {
                           {p.alasan}
                         </p>
                       )}
+                      <IzinAttachmentPreview value={p.buktiSuratUrl} />
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] text-[#64748B]">
@@ -715,26 +882,34 @@ export default function PengasuhanPerizinanPage() {
                   </div>
 
                   {p.status === "MENUNGGU" && (
-                    <div className="pt-2 border-t border-[#E2EBF4] flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => approvePerizinan(p.id, "DISETUJUI")}
-                        className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Setujui</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => approvePerizinan(p.id, "DITOLAK")}
-                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        Tolak
-                      </button>
+                    <div className="pt-2 border-t border-[#E2EBF4] space-y-1.5">
+                      {sLock.locked && (
+                        <p className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-1 rounded-lg">
+                          Catatan: Santri sedang dikunci izinnya s/d {formatLockDateTimeID(sLock.until)}
+                        </p>
+                      )}
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => approvePerizinan(p.id, "DISETUJUI")}
+                          className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Setujui</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => approvePerizinan(p.id, "DITOLAK")}
+                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          Tolak
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         ) : (
@@ -742,7 +917,7 @@ export default function PengasuhanPerizinanPage() {
             {filteredSambangan.length === 0 ? (
               <div className="col-span-full p-8 text-center bg-white rounded-3xl border border-[#E2EBF4] text-[#64748B] space-y-2">
                 <Users className="w-8 h-8 text-[#94A3B8] mx-auto" />
-                <p className="text-xs font-semibold">Tidak ada data jadwal sambangan</p>
+                <p className="text-xs font-semibold">Tidak ada data jadwal mudif / kunjungan</p>
               </div>
             ) : (
               filteredSambangan.map((s) => (
@@ -773,7 +948,7 @@ export default function PengasuhanPerizinanPage() {
                             setDeleteConfirmId(s.id);
                           }}
                           className="w-7 h-7 rounded-lg text-[#94A3B8] hover:text-red-700 hover:bg-red-50 flex items-center justify-center transition-colors"
-                          title="Hapus Sambangan"
+                          title="Hapus Jadwal Mudif"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

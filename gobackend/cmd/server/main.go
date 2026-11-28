@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
+	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"gobackend/config"
@@ -34,6 +36,42 @@ type EventPayload struct {
 	Timestamp string      `json:"timestamp"`
 }
 
+func resolveNextRscTxt(staticDir, reqPath string) string {
+	baseRoot := filepath.Clean(staticDir)
+	direct := filepath.Clean(filepath.Join(baseRoot, filepath.FromSlash(reqPath)))
+	if strings.HasPrefix(direct, baseRoot+string(filepath.Separator)) {
+		if info, err := os.Stat(direct); err == nil && !info.IsDir() {
+			return direct
+		}
+	}
+	fileName := path.Base(reqPath)
+	dirPath := path.Dir(reqPath)
+	if dirPath == "." {
+		dirPath = ""
+	}
+	if strings.HasPrefix(fileName, "__next.") && strings.HasSuffix(fileName, ".txt") {
+		inner := strings.TrimSuffix(strings.TrimPrefix(fileName, "__next."), ".txt")
+		if strings.Contains(inner, ".") {
+			mappedName := "__next." + strings.ReplaceAll(inner, ".", "/") + ".txt"
+			candidate := filepath.Clean(filepath.Join(baseRoot, filepath.FromSlash(dirPath), filepath.FromSlash(mappedName)))
+			if strings.HasPrefix(candidate, baseRoot+string(filepath.Separator)) {
+				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+					return candidate
+				}
+			}
+		}
+		if dirPath != "" {
+			fullFallback := filepath.Clean(filepath.Join(baseRoot, filepath.FromSlash(dirPath), "__next._full.txt"))
+			if strings.HasPrefix(fullFallback, baseRoot+string(filepath.Separator)) {
+				if info, err := os.Stat(fullFallback); err == nil && !info.IsDir() {
+					return fullFallback
+				}
+			}
+		}
+	}
+	return ""
+}
+
 func main() {
 	cfg := config.LoadConfig()
 
@@ -42,9 +80,10 @@ func main() {
 	app := fiber.New(fiber.Config{
 		ServerHeader: "Mizan-Go-Core",
 		AppName:      "Mizan High-Performance Backend v2.0",
-		BodyLimit:    4 * 1024 * 1024,
+		BodyLimit:    50 * 1024 * 1024,
 	})
 
+	app.Use(recover.New())
 	app.Use(middleware.SecurityHeaders())
 	app.Use(middleware.CORSMiddleware())
 
@@ -247,31 +286,53 @@ func main() {
 	api := app.Group("/api")
 
 	api.Post("/auth/login", handlers.Login(cfg))
+	api.Post("/auth/forgot-password", handlers.ForgotPassword)
 	api.Post("/auth/logout", handlers.Logout(cfg))
 	api.Get("/auth/logout", handlers.Logout(cfg))
 	api.Get("/auth/me", handlers.GetMe(cfg))
 	api.Get("/share", handlers.GetShareCard)
+	api.Get("/download/ios-profile", func(c *fiber.Ctx) error {
+		profilePath := filepath.Join(cfg.StaticWebDir, "downloads", "mizan.mobileconfig")
+		if _, err := os.Stat(profilePath); err != nil {
+			return utils.SendError(c, fiber.StatusNotFound, "Profil iOS tidak ditemukan")
+		}
+		c.Set("Content-Type", "application/x-apple-aspen-config")
+		c.Set("Content-Disposition", `attachment; filename="mizan.mobileconfig"`)
+		return c.SendFile(profilePath)
+	})
 	api.Get("/data", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetData)
 	api.Get("/feedback", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetFeedback)
+	api.Post("/feedback", middleware.OptionalAuth(cfg.SessionSecret), handlers.CreateFeedback(realtimeHub))
 	api.Get("/notifications", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetNotifications)
+	api.Get("/monitoring/tahfidz", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetTahfidz)
+	api.Get("/monitoring/kesehatan", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetKesehatan)
+	api.Get("/monitoring/perizinan", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetPerizinan)
+	api.Get("/monitoring/perizinan/settings", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetPerizinanSettings)
+	api.Get("/monitoring/sambangan", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetSambangan)
+	api.Get("/monitoring/catatan-musyrif", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetCatatanMusyrif)
+	api.Get("/monitoring/keaktifan", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetKeaktifan)
 	api.Get("/classes", handlers.GetClasses)
 	api.Get("/categories", handlers.GetCategories)
 	api.Get("/logs", handlers.GetLogs(logSvc))
 	api.Post("/logs", handlers.CreateLog(logSvc))
 	api.Get("/logs/stats", handlers.GetLogStats(logSvc))
 	api.Delete("/logs", handlers.ClearLogs(logSvc))
+	api.Patch("/ortu/profile", middleware.OptionalAuth(cfg.SessionSecret), handlers.UpdateOrtuProfile)
 
 	api.Use(middleware.AuthRequired(cfg.SessionSecret))
 
+	api.Patch("/data", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateGuruStatus)
 	api.Post("/auth/update-password", handlers.UpdatePassword)
 
 	api.Get("/santri", handlers.GetSantri)
 	api.Post("/santri", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreateSantri)
 	api.Patch("/santri", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateSantri)
+	api.Put("/santri", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateSantri)
 	api.Delete("/santri", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteSantri)
 
 	api.Post("/classes", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateClass)
 	api.Patch("/classes", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateClass)
+	api.Put("/classes", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateClass)
 	api.Delete("/classes", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteClass)
 
 	api.Post("/categories", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateCategory)
@@ -283,54 +344,48 @@ func main() {
 	api.Get("/absensi", handlers.GetAbsensi)
 	api.Post("/absensi", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreateAbsensi(realtimeHub))
 	api.Patch("/absensi", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateAbsensi(realtimeHub))
+	api.Put("/absensi", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateAbsensi(realtimeHub))
 	api.Delete("/absensi", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.DeleteAbsensi)
 
 	api.Get("/penilaian", handlers.GetPenilaian)
 	api.Post("/penilaian", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreatePenilaian(realtimeHub))
+	api.Put("/penilaian", handlers.UpdatePenilaian(realtimeHub))
+	api.Patch("/penilaian", handlers.UpdatePenilaian(realtimeHub))
 	api.Delete("/penilaian", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.DeletePenilaian)
 
 	api.Get("/users", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.GetUsers)
 	api.Post("/users", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateUser)
 	api.Patch("/users", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateUser)
+	api.Put("/users", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateUser)
 	api.Delete("/users", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteUser)
 
 	api.Get("/settings", handlers.GetSettings)
 	api.Post("/settings", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateSettings)
+	api.Put("/settings", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateSettings)
 
 	api.Post("/share", handlers.CreateShareCard)
 
-	api.Get("/monitoring/tahfidz", handlers.GetTahfidz)
 	api.Post("/monitoring/tahfidz", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateTahfidz(realtimeHub))
 	api.Delete("/monitoring/tahfidz", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteTahfidz)
 
-	api.Get("/monitoring/kesehatan", handlers.GetKesehatan)
 	api.Post("/monitoring/kesehatan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateKesehatan(realtimeHub))
 	api.Delete("/monitoring/kesehatan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteKesehatan)
 
-	api.Get("/monitoring/perizinan", handlers.GetPerizinan)
 	api.Post("/monitoring/perizinan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleOrtu), handlers.CreatePerizinan(realtimeHub))
 	api.Put("/monitoring/perizinan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdatePerizinan(realtimeHub))
 	api.Delete("/monitoring/perizinan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeletePerizinan)
 	api.Patch("/monitoring/perizinan/approve", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.ApprovePerizinan(realtimeHub))
+	api.Put("/monitoring/perizinan/settings", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdatePerizinanSettings(realtimeHub))
+	api.Put("/monitoring/perizinan/santri-lock", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdateSantriIzinLock(realtimeHub))
 	api.Post("/monitoring/perizinan/verify", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleSatpam), handlers.VerifyPerizinanQR(realtimeHub))
 
-	api.Get("/monitoring/sambangan", handlers.GetSambangan)
 	api.Post("/monitoring/sambangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleOrtu), handlers.CreateSambangan(realtimeHub))
 	api.Delete("/monitoring/sambangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteSambangan)
 
-	api.Get("/monitoring/catatan-musyrif", handlers.GetCatatanMusyrif)
 	api.Post("/monitoring/catatan-musyrif", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateCatatanMusyrif(realtimeHub))
+	api.Post("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreateKeaktifan(realtimeHub))
+	api.Delete("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteKeaktifan)
 
-	api.Get("/monitoring/keuangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleOrtu), handlers.GetKeuangan)
-	api.Post("/monitoring/keuangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateTransaksiKeuangan(realtimeHub))
-	api.Delete("/monitoring/keuangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteTransaksiKeuangan(realtimeHub))
-
-	api.Get("/monitoring/spp", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleOrtu), handlers.GetTagihanSPP)
-	api.Post("/monitoring/spp", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateTagihanSPP(realtimeHub))
-	api.Delete("/monitoring/spp", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteTagihanSPP)
-	api.Patch("/monitoring/spp/pay", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.PayTagihanSPP(realtimeHub))
-
-	api.Post("/feedback", handlers.CreateFeedback(realtimeHub))
 	api.Patch("/feedback", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateFeedbackStatus)
 	api.Delete("/feedback", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteFeedback)
 	api.Post("/feedback/analyze", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.AnalyzeFeedback(cfg))
@@ -340,7 +395,8 @@ func main() {
 	api.Delete("/notifications", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteNotification)
 
 	api.Get("/admin/backup", middleware.RequireRoles(models.RoleSuperAdmin), handlers.ExportBackup)
-	api.Post("/upload-avatar", handlers.UploadAvatar)
+	api.Post("/upload-avatar", handlers.UploadAvatar(cfg))
+	api.Post("/upload-proof", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru, models.RoleOrtu), handlers.UploadProof(cfg))
 
 	api.Post("/broadcast", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), func(c *fiber.Ctx) error {
 		var payload EventPayload
@@ -374,7 +430,7 @@ func main() {
 			Browse:    false,
 			Next: func(c *fiber.Ctx) bool {
 				p := strings.Trim(c.Path(), "/")
-				if p == "" || p == "login" || p == "register" || p == "logout" {
+				if p == "" || p == "login" || p == "register" || p == "logout" || strings.HasSuffix(p, ".html") || strings.HasSuffix(p, ".txt") || p == "sw.js" {
 					return true
 				}
 				return false
@@ -448,25 +504,37 @@ func main() {
 			return c.Redirect("/login")
 		}
 
+		if reqPath == "sw.js" {
+			c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
+			return c.SendFile(cfg.StaticWebDir + "/sw.js")
+		}
+
 		isRSC := c.Get("RSC") == "1" || c.Get("Next-Router-Prefetch") == "1" || c.Query("_rsc") != ""
+		if strings.HasSuffix(reqPath, ".txt") {
+			if resolvedTxt := resolveNextRscTxt(cfg.StaticWebDir, reqPath); resolvedTxt != "" {
+				c.Set("Content-Type", "text/x-component; charset=utf-8")
+				c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
+				return c.SendFile(resolvedTxt)
+			}
+		}
 		if isRSC {
 			txtFile := cfg.StaticWebDir + "/" + reqPath + ".txt"
 			if _, err := os.Stat(txtFile); err == nil {
 				c.Set("Content-Type", "text/x-component; charset=utf-8")
-				c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
+				c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
 				return c.SendFile(txtFile)
 			}
 			nestedTxt := cfg.StaticWebDir + "/" + reqPath + "/__next._full.txt"
 			if _, err := os.Stat(nestedTxt); err == nil {
 				c.Set("Content-Type", "text/x-component; charset=utf-8")
-				c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
+				c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
 				return c.SendFile(nestedTxt)
 			}
 		}
 
 		htmlFile := cfg.StaticWebDir + "/" + reqPath + ".html"
 		if _, err := os.Stat(htmlFile); err == nil {
-			c.Set("Cache-Control", "public, max-age=1800, stale-while-revalidate=86400")
+			c.Set("Cache-Control", "no-cache, no-store, must-revalidate")
 			return c.SendFile(htmlFile)
 		}
 
@@ -484,6 +552,10 @@ func main() {
 
 		if strings.HasPrefix(reqPath, "guru/santri/") {
 			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "guru/santri/detail/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
 				return c.SendFile(cfg.StaticWebDir + "/guru/santri/detail.txt")
 			}
 			return c.SendFile(cfg.StaticWebDir + "/guru/santri/detail.html")
@@ -491,6 +563,10 @@ func main() {
 
 		if strings.HasPrefix(reqPath, "bk/santri/") {
 			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "bk/santri/detail/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
 				return c.SendFile(cfg.StaticWebDir + "/bk/santri/detail.txt")
 			}
 			return c.SendFile(cfg.StaticWebDir + "/bk/santri/detail.html")
@@ -498,6 +574,10 @@ func main() {
 
 		if strings.HasPrefix(reqPath, "admin/kategori-pelanggaran/") {
 			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "admin/kategori-pelanggaran/detail/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
 				return c.SendFile(cfg.StaticWebDir + "/admin/kategori-pelanggaran/detail.txt")
 			}
 			return c.SendFile(cfg.StaticWebDir + "/admin/kategori-pelanggaran/detail.html")
@@ -505,6 +585,10 @@ func main() {
 
 		if strings.HasPrefix(reqPath, "admin/kelas/") {
 			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "admin/kelas/detail/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
 				return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.txt")
 			}
 			return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.html")
@@ -512,6 +596,10 @@ func main() {
 
 		if strings.HasPrefix(reqPath, "share/") {
 			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "share/preview/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
 				return c.SendFile(cfg.StaticWebDir + "/share/preview.txt")
 			}
 			return c.SendFile(cfg.StaticWebDir + "/share/preview.html")

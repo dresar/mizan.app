@@ -50,7 +50,11 @@ export function RoleShell({ children }: RoleShellProps) {
         }
       }
     } else if (pathname.startsWith("/bk")) {
-      if (activeRole === "SUPER_ADMIN") {
+      if (pathname === "/bk/keaktifan") {
+        if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN" && activeRole !== "GURU") {
+          router.replace("/login");
+        }
+      } else if (activeRole === "SUPER_ADMIN") {
         if (pathname === "/bk/history") {
           router.replace("/admin/absensi");
         } else {
@@ -94,14 +98,15 @@ export function RoleShell({ children }: RoleShellProps) {
         "/admin/rapor",
         "/admin/kesehatan",
         "/admin/perizinan",
-        "/admin/keuangan",
         "/admin/tahfidz",
+        "/bk/keaktifan",
         "/admin/users",
         "/admin/kategori-pelanggaran",
         "/admin/pengaturan-nilai",
         "/admin/notifikasi",
         "/admin/feedback",
         "/admin/logs",
+        "/admin/dokumentasi",
         "/admin/profil"
       );
     } else if (activeRole === "PENGASUHAN") {
@@ -109,8 +114,8 @@ export function RoleShell({ children }: RoleShellProps) {
         "/bk/dashboard",
         "/bk/kesehatan",
         "/bk/perizinan",
-        "/bk/keuangan",
         "/bk/tahfidz",
+        "/bk/keaktifan",
         "/bk/penilaian",
         "/bk/santri",
         "/bk/absen",
@@ -122,6 +127,7 @@ export function RoleShell({ children }: RoleShellProps) {
         "/guru/dashboard",
         "/guru/santri",
         "/guru/input-penilaian",
+        "/bk/keaktifan",
         "/guru/riwayat",
         "/guru/profil"
       );
@@ -158,6 +164,9 @@ export function RoleShell({ children }: RoleShellProps) {
       return activeRole === "SUPER_ADMIN";
     }
     if (pathname.startsWith("/bk")) {
+      if (pathname === "/bk/keaktifan") {
+        return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN" || activeRole === "GURU";
+      }
       return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN";
     }
     if (pathname.startsWith("/guru")) {
@@ -168,8 +177,8 @@ export function RoleShell({ children }: RoleShellProps) {
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F5F1E8] dark:bg-[#0a0f1d] p-4 text-center">
-        <div className="max-w-md w-full p-6 rounded-3xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 shadow-sm space-y-3">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-transparent relative z-10 p-4 text-center">
+        <div className="max-w-md w-full p-6 rounded-3xl bg-white/95 dark:bg-slate-900/95 border border-[#E2EBF4] dark:border-slate-800 shadow-sm space-y-3">
           <h2 className="text-base font-bold text-[#172033] dark:text-slate-100">Akses Ditolak</h2>
           <p className="text-xs text-[#64748B] dark:text-slate-400">
             Anda tidak memiliki wewenang untuk membuka halaman ini.
@@ -180,11 +189,11 @@ export function RoleShell({ children }: RoleShellProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F1E8] dark:bg-[#0a0f1d] text-[#172033] dark:text-[#f1f5f9] transition-colors duration-200">
+    <div className="min-h-screen flex flex-col bg-transparent relative text-[#172033] dark:text-[#f1f5f9] transition-colors duration-200">
       <Header />
       <div className="flex-1 flex w-full">
         <Sidebar />
-        <main className="flex-1 min-w-0 p-3 sm:p-4 md:px-7 md:py-6 lg:px-9 lg:py-7 pb-36 md:pb-12 w-full overflow-x-hidden">
+        <main className="relative z-10 flex-1 min-w-0 p-3 sm:p-4 md:px-7 md:py-6 lg:px-9 lg:py-7 pb-36 md:pb-12 w-full overflow-x-hidden">
           <PageTransition>
             {children}
           </PageTransition>

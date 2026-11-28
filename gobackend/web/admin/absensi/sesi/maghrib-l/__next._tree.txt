@@ -1,8 +1,8 @@
-:HL["/_next/static/css/407da173f1fa2ee1.css","style"]
+:HL["/_next/static/css/bdad24864e40ae55.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap","style"]
 5:[["children",{"s":"__PAGE__","h":160}]]
 4:[["children",{"s":{"n":"id","t":"d","k":"maghrib-l","s":[]},"h":96,"c":"$Q5"}]]
 3:[["children",{"s":"sesi","h":96,"c":"$Q4"}]]
 2:[["children",{"s":"absensi","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"admin","h":96,"c":"$Q2"}]]
-0:{"b":"b9V3buInDzuzSRQJ0WgFL","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"qWzwBDsmxbcVl4vA9L03U","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

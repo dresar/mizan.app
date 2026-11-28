@@ -17,7 +17,9 @@ import {
   User,
   Scale,
   FileText,
-  MessageSquare
+  MessageSquare,
+  Eye,
+  Edit3
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -25,7 +27,7 @@ import { Card, CardSub, CardInset } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Pagination } from "@/components/ui/Pagination";
-import { generateSantriPdf, generateNotaPoinPdf, generateSuratPeringatanPdf } from "@/lib/pdf-generator";
+import { generateSantriPdf, generateNotaPoinPdf, generateSuratPeringatanPdf, previewSantriPdf } from "@/lib/pdf-generator";
 import { ShareModal } from "@/components/ShareModal";
 import { getSantriDisciplineStatus } from "@/lib/mock-data";
 
@@ -46,9 +48,9 @@ function BkSantriDetailContent() {
 
   const santriId = urlId || (params?.id as string) || "";
 
-  const { accessibleSantriList, penilaianList, absensiList, showToast, currentUser, settings, resolveSanggahan } = useMizan();
+  const { accessibleSantriList, penilaianList, absensiList, keaktifanList, showToast, currentUser, settings, resolveSanggahan } = useMizan();
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
-  const [printDate, setPrintDate] = useState("1 November 2026");
+  const [printDate, setPrintDate] = useState("");
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [penilaianPage, setPenilaianPage] = useState(1);
   const [absensiPage, setAbsensiPage] = useState(1);
@@ -204,7 +206,15 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
             <span>Kembali</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link
+              href={`/bk/santri/edit?id=${santri.id}&back=${encodeURIComponent(`/bk/santri/${santri.id}`)}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/40 hover:bg-[#F5EED9] text-xs font-bold shadow-2xs transition-colors"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span>Ubah</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setIsShareModalOpen(true)}
@@ -218,8 +228,23 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
               type="button"
               onClick={async () => {
                 try {
+                  await previewSantriPdf(santri, studentPenilaian, studentAbsensi, printDate, keaktifanList.filter((k) => k.santriId === santri.id));
+                } catch {
+                  showToast("Gagal membuka pratinjau PDF", "error");
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FAF7EE] text-[#1B4D3E] border border-[#C5A059]/40 hover:bg-[#F3EEDC] text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+            >
+              <Eye className="w-4 h-4 text-[#A8833E]" />
+              <span>Lihat PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
                   showToast(`Menyiapkan rapor ${santri.name}...`, "info");
-                  await generateSantriPdf(santri, studentPenilaian, studentAbsensi, printDate);
+                  await generateSantriPdf(santri, studentPenilaian, studentAbsensi, printDate, keaktifanList.filter((k) => k.santriId === santri.id));
                   showToast(`Rapor ${santri.name} siap`, "success");
                 } catch (err: unknown) {
                   if ((err as Error)?.name !== "AbortError") {
@@ -227,7 +252,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
                   }
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1B4D3E] text-white text-xs font-bold shadow-md hover:bg-[#153e32] transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1B4D3E] text-white text-xs font-bold shadow-md hover:bg-[#153e32] transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>Unduh</span>
@@ -256,6 +281,9 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
             <div className="flex items-center gap-3.5">
               <Avatar
                 initials={santri.avatar}
+                src={santri.avatarUrl}
+                name={santri.name}
+                gender={santri.gender}
                 size="2xl"
                 variant={santri.gender === "Putra" ? "primary" : "gold"}
               />
@@ -588,6 +616,42 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.
             />
           </Card>
         </div>
+
+          <Card className="p-4 sm:p-5">
+          <div className="flex items-center justify-between border-b border-[#EEF2F6] pb-2.5 mb-3">
+            <div className="flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#A8833E]" />
+              <h2 className="text-xs sm:text-sm font-bold text-[#172033]">
+                Keaktifan & Partisipasi Siswa
+              </h2>
+            </div>
+            <span className="text-[10px] font-bold text-[#1B4D3E]">
+              {keaktifanList.filter((k) => k.santriId === santri.id).length} Kegiatan
+            </span>
+          </div>
+          {keaktifanList.filter((k) => k.santriId === santri.id).length === 0 ? (
+            <p className="text-xs text-[#94A3B8] py-3 text-center">Belum ada catatan keaktifan santri.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {keaktifanList
+                .filter((k) => k.santriId === santri.id)
+                .map((k) => (
+                  <CardInset key={k.id} className="p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-[#172033]">{k.namaKegiatan}</p>
+                      <span className="text-[10px] font-bold text-[#065F46] bg-[#ECFDF5] px-2 py-0.5 rounded-full">
+                        +{k.poinApresiasi || 0} Poin
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#64748B]">
+                      {k.kategori} • {k.peran} ({k.tingkat}) • {k.tanggal}
+                    </p>
+                    {k.catatan && <p className="text-[11px] text-[#475569]">{k.catatan}</p>}
+                  </CardInset>
+                ))}
+            </div>
+          )}
+        </Card>
 
         <Card className="p-4 sm:p-5">
           <div className="flex items-center gap-2 border-b border-[#EEF2F6] pb-2.5 mb-3">

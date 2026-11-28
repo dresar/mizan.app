@@ -7,6 +7,7 @@ import { FeedbackModal } from "@/components/FeedbackModal";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { TopProgressBar } from "@/components/TopProgressBar";
 import { InitialSplash } from "@/components/InitialSplash";
+import { WatermarkBackground } from "@/components/WatermarkBackground";
 
 export const viewport: Viewport = {
   themeColor: "#1B4D3E",
@@ -53,7 +54,8 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="MIZAN" />
       </head>
-      <body className="min-h-screen bg-[#F5F1E8] text-[#1C2826] font-sans antialiased selection:bg-[#C5A059]/30" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#F5F1E8] text-[#1C2826] font-sans antialiased selection:bg-[#C5A059]/30 relative" suppressHydrationWarning>
+        <WatermarkBackground />
         <MizanProvider>
           <TopProgressBar />
           <InitialSplash />

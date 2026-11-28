@@ -26,7 +26,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { DEFAULT_SETTINGS, AppSettings } from "@/lib/mock-data";
 
 export default function AdminPengaturanNilaiPage() {
-  const { settings, updateSettings, showToast } = useMizan();
+  const { settings, updateSettings, userList, showToast } = useMizan();
   const [formState, setFormState] = useState<AppSettings>(settings);
   const [applyToSantri, setApplyToSantri] = useState(false);
   const [applyToIndicators, setApplyToIndicators] = useState(false);
@@ -59,14 +59,21 @@ export default function AdminPengaturanNilaiPage() {
 
         const res = await fetch("/api/upload-avatar", {
           method: "POST",
+          credentials: "include",
           body: formData
         });
         const data = await res.json();
-        if (data.success && data.avatarUrl) {
-          setFormState((prev) => ({ ...prev, appLogoUrl: data.avatarUrl }));
-          setLogoPreview(data.avatarUrl);
-          await updateSettings({ ...formState, appLogoUrl: data.avatarUrl });
-          showToast("Logo berhasil diunggah", "success");
+        const uploadedUrl = data.data?.avatarUrl || data.avatarUrl;
+        if (res.ok && data.success && uploadedUrl) {
+          const nextState = { ...formState, appLogoUrl: uploadedUrl };
+          setFormState(nextState);
+          setLogoPreview(uploadedUrl);
+          const saveRes = await updateSettings(nextState);
+          if (saveRes.success) {
+            showToast("Logo & ikon aplikasi berhasil diperbarui", "success");
+          } else {
+            showToast(saveRes.message || "Logo terunggah, tetapi gagal menyimpan pengaturan", "error");
+          }
         } else {
           showToast(data.message || "Gagal mengunggah logo", "error");
         }
@@ -190,6 +197,189 @@ export default function AdminPengaturanNilaiPage() {
         </Card>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          <Card className="p-4 sm:p-5 bg-white space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+              <div>
+                <h2 className="text-xs sm:text-sm font-bold text-[#172033] uppercase tracking-wider flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#1B4D3E]" />
+                  Semester & Tahun Ajaran Aktif (Global)
+                </h2>
+                <p className="text-[11px] text-[#64748B] mt-0.5">
+                  Berlaku otomatis untuk seluruh Rapor Mental santri dan dokumen resmi pesantren
+                </p>
+              </div>
+              <span className="text-[10px] font-bold text-[#065F46] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full">
+                Global
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-[#475569] uppercase">
+                  Pilih Cepat Semester
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {["Ganjil 2026/2027", "Genap 2026/2027", "Ganjil 2027/2028", "Genap 2027/2028"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setFormState({ ...formState, activeSemester: preset })}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                        (formState.activeSemester || "Ganjil 2026/2027") === preset
+                          ? "bg-[#1B4D3E] text-white border-[#1B4D3E] shadow-2xs"
+                          : "bg-[#FAF7EE] text-[#172033] border-[#D4C9B5] hover:bg-[#F3ECD8]"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-[#475569] uppercase">
+                  Teks Semester Aktif (Tampil di Rapor)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={formState.activeSemester || ""}
+                    onChange={(e) => setFormState({ ...formState, activeSemester: e.target.value })}
+                    placeholder="Contoh: Ganjil 2026/2027"
+                    className="flex-1 px-3 py-2 text-xs font-bold bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={async () => {
+                      setIsSaving(true);
+                      await updateSettings({
+                        activeSemester: (formState.activeSemester || "Ganjil 2026/2027").trim(),
+                        ketuaPengasuhanPutra: (formState.ketuaPengasuhanPutra || "").trim(),
+                        ketuaPengasuhanPutri: (formState.ketuaPengasuhanPutri || "").trim(),
+                        pimpinanPonpesPutra: (formState.pimpinanPonpesPutra || "").trim(),
+                        pimpinanPonpesPutri: (formState.pimpinanPonpesPutri || "").trim()
+                      });
+                      setIsSaving(false);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-[#1B4D3E] hover:bg-[#153e32] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    Terapkan
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#E2E8F0] space-y-3">
+              <div>
+                <h3 className="text-xs font-bold text-[#172033]">
+                  Penandatangan Rapor Mental (Terpisah Putra & Putri)
+                </h3>
+                <p className="text-[11px] text-[#64748B]">
+                  Ketua Pengasuhan / Guru BK dan Pimpinan Ponpes dibedakan ketat sesuai gender santri pada Rapor Mental.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2EBF4] space-y-2">
+                  <span className="text-[11px] font-bold text-[#1B4D3E] block">
+                    Santri Putra
+                  </span>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-1">
+                      Ketua Pengasuhan / Guru BK Putra
+                    </label>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setFormState({ ...formState, ketuaPengasuhanPutra: e.target.value });
+                        }
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xl text-[#172033] mb-1.5"
+                    >
+                      <option value="">-- Pilih dari Akun BK Putra --</option>
+                      {userList
+                        .filter((u) => u.role === "PENGASUHAN" && u.gender === "Putra")
+                        .map((u) => (
+                          <option key={u.id} value={u.name}>
+                            {u.name}
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={formState.ketuaPengasuhanPutra || ""}
+                      onChange={(e) => setFormState({ ...formState, ketuaPengasuhanPutra: e.target.value })}
+                      placeholder="Nama Ketua Pengasuhan Putra..."
+                      className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-1">
+                      Pimpinan Ponpes (Putra)
+                    </label>
+                    <input
+                      type="text"
+                      value={formState.pimpinanPonpesPutra || ""}
+                      onChange={(e) => setFormState({ ...formState, pimpinanPonpesPutra: e.target.value })}
+                      placeholder="Contoh: Ust. H. Ahmad Syukri, Lc."
+                      className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-[#FAF7EE]/70 border border-[#C5A059]/30 space-y-2">
+                  <span className="text-[11px] font-bold text-[#854D0E] block">
+                    Santriwati Putri
+                  </span>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-1">
+                      Ketua Pengasuhan / Guru BK Putri
+                    </label>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setFormState({ ...formState, ketuaPengasuhanPutri: e.target.value });
+                        }
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xl text-[#172033] mb-1.5"
+                    >
+                      <option value="">-- Pilih dari Akun BK Putri --</option>
+                      {userList
+                        .filter((u) => u.role === "PENGASUHAN" && u.gender === "Putri")
+                        .map((u) => (
+                          <option key={u.id} value={u.name}>
+                            {u.name}
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={formState.ketuaPengasuhanPutri || ""}
+                      onChange={(e) => setFormState({ ...formState, ketuaPengasuhanPutri: e.target.value })}
+                      placeholder="Nama Ketua Pengasuhan Putri..."
+                      className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#475569] uppercase mb-1">
+                      Pimpinan Ponpes (Putri)
+                    </label>
+                    <input
+                      type="text"
+                      value={formState.pimpinanPonpesPutri || ""}
+                      onChange={(e) => setFormState({ ...formState, pimpinanPonpesPutri: e.target.value })}
+                      placeholder="Contoh: Ust. H. Ahmad Syukri, Lc."
+                      className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-[#CBD5E1] rounded-xl text-[#172033]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+
           <Card className="p-4 sm:p-5 bg-white space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
               <div>

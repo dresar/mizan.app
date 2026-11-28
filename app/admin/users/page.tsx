@@ -17,7 +17,8 @@ import {
   Apple,
   List,
   LayoutGrid,
-  Search
+  Search,
+  Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -685,6 +686,13 @@ export default function AdminUsersPage() {
                             </div>
                           ) : (
                             <div className="flex items-center justify-end gap-1.5">
+                              <Link
+                                href={`/admin/users/edit?id=${user.id}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#1B4D3E] hover:text-white text-xs font-bold transition-colors"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                                <span>Ubah</span>
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -821,6 +829,13 @@ export default function AdminUsersPage() {
                         </div>
                       ) : (
                         <>
+                          <Link
+                            href={`/admin/users/edit?id=${user.id}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#065F46] hover:underline"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                            <span>Ubah & Foto</span>
+                          </Link>
                           <button
                             type="button"
                             onClick={() => {

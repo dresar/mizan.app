@@ -49,7 +49,12 @@ func UpdateSettings(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	bytesData, err := json.Marshal(body)
+	settingsPayload := body
+	if nested, ok := body["settings"].(map[string]interface{}); ok {
+		settingsPayload = nested
+	}
+
+	bytesData, err := json.Marshal(settingsPayload)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal encode JSON")
 	}
@@ -64,5 +69,11 @@ func UpdateSettings(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}
 
-	return utils.SendSuccess(c, body, "Pengaturan berhasil disimpan")
+	if applySantri, ok := body["applyToSantri"].(bool); ok && applySantri {
+		if baseVal, ok := settingsPayload["defaultBaseScore"].(float64); ok && baseVal > 0 {
+			_, _ = pool.Exec(ctx, `UPDATE santri SET base_score = $1, current_score = $1`, baseVal)
+		}
+	}
+
+	return utils.SendSuccess(c, settingsPayload, "Pengaturan berhasil disimpan")
 }

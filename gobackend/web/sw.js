@@ -1,4 +1,4 @@
-const CACHE_NAME = "mizan-pwa-v2.3.0";
+const CACHE_NAME = "mizan-pwa-v2.4.2";
 const PRECACHE_ASSETS = [
   "/",
   "/login",
@@ -162,6 +162,13 @@ self.addEventListener("fetch", (event) => {
             headers: { "Content-Type": "text/plain" }
           });
         })
+    );
+    return;
+  }
+
+  if (url.pathname.endsWith(".txt") || url.searchParams.has("_rsc") || url.pathname.endsWith(".html")) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
     );
     return;
   }

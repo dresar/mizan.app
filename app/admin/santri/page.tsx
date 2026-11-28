@@ -38,17 +38,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { DeleteModal } from "@/components/ui/DeleteModal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Santri } from "@/lib/mock-data";
-import { PhotoViewerModal, PhotoItem } from "@/components/PhotoViewerModal";
+import * as XLSX from "xlsx";
 
 export default function AdminSantriPage() {
   const {
     santriList,
     kelasList,
-    addClass,
-    removeClass,
-    addSantri,
-    importSantriBatch,
-    updateSantri,
     deleteSantri,
     deleteSantriBulk,
     showToast
@@ -70,27 +65,7 @@ export default function AdminSantriPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGender, setSelectedGender] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [selectedClass, setSelectedClass] = useState<string>("ALL");
-  const [showClassModal, setShowClassModal] = useState(false);
-  const [newClassInput, setNewClassInput] = useState("");
-
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
   const [showToolsDropdown, setShowToolsDropdown] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editingSantri, setEditingSantri] = useState<Santri | null>(null);
-
-  const [formNis, setFormNis] = useState("");
-  const [formName, setFormName] = useState("");
-  const [formGender, setFormGender] = useState<"Putra" | "Putri">("Putra");
-  const [formClass, setFormClass] = useState("1A");
-  const [formBaseScore, setFormBaseScore] = useState("70.000");
-  const [formWaliName, setFormWaliName] = useState("");
-  const [formWaliPhone, setFormWaliPhone] = useState("");
-  const [formStatus, setFormStatus] = useState<Santri["status"]>("Baik");
-
-  const [importCsvText, setImportCsvText] = useState("");
-  const [importPreview, setImportPreview] = useState<Array<Partial<Santri>>>([]);
-  const [importFileName, setImportFileName] = useState("");
 
   const filteredSantri = useMemo(() => {
     return santriList.filter((s) => {
@@ -138,29 +113,6 @@ export default function AdminSantriPage() {
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
   const actionMenuRef = React.useRef<HTMLDivElement>(null);
 
-  const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false);
-  const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
-
-  const photoItems: PhotoItem[] = useMemo(() => {
-    return filteredSantri.map((s) => ({
-      id: s.id,
-      name: s.name,
-      subtitle: `NIS: ${s.nis}`,
-      tag: `${s.class} • ${s.gender === "Putra" ? "L" : "P"}`,
-      photoUrl: s.avatarUrl,
-      initials: s.avatar,
-      gender: s.gender as "Putra" | "Putri"
-    }));
-  }, [filteredSantri]);
-
-  const handleOpenPhotoViewer = (santriId: string) => {
-    const idx = photoItems.findIndex((p) => p.id === santriId);
-    if (idx !== -1) {
-      setPhotoViewerIndex(idx);
-      setIsPhotoViewerOpen(true);
-    }
-  };
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -185,31 +137,59 @@ export default function AdminSantriPage() {
   const putraCount = santriList.filter((s) => s.gender === "Putra").length;
   const putriCount = santriList.filter((s) => s.gender === "Putri").length;
 
-  const handleCreateClass = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newClassInput.trim()) {
-      addClass(newClassInput.trim());
-      setNewClassInput("");
-      setShowClassModal(false);
-    }
-  };
-
   const handleDownloadTemplate = () => {
-    const csvContent =
-      "nis,name,gender,class,wali_name,wali_phone,base_score\n" +
-      "20240811,Ahmad Fatih Pratama,Putra,1A,H. Pratama,081234567801,70.000\n" +
-      "20240812,Nur Aisyah Azzahra,Putri,1C,H. Sulaiman,081234567802,70.000\n" +
-      "20240813,Muhammad Rayhan,Putra,1B,Drs. H. Mulyadi,081234567803,70.000\n" +
-      "20240814,Khadijah Zahra,Putri,1D,Hj. Siti Aminah,081234567804,70.000\n";
+    const sampleRows = [
+      {
+        nis: "20240811",
+        name: "Ahmad Fatih Pratama",
+        gender: "Putra",
+        class: "1A",
+        wali_name: "H. Pratama",
+        wali_phone: "081234567801",
+        base_score: 70
+      },
+      {
+        nis: "20240812",
+        name: "Nur Aisyah Azzahra",
+        gender: "Putri",
+        class: "1C",
+        wali_name: "H. Sulaiman",
+        wali_phone: "081234567802",
+        base_score: 70
+      },
+      {
+        nis: "20240813",
+        name: "Muhammad Rayhan",
+        gender: "Putra",
+        class: "1B",
+        wali_name: "Drs. H. Mulyadi",
+        wali_phone: "081234567803",
+        base_score: 70
+      },
+      {
+        nis: "20240814",
+        name: "Khadijah Zahra",
+        gender: "Putri",
+        class: "1D",
+        wali_name: "Hj. Siti Aminah",
+        wali_phone: "081234567804",
+        base_score: 70
+      }
+    ];
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "template_import_santri.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const worksheet = XLSX.utils.json_to_sheet(sampleRows);
+    worksheet["!cols"] = [
+      { wch: 14 },
+      { wch: 24 },
+      { wch: 10 },
+      { wch: 10 },
+      { wch: 20 },
+      { wch: 16 },
+      { wch: 12 }
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Template Santri");
+    XLSX.writeFile(workbook, "template_import_santri.xlsx");
   };
 
   const handleExportCsv = () => {
@@ -246,146 +226,6 @@ export default function AdminSantriPage() {
     link.click();
     document.body.removeChild(link);
     showToast("Data santri berhasil dicadangkan");
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setImportFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string;
-      setImportCsvText(text);
-
-      if (file.name.endsWith(".json")) {
-        try {
-          const json = JSON.parse(text);
-          const list = Array.isArray(json)
-            ? json
-            : json.santri || json.data?.santri || [];
-          const parsed = list
-            .map((item: any) => ({
-              nis: String(item.nis || item.stbk || ""),
-              name: String(item.name || ""),
-              gender: (item.gender === "Putri" ? "Putri" : "Putra") as "Putra" | "Putri",
-              class: String(item.class || item.kelas || "1A"),
-              waliName: item.waliName || item.wali_name || "",
-              waliPhone: item.waliPhone || item.wali_phone || "",
-              asrama: item.asrama || "",
-              kamar: item.kamar || "",
-              baseScore: parseFloat(item.baseScore || item.base_score || 70.0),
-              currentScore: parseFloat(item.currentScore || item.current_score || item.baseScore || 70.0),
-              status: (item.status || "Baik") as "Baik" | "Peringatan" | "Bahaya"
-            }))
-            .filter((s: any) => s.nis && s.name);
-          setImportPreview(parsed);
-          return;
-        } catch {
-          showToast("Format berkas JSON tidak valid", "error");
-        }
-      }
-
-      parseCsvText(text);
-    };
-    reader.readAsText(file);
-  };
-
-  const parseCsvText = (text: string) => {
-    const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (lines.length === 0) return;
-
-    const parsed: Array<Partial<Santri>> = [];
-    const startIndex = lines[0].toLowerCase().includes("nis") ? 1 : 0;
-
-    for (let i = startIndex; i < lines.length; i++) {
-      const parts = lines[i].split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
-      if (parts.length >= 2 && parts[0] && parts[1]) {
-        const nis = parts[0];
-        const name = parts[1];
-        const gender = parts[2] === "Putri" ? "Putri" : "Putra";
-        const cls = parts[3] || (gender === "Putra" ? "1A" : "1C");
-        const waliName = parts[4] || "";
-        const waliPhone = parts[5] || "";
-        const baseScore = parseFloat(parts[6]) || 70.0;
-
-        parsed.push({
-          nis,
-          name,
-          gender,
-          class: cls,
-          waliName,
-          waliPhone,
-          baseScore,
-          currentScore: baseScore,
-          status: "Baik"
-        });
-      }
-    }
-
-    setImportPreview(parsed);
-  };
-
-  const handleExecuteImport = async () => {
-    if (importPreview.length === 0) return;
-    await importSantriBatch(importPreview);
-    setShowImportModal(false);
-    setImportPreview([]);
-    setImportCsvText("");
-    setImportFileName("");
-  };
-
-  const handleSaveNewSantri = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formNis.trim() || !formName.trim()) return;
-
-    await addSantri({
-      nis: formNis.trim(),
-      name: formName.trim(),
-      gender: formGender,
-      class: formClass,
-      baseScore: parseFloat(formBaseScore) || 70.0,
-      waliName: formWaliName.trim(),
-      waliPhone: formWaliPhone.trim()
-    });
-
-    setFormNis("");
-    setFormName("");
-    setFormWaliName("");
-    setFormWaliPhone("");
-    setShowAddModal(false);
-  };
-
-  const handleOpenEdit = (s: Santri) => {
-    setEditingSantri(s);
-    setFormNis(s.nis);
-    setFormName(s.name);
-    setFormGender(s.gender);
-    setFormClass(s.class);
-    setFormBaseScore(String(s.baseScore || 70.0));
-    setFormWaliName(s.waliName || "");
-    setFormWaliPhone(s.waliPhone || "");
-    setFormStatus(s.status || "Baik");
-    setShowEditModal(true);
-  };
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingSantri) return;
-
-    await updateSantri(editingSantri.id, {
-      nis: formNis.trim(),
-      name: formName.trim(),
-      gender: formGender,
-      class: formClass,
-      baseScore: parseFloat(formBaseScore) || 70.0,
-      waliName: formWaliName.trim(),
-      waliPhone: formWaliPhone.trim(),
-      status: formStatus
-    });
-
-    setShowEditModal(false);
-    setEditingSantri(null);
   };
 
   const toggleSelectSantri = (id: string) => {
@@ -442,7 +282,7 @@ export default function AdminSantriPage() {
   return (
     <RoleShell>
       <div className="w-full space-y-4 overflow-x-hidden pb-36">
-        <div className="mizan-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="mizan-card relative z-30 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h1 className="text-lg sm:text-2xl font-serif font-black text-[#172033] tracking-tight">
               Data Santri & Santriwati
@@ -484,20 +324,17 @@ export default function AdminSantriPage() {
                       className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#172033] hover:bg-[#F8FAFC] flex items-center gap-2.5 transition-colors"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 text-[#A8833E]" />
-                      <span>Format Template CSV</span>
+                      <span>Format Template Excel</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowToolsDropdown(false);
-                        setShowImportModal(true);
-                      }}
+                    <Link
+                      href="/admin/santri/impor"
+                      onClick={() => setShowToolsDropdown(false)}
                       className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors"
                     >
                       <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
                       <span>Import Berkas CSV/Excel</span>
-                    </button>
+                    </Link>
 
                     <button
                       type="button"
@@ -538,61 +375,15 @@ export default function AdminSantriPage() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
+            <Link
+              href="/admin/santri/tambah"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#1B4D3E] text-white text-xs font-bold hover:bg-[#153e32] shadow-sm transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah</span>
-            </button>
+            </Link>
           </div>
         </div>
-
-        {showClassModal && (
-          <Card className="p-4 space-y-3 bg-[#FAF7EE] border-[#C5A059]/40">
-            <span className="text-xs font-bold text-[#172033] block">
-              Daftar Kelas
-            </span>
-
-            <div className="flex flex-wrap gap-2">
-              {kelasList.map((cls) => (
-                <span
-                  key={cls}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full mizan-pill bg-white text-xs font-bold text-[#172033]"
-                >
-                  <span>Kelas {cls}</span>
-                  {kelasList.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeClass(cls)}
-                      className="text-[#94A3B8] hover:text-[#DC2626] ml-1"
-                      title="Hapus kelas"
-                    >
-                      ×
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-
-            <form onSubmit={handleCreateClass} className="flex gap-2 pt-1 max-w-sm">
-              <input
-                type="text"
-                placeholder="Tambah kelas baru (misal: 1E, 2E)..."
-                value={newClassInput}
-                onChange={(e) => setNewClassInput(e.target.value)}
-                className="flex-1 px-3 py-1.5 text-xs bg-white border border-[#E2EBF4] rounded-2xl text-[#172033]"
-              />
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-full mizan-btn-primary text-xs font-bold"
-              >
-                Tambah
-              </button>
-            </form>
-          </Card>
-        )}
 
         <div className="flex items-center gap-1.5 p-1 rounded-full mizan-pill bg-white max-w-md text-xs font-bold">
           <button
@@ -835,10 +626,10 @@ export default function AdminSantriPage() {
                       isSelected ? "ring-2 ring-red-400 bg-red-50/20" : ""
                     }`}
                   >
-                    <div
-                      onClick={() => handleOpenPhotoViewer(santri.id)}
-                      className="sheen-wrapper relative w-full aspect-square overflow-hidden bg-[#0E271F] shrink-0 cursor-pointer"
-                      title="Klik untuk melihat foto"
+                    <Link
+                      href={`/guru/santri/${santri.id}`}
+                      className="sheen-wrapper relative w-full aspect-square overflow-hidden bg-[#0E271F] shrink-0 block"
+                      title="Lihat profil santri"
                     >
                       {isBulkDeleteMode && visibleSantriColumns.checkbox && (
                         <div
@@ -867,7 +658,7 @@ export default function AdminSantriPage() {
                         className="w-full h-full object-cover object-top group-hover:scale-108 transition-transform duration-700 ease-out"
                       />
                       <div className="absolute inset-x-0 bottom-0 h-10 sm:h-14 bg-gradient-to-t from-white via-white/50 to-transparent pointer-events-none" />
-                    </div>
+                    </Link>
 
                     <div className="p-2.5 sm:p-4 flex flex-col justify-between flex-1 bg-white space-y-2.5">
                       <div className="space-y-1 sm:space-y-1.5">
@@ -948,18 +739,15 @@ export default function AdminSantriPage() {
                             </button>
 
                             {activeActionMenuId === santri.id && (
-                              <div className="absolute right-0 bottom-full mb-1.5 w-40 rounded-2xl bg-white shadow-xl border border-[#E2EBF4] z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveActionMenuId(null);
-                                    handleOpenEdit(santri);
-                                  }}
+                              <div className="absolute right-0 bottom-full mb-1.5 w-44 rounded-2xl bg-white shadow-xl border border-[#E2EBF4] z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                                <Link
+                                  href={`/admin/santri/edit?id=${santri.id}&back=${encodeURIComponent("/admin/santri")}`}
+                                  onClick={() => setActiveActionMenuId(null)}
                                   className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#172033] hover:bg-[#FAF7EE] hover:text-[#C5A059] text-left transition-colors cursor-pointer"
                                 >
                                   <Edit2 className="w-3.5 h-3.5 text-[#C5A059]" />
-                                  <span>Ubah Data</span>
-                                </button>
+                                  <span>Ubah Data & Foto</span>
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1010,14 +798,10 @@ export default function AdminSantriPage() {
                         )}
 
                         {visibleSantriColumns.avatar && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenPhotoViewer(santri.id);
-                            }}
-                            className="group/avatar relative w-11 h-11 rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#FAF7EE] shadow-2xs shrink-0 cursor-pointer hover:scale-105 hover:ring-2 hover:ring-[#1B4D3E] transition-all"
-                            title="Klik untuk melihat foto"
+                          <Link
+                            href={`/guru/santri/${santri.id}`}
+                            className="group/avatar relative w-11 h-11 rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#FAF7EE] shadow-2xs shrink-0 hover:scale-105 hover:ring-2 hover:ring-[#1B4D3E] transition-all block"
+                            title="Lihat profil santri"
                           >
                             <img
                               src={santriPhoto}
@@ -1030,10 +814,7 @@ export default function AdminSantriPage() {
                               }}
                               className="w-full h-full object-cover object-top"
                             />
-                            <div className="absolute inset-0 bg-black/0 group-hover/avatar:bg-black/25 flex items-center justify-center transition-colors">
-                              <Eye className="w-3.5 h-3.5 text-white opacity-0 group-hover/avatar:opacity-100 transition-opacity drop-shadow-sm" />
-                            </div>
-                          </button>
+                          </Link>
                         )}
 
                         <div className="min-w-0">
@@ -1131,17 +912,14 @@ export default function AdminSantriPage() {
                                   <Eye className="w-3.5 h-3.5 text-[#1B4D3E]" />
                                   <span>Profil Lengkap</span>
                                 </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveActionMenuId(null);
-                                    handleOpenEdit(santri);
-                                  }}
+                                <Link
+                                  href={`/admin/santri/edit?id=${santri.id}&back=${encodeURIComponent("/admin/santri")}`}
+                                  onClick={() => setActiveActionMenuId(null)}
                                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#172033] hover:bg-[#FAF7EE] hover:text-[#C5A059] text-left transition-colors cursor-pointer"
                                 >
                                   <Edit2 className="w-3.5 h-3.5 text-[#C5A059]" />
-                                  <span>Ubah Data</span>
-                                </button>
+                                  <span>Ubah Data & Foto</span>
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1174,377 +952,6 @@ export default function AdminSantriPage() {
             />
           </div>
         )}
-
-        {showAddModal && (
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="w-full max-w-md mizan-card p-5 bg-white space-y-4 shadow-2xl">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
-                <h3 className="text-xs font-bold text-[#172033] uppercase tracking-wider">
-                  Tambah Santri Baru
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#172033]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveNewSantri} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Nomor Induk / NIS
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formNis}
-                      onChange={(e) => setFormNis(e.target.value)}
-                      placeholder="202408xx"
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Skor Awal Baku
-                    </label>
-                    <input
-                      type="number"
-                      step="0.001"
-                      required
-                      value={formBaseScore}
-                      onChange={(e) => setFormBaseScore(e.target.value)}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] font-mono focus:bg-white focus:border-[#1B4D3E]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Masukkan nama santri..."
-                    className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Kategori Gender
-                    </label>
-                    <select
-                      value={formGender}
-                      onChange={(e) => setFormGender(e.target.value as "Putra" | "Putri")}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E]"
-                    >
-                      <option value="Putra">Santri Putra</option>
-                      <option value="Putri">Santriwati Putri</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Pilihan Kelas
-                    </label>
-                    <select
-                      value={formClass}
-                      onChange={(e) => setFormClass(e.target.value)}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E]"
-                    >
-                      {kelasList.map((cls) => (
-                        <option key={cls} value={cls}>{cls}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Nama Orang Tua / Wali
-                    </label>
-                    <input
-                      type="text"
-                      value={formWaliName}
-                      onChange={(e) => setFormWaliName(e.target.value)}
-                      placeholder="Bpk / Ibu..."
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Kontak Telepon
-                    </label>
-                    <input
-                      type="text"
-                      value={formWaliPhone}
-                      onChange={(e) => setFormWaliPhone(e.target.value)}
-                      placeholder="0812-xxxx-xxxx"
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E]"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddModal(false)}
-                    className="flex-1 py-2.5 rounded-xl text-xs font-bold text-[#64748B] bg-[#EEF2F6] hover:bg-[#E2E8F0]"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#153e32]"
-                  >
-                    Simpan
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {showEditModal && editingSantri && (
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="w-full max-w-md mizan-card p-5 bg-white space-y-4 shadow-2xl">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
-                <h3 className="text-xs font-bold text-[#172033] uppercase tracking-wider">
-                  Ubah Data Santri
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#172033]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveEdit} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      NIS
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formNis}
-                      onChange={(e) => setFormNis(e.target.value)}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Skor Awal
-                    </label>
-                    <input
-                      type="number"
-                      step="0.001"
-                      required
-                      value={formBaseScore}
-                      onChange={(e) => setFormBaseScore(e.target.value)}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Gender
-                    </label>
-                    <select
-                      value={formGender}
-                      onChange={(e) => setFormGender(e.target.value as "Putra" | "Putri")}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033]"
-                    >
-                      <option value="Putra">Putra</option>
-                      <option value="Putri">Putri</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Kelas
-                    </label>
-                    <select
-                      value={formClass}
-                      onChange={(e) => setFormClass(e.target.value)}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033]"
-                    >
-                      {kelasList.map((cls) => (
-                        <option key={cls} value={cls}>{cls}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Wali Santri
-                    </label>
-                    <input
-                      type="text"
-                      value={formWaliName}
-                      onChange={(e) => setFormWaliName(e.target.value)}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
-                      Status Santri
-                    </label>
-                    <select
-                      value={formStatus}
-                      onChange={(e) => setFormStatus(e.target.value as Santri["status"])}
-                      className="w-full p-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033]"
-                    >
-                      <option value="Aman">Aman / Terpuji (80-100)</option>
-                      <option value="Peringatan Lisan">Peringatan Lisan (61-79)</option>
-                      <option value="SP 1">Surat Peringatan 1 (46-60)</option>
-                      <option value="SP 2">Surat Peringatan 2 (31-45)</option>
-                      <option value="SP 3">Surat Peringatan 3 (16-30)</option>
-                      <option value="Pengembalian">Pengembalian (0-15)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowEditModal(false)}
-                    className="flex-1 py-2.5 rounded-xl text-xs font-bold text-[#64748B] bg-[#EEF2F6] hover:bg-[#E2E8F0]"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#153e32]"
-                  >
-                    Simpan
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {showImportModal && (
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="w-full max-w-lg mizan-card p-5 bg-white space-y-4 shadow-2xl">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
-                <h3 className="text-xs font-bold text-[#172033] uppercase tracking-wider">
-                  Impor Berkas Data Santri (.csv / .json)
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowImportModal(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#172033]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] text-center space-y-2">
-                <FileSpreadsheet className="w-8 h-8 text-[#A8833E] mx-auto" />
-                <p className="text-xs font-bold text-[#172033]">
-                  Pilih file CSV atau JSON cadangan
-                </p>
-                <input
-                  type="file"
-                  accept=".csv,.json,text/csv,application/json"
-                  onChange={handleFileChange}
-                  className="text-xs text-[#64748B] mx-auto block file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#1B4D3E] file:text-white hover:file:bg-[#153e32]"
-                />
-                {importFileName && (
-                  <p className="text-[10px] text-[#065F46] font-bold">
-                    Berkas terpilih: {importFileName}
-                  </p>
-                )}
-              </div>
-
-              {importPreview.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#172033]">
-                      Pratinjau Data ({importPreview.length} santri):
-                    </span>
-                    <span className="text-[10px] text-[#065F46] font-bold">
-                      Format Valid
-                    </span>
-                  </div>
-
-                  <div className="max-h-40 overflow-y-auto space-y-1 p-2 rounded-xl bg-[#F8FAFC] border border-[#E2EBF4]">
-                    {importPreview.slice(0, 10).map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="text-[11px] p-1.5 rounded-lg bg-white flex items-center justify-between"
-                      >
-                        <span className="font-semibold text-[#172033]">
-                          {item.name} ({item.nis})
-                        </span>
-                        <span className="text-[#64748B]">
-                          {item.class} • {item.gender}
-                        </span>
-                      </div>
-                    ))}
-                    {importPreview.length > 10 && (
-                      <p className="text-[10px] text-center text-[#94A3B8] italic pt-1">
-                        ...dan {importPreview.length - 10} santri lainnya
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowImportModal(false)}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-[#64748B] bg-[#EEF2F6] hover:bg-[#E2E8F0]"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={importPreview.length === 0}
-                  onClick={handleExecuteImport}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#153e32] disabled:opacity-50"
-                >
-                  Simpan
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       <DeleteModal
@@ -1558,14 +965,6 @@ export default function AdminSantriPage() {
             : undefined
         }
         isLoading={deleteModalState.isLoading}
-      />
-
-      <PhotoViewerModal
-        isOpen={isPhotoViewerOpen}
-        onClose={() => setIsPhotoViewerOpen(false)}
-        items={photoItems}
-        currentIndex={photoViewerIndex}
-        onIndexChange={setPhotoViewerIndex}
       />
     </RoleShell>
   );

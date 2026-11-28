@@ -19,6 +19,13 @@ type AbsensiRecord struct {
 
 type BatchAbsensiItem struct {
 	SantriID    string  `json:"santriId"`
+	SantriName  string  `json:"santriName,omitempty"`
+	SantriClass string  `json:"santriClass,omitempty"`
+	Gender      string  `json:"gender,omitempty"`
+	GuruID      string  `json:"guruId,omitempty"`
+	GuruName    string  `json:"guruName,omitempty"`
+	WaktuSholat string  `json:"waktuSholat,omitempty"`
+	Date        string  `json:"date,omitempty"`
 	Status      string  `json:"status"`
 	Notes       *string `json:"notes,omitempty"`
 	ScoreImpact float64 `json:"scoreImpact"`

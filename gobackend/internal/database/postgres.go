@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,9 +13,14 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-var globalPool *pgxpool.Pool
+var (
+	globalPool  *pgxpool.Pool
+	dbMu        sync.Mutex
+	savedDBURL  string
+	lastRetryAt time.Time
+)
 
-func InitDB(databaseURL string) (*pgxpool.Pool, error) {
+func connectPool(databaseURL string, timeout time.Duration) (*pgxpool.Pool, error) {
 	if databaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL kosong")
 	}
@@ -29,7 +35,7 @@ func InitDB(databaseURL string) (*pgxpool.Pool, error) {
 	config.MaxConnIdleTime = 30 * time.Second
 	config.MaxConnLifetime = 1 * time.Hour
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
@@ -38,16 +44,48 @@ func InitDB(databaseURL string) (*pgxpool.Pool, error) {
 	}
 
 	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
 		return nil, err
 	}
 
-	globalPool = pool
 	_ = ensureTables(ctx, pool)
+	return pool, nil
+}
+
+func InitDB(databaseURL string) (*pgxpool.Pool, error) {
+	dbMu.Lock()
+	savedDBURL = databaseURL
+	lastRetryAt = time.Now()
+	dbMu.Unlock()
+
+	pool, err := connectPool(databaseURL, 15*time.Second)
+	if err != nil {
+		return nil, err
+	}
+
+	dbMu.Lock()
+	globalPool = pool
+	dbMu.Unlock()
 
 	return pool, nil
 }
 
 func GetPool() *pgxpool.Pool {
+	dbMu.Lock()
+	defer dbMu.Unlock()
+
+	if globalPool != nil {
+		return globalPool
+	}
+	if savedDBURL == "" || time.Since(lastRetryAt) < 5*time.Second {
+		return nil
+	}
+	lastRetryAt = time.Now()
+	pool, err := connectPool(savedDBURL, 5*time.Second)
+	if err != nil {
+		return nil
+	}
+	globalPool = pool
 	return globalPool
 }
 
@@ -67,6 +105,9 @@ func ensureTables(ctx context.Context, pool *pgxpool.Pool) error {
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS daily_pocket_limit NUMERIC(12,2) DEFAULT 25000;`,
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS pocket_balance NUMERIC(12,2) DEFAULT 0;`,
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS current_health_status VARCHAR(32) DEFAULT 'Sehat';`,
+		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_until VARCHAR(64) DEFAULT '';`,
+		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_lock_reason TEXT DEFAULT '';`,
+		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_by VARCHAR(128) DEFAULT '';`,
 		`ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAULT '';`,
 		`ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';`,
 		`ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::jsonb;`,
@@ -74,6 +115,25 @@ func ensureTables(ctx context.Context, pool *pgxpool.Pool) error {
 		`ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`,
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();`,
 		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`,
+		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';`,
+		`ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';`,
+		`CREATE TABLE IF NOT EXISTS keaktifan_records (
+			id VARCHAR(64) PRIMARY KEY,
+			santri_id VARCHAR(64) NOT NULL,
+			santri_name VARCHAR(128) NOT NULL,
+			santri_class VARCHAR(32) NOT NULL DEFAULT '',
+			gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+			nama_kegiatan VARCHAR(255) NOT NULL,
+			kategori VARCHAR(64) NOT NULL DEFAULT 'Ekstrakurikuler',
+			peran VARCHAR(64) NOT NULL DEFAULT 'Peserta',
+			tingkat VARCHAR(64) NOT NULL DEFAULT 'Pondok',
+			tanggal VARCHAR(32) NOT NULL,
+			poin_apresiasi NUMERIC(6,3) DEFAULT 0,
+			catatan TEXT DEFAULT '',
+			pembina_id VARCHAR(64) DEFAULT '',
+			pembina_name VARCHAR(128) DEFAULT '',
+			created_at TIMESTAMPTZ DEFAULT NOW()
+		);`,
 	}
 
 	for _, q := range queries {

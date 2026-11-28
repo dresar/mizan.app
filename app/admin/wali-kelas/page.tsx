@@ -36,7 +36,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Pagination } from "@/components/ui/Pagination";
 import { ShareModal } from "@/components/ShareModal";
 import { DeleteModal } from "@/components/ui/DeleteModal";
-import { PhotoViewerModal, PhotoItem } from "@/components/PhotoViewerModal";
 
 export default function AdminWaliKelasPage() {
   const {
@@ -75,10 +74,6 @@ export default function AdminWaliKelasPage() {
     ids: []
   });
 
-  const [activeTeacherDetail, setActiveTeacherDetail] = useState<UserProfile | null>(null);
-  const [detailPage, setDetailPage] = useState(1);
-  const DETAIL_PAGE_SIZE = 20;
-
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [selectedTeacherToShare, setSelectedTeacherToShare] = useState<UserProfile | null>(null);
 
@@ -98,9 +93,6 @@ export default function AdminWaliKelasPage() {
 
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
   const actionMenuRef = React.useRef<HTMLDivElement>(null);
-
-  const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false);
-  const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -207,28 +199,6 @@ export default function AdminWaliKelasPage() {
     return filteredTeachers.slice(start, start + PAGE_SIZE);
   }, [filteredTeachers, currentPage]);
 
-  const photoItems: PhotoItem[] = useMemo(() => {
-    return filteredTeachers.map((t) => ({
-      id: t.id,
-      name: t.name,
-      subtitle: t.username ? `@${t.username}` : undefined,
-      tag: t.assignedClass
-        ? `${t.assignedClass} • ${t.roleInClass}`
-        : t.roleInClass,
-      photoUrl: t.avatarUrl,
-      initials: t.avatarInitials,
-      gender: t.gender as "Putra" | "Putri"
-    }));
-  }, [filteredTeachers]);
-
-  const handleOpenPhotoViewer = (teacherId: string) => {
-    const idx = photoItems.findIndex((p) => p.id === teacherId);
-    if (idx !== -1) {
-      setPhotoViewerIndex(idx);
-      setIsPhotoViewerOpen(true);
-    }
-  };
-
   const assignedClassesCount = useMemo(() => {
     return new Set(allPembina.map((t) => t.assignedClass).filter(Boolean)).size;
   }, [allPembina]);
@@ -274,40 +244,6 @@ export default function AdminWaliKelasPage() {
       setDeleteModalState((prev) => ({ ...prev, isLoading: false }));
     }
   };
-
-  const handleOpenDetail = (teacher: UserProfile) => {
-    setActiveTeacherDetail(teacher);
-    setDetailPage(1);
-  };
-
-  const assignedStudents = useMemo(() => {
-    if (!activeTeacherDetail?.assignedClass) return [];
-    return santriList.filter(
-      (s) => s.class.toUpperCase() === activeTeacherDetail.assignedClass?.toUpperCase()
-    );
-  }, [santriList, activeTeacherDetail]);
-
-  const detailTotalPages = Math.ceil(assignedStudents.length / DETAIL_PAGE_SIZE) || 1;
-
-  const paginatedAssignedStudents = useMemo(() => {
-    const start = (detailPage - 1) * DETAIL_PAGE_SIZE;
-    return assignedStudents.slice(start, start + DETAIL_PAGE_SIZE);
-  }, [assignedStudents, detailPage]);
-
-  const detailAvgScore = useMemo(() => {
-    if (assignedStudents.length === 0) return "0,000";
-    const sum = assignedStudents.reduce((acc, s) => acc + s.currentScore, 0);
-    return (sum / assignedStudents.length).toFixed(3).replace(".", ",");
-  }, [assignedStudents]);
-
-  const detailAttentionCount = useMemo(() => {
-    return assignedStudents.filter((s) => s.currentScore < 80).length;
-  }, [assignedStudents]);
-
-  const activeTeacherDetailEnriched = useMemo(() => {
-    if (!activeTeacherDetail) return null;
-    return enrichedTeachers.find((t) => t.id === activeTeacherDetail.id) || null;
-  }, [enrichedTeachers, activeTeacherDetail]);
 
   return (
     <RoleShell>
@@ -634,20 +570,19 @@ export default function AdminWaliKelasPage() {
               return (
                 <div
                   key={teacher.id}
-                  onClick={() => handleOpenDetail(teacher)}
-                  className="group relative rounded-2xl sm:rounded-3xl overflow-hidden bg-white border border-[#E2EBF4] shadow-2xs hover:shadow-2xl hover:border-[#1B4D3E]/40 hover:-translate-y-1.5 transition-all duration-500 flex flex-col justify-between cursor-pointer text-left"
+                  className="group relative rounded-2xl sm:rounded-3xl overflow-hidden bg-white border border-[#E2EBF4] shadow-2xs hover:shadow-2xl hover:border-[#1B4D3E]/40 hover:-translate-y-1.5 transition-all duration-500 flex flex-col justify-between text-left"
                 >
-                  <div
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenPhotoViewer(teacher.id);
-                    }}
-                    className="sheen-wrapper relative w-full aspect-square overflow-hidden bg-[#0E271F] shrink-0 cursor-pointer"
-                    title="Klik untuk melihat foto"
+                  <Link
+                    href={`/admin/wali-kelas/detail?id=${teacher.id}`}
+                    className="sheen-wrapper relative w-full aspect-square overflow-hidden bg-[#0E271F] shrink-0 block"
+                    title="Lihat detail wali kelas"
                   >
                     {isBulkDeleteMode && (
                       <div
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
                         className="absolute top-2 left-2 z-10 p-1.5 rounded-xl bg-white/90 backdrop-blur-xs border border-white/60 shadow-xs animate-in fade-in zoom-in-95 duration-150"
                       >
                         <input
@@ -670,7 +605,7 @@ export default function AdminWaliKelasPage() {
                       className="w-full h-full object-cover object-top group-hover:scale-108 transition-transform duration-700 ease-out"
                     />
                     <div className="absolute inset-x-0 bottom-0 h-10 sm:h-14 bg-gradient-to-t from-white via-white/50 to-transparent pointer-events-none" />
-                  </div>
+                  </Link>
 
                   <div className="p-2.5 sm:p-4 flex flex-col justify-between flex-1 bg-white space-y-2.5">
                     <div className="space-y-1 sm:space-y-1.5">
@@ -718,17 +653,15 @@ export default function AdminWaliKelasPage() {
 
                     <div
                       className="grid grid-cols-3 gap-1 pt-0.5 sm:pt-1"
-                      onClick={(e) => e.stopPropagation()}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDetail(teacher)}
-                        className="py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-[#1B4D3E] text-white hover:bg-[#153e32] text-[10px] sm:text-xs font-bold text-center transition-all shadow-2xs active:scale-95 cursor-pointer truncate"
+                      <Link
+                        href={`/admin/wali-kelas/detail?id=${teacher.id}`}
+                        className="py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-[#1B4D3E] text-white hover:bg-[#153e32] text-[10px] sm:text-xs font-bold text-center transition-all shadow-2xs active:scale-95 cursor-pointer truncate flex items-center justify-center"
                       >
                         Detail
-                      </button>
+                      </Link>
                       <Link
-                        href={`/admin/wali-kelas/tugaskan?teacherId=${teacher.id}`}
+                        href={`/admin/users/edit?id=${teacher.id}&back=${encodeURIComponent("/admin/wali-kelas")}`}
                         className="py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-[#FAF7EE] text-[#A8833E] hover:bg-[#F3EBD8] border border-[#C5A059]/40 text-[10px] sm:text-xs font-bold text-center transition-all shadow-2xs active:scale-95 cursor-pointer truncate flex items-center justify-center"
                       >
                         Ubah
@@ -814,14 +747,10 @@ export default function AdminWaliKelasPage() {
                         {visibleColumns.teacher && (
                           <td className="py-3 px-3.5">
                             <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenPhotoViewer(teacher.id);
-                                }}
-                                className="group/avatar relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#FAF7EE] shadow-2xs shrink-0 cursor-pointer hover:scale-105 hover:ring-2 hover:ring-[#1B4D3E] transition-all"
-                                title="Klik untuk melihat foto"
+                              <Link
+                                href={`/admin/wali-kelas/detail?id=${teacher.id}`}
+                                className="group/avatar relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#FAF7EE] shadow-2xs shrink-0 hover:scale-105 hover:ring-2 hover:ring-[#1B4D3E] transition-all block"
+                                title="Lihat detail wali kelas"
                               >
                                 <img
                                   src={teacherPhoto}
@@ -834,17 +763,14 @@ export default function AdminWaliKelasPage() {
                                   }}
                                   className="w-full h-full object-cover object-top"
                                 />
-                                <div className="absolute inset-0 bg-black/0 group-hover/avatar:bg-black/25 flex items-center justify-center transition-colors">
-                                  <Eye className="w-3.5 h-3.5 text-white opacity-0 group-hover/avatar:opacity-100 transition-opacity drop-shadow-sm" />
-                                </div>
-                              </button>
+                              </Link>
                               <div className="min-w-0">
-                                <p
-                                  onClick={() => handleOpenDetail(teacher)}
-                                  className="font-bold text-[#172033] text-xs sm:text-sm truncate hover:text-[#1B4D3E] cursor-pointer"
+                                <Link
+                                  href={`/admin/wali-kelas/detail?id=${teacher.id}`}
+                                  className="font-bold text-[#172033] text-xs sm:text-sm truncate hover:text-[#1B4D3E] block"
                                 >
                                   {teacher.name}
-                                </p>
+                                </Link>
                                 <p className="text-[10px] text-[#94A3B8] font-mono truncate">
                                   @{teacher.username || teacher.id}
                                 </p>
@@ -949,17 +875,22 @@ export default function AdminWaliKelasPage() {
 
                               {activeActionMenuId === teacher.id && (
                                 <div className="absolute right-0 top-full mt-1.5 w-44 rounded-2xl bg-white shadow-xl border border-[#E2EBF4] z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenDetail(teacher);
-                                    }}
+                                  <Link
+                                    href={`/admin/wali-kelas/detail?id=${teacher.id}`}
+                                    onClick={() => setActiveActionMenuId(null)}
                                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#172033] hover:bg-[#FAF7EE] hover:text-[#1B4D3E] text-left transition-colors cursor-pointer"
                                   >
                                     <Eye className="w-3.5 h-3.5 text-[#1B4D3E]" />
                                     <span>Detail Lengkap</span>
-                                  </button>
+                                  </Link>
+                                  <Link
+                                    href={`/admin/users/edit?id=${teacher.id}&back=${encodeURIComponent("/admin/wali-kelas")}`}
+                                    onClick={() => setActiveActionMenuId(null)}
+                                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#172033] hover:bg-[#FAF7EE] hover:text-[#065F46] text-left transition-colors cursor-pointer"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5 text-[#065F46]" />
+                                    <span>Ubah & Foto</span>
+                                  </Link>
                                   <Link
                                     href={`/admin/wali-kelas/tugaskan?teacherId=${teacher.id}`}
                                     onClick={() => setActiveActionMenuId(null)}
@@ -1009,178 +940,6 @@ export default function AdminWaliKelasPage() {
           itemName="wali kelas"
         />
 
-        {activeTeacherDetail && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-            <div className="w-full max-w-2xl bg-white rounded-[28px] border border-[#E2E8F0] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-[#F1F5F9] flex items-center justify-between gap-3 bg-[#FAF7EE]/60">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center font-bold text-sm text-[#065F46] shrink-0">
-                    {activeTeacherDetail.avatarInitials}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-sm sm:text-base font-serif font-black text-[#172033] truncate">
-                      {activeTeacherDetail.name}
-                    </h3>
-                    <div className="flex items-center gap-2 text-[11px] text-[#64748B] flex-wrap mt-0.5">
-                      <span>Gender {activeTeacherDetail.gender === "Putra" ? "L" : "P"}</span>
-                      <span className="inline-block w-1 h-1 rounded-full bg-slate-300" />
-                      <span className="font-bold text-[#1B4D3E]">
-                        {activeTeacherDetailEnriched?.roleInClass || "Wali Pembina"} • Kelas {activeTeacherDetailEnriched?.assignedClass || activeTeacherDetail.assignedClass || "-"}
-                      </span>
-                      <span className="inline-block w-1 h-1 rounded-full bg-slate-300" />
-                      <span className="font-mono text-[#94A3B8]">@{activeTeacherDetail.username}</span>
-                      {activeTeacherDetailEnriched && activeTeacherDetailEnriched.reportsToday > 0 && (
-                        <>
-                          <span className="inline-block w-1 h-1 rounded-full bg-slate-300" />
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1 bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
-                            <span>Aktif</span>
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedTeacherToShare(activeTeacherDetail);
-                      setIsShareModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/40 hover:bg-[#F5EED9] text-xs font-bold transition-colors shadow-xs"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>Bagikan</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTeacherDetail(null)}
-                    className="p-1.5 rounded-xl text-[#64748B] hover:text-[#172033] hover:bg-black/5"
-                    title="Tutup"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-center">
-                    <span className="text-[10px] text-[#64748B] font-bold uppercase block">Total Santri</span>
-                    <span className="text-base sm:text-lg font-black font-mono text-[#172033] mt-0.5 block">{assignedStudents.length}</span>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-center">
-                    <span className="text-[10px] text-[#64748B] font-bold uppercase block">Rata-rata Skor</span>
-                    <span className="text-base sm:text-lg font-black font-mono text-[#1B4D3E] mt-0.5 block">{detailAvgScore}</span>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-center">
-                    <span className="text-[10px] text-[#64748B] font-bold uppercase block">Perlu Binaan</span>
-                    <span className="text-base sm:text-lg font-black font-mono text-red-600 mt-0.5 block">{detailAttentionCount}</span>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-center">
-                    <span className="text-[10px] text-[#64748B] font-bold uppercase block">Laporan Hari Ini</span>
-                    <span className="text-base sm:text-lg font-black font-mono text-[#1B4D3E] mt-0.5 block">{activeTeacherDetailEnriched?.reportsToday || 0}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#172033] block">
-                      Daftar Santri Binaan di Kelas {activeTeacherDetail.assignedClass || "-"} ({assignedStudents.length})
-                    </span>
-                  </div>
-
-                  {assignedStudents.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-[#94A3B8] bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]">
-                      Tidak ada santri yang terdaftar di kelas binaan ini.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="overflow-x-auto -mx-4 sm:mx-0 border border-[#E2E8F0] rounded-2xl">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] font-semibold">
-                              <th className="py-2.5 px-3">No</th>
-                              <th className="py-2.5 px-3">NIS</th>
-                              <th className="py-2.5 px-3">Nama Santri</th>
-                              <th className="py-2.5 px-3">Asrama & Kamar</th>
-                              <th className="py-2.5 px-3 text-center">Skor Akhlak</th>
-                              <th className="py-2.5 px-3 text-center">Status</th>
-                              <th className="py-2.5 px-3 text-right">Profil</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E2E8F0]">
-                            {paginatedAssignedStudents.map((s, idx) => {
-                              const studentNumber = (detailPage - 1) * DETAIL_PAGE_SIZE + idx + 1;
-                              return (
-                                <tr key={s.id} className="hover:bg-[#F8FAFC] transition-colors">
-                                  <td className="py-2.5 px-3 font-mono text-[#94A3B8]">{studentNumber}</td>
-                                  <td className="py-2.5 px-3 font-mono text-[#64748B]">{s.nis}</td>
-                                  <td className="py-2.5 px-3 font-bold text-[#172033]">{s.name}</td>
-                                  <td className="py-2.5 px-3 text-[#64748B]">{s.asrama || "-"} - {s.kamar || "-"}</td>
-                                  <td className="py-2.5 px-3 text-center font-bold font-mono text-[#1B4D3E]">
-                                    {s.currentScore.toFixed(3).replace(".", ",")}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-center">
-                                    <span
-                                      className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                                        s.status === "Baik" || s.status === "Aman"
-                                          ? "bg-[#ECFDF5] text-[#065F46]"
-                                          : s.status === "Perhatian"
-                                          ? "bg-[#FEFCE8] text-[#854D0E]"
-                                          : "bg-[#FEF2F2] text-[#991B1B]"
-                                      }`}
-                                    >
-                                      {s.status}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right">
-                                    <Link
-                                      href={`/guru/santri/${s.id}`}
-                                      className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#1B4D3E] text-white hover:bg-[#143B2F] inline-flex items-center gap-1"
-                                    >
-                                      <span>Profil</span>
-                                      <ExternalLink className="w-2.5 h-2.5" />
-                                    </Link>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      <Pagination
-                        currentPage={detailPage}
-                        totalPages={detailTotalPages}
-                        onPageChange={setDetailPage}
-                        totalItems={assignedStudents.length}
-                        itemsPerPage={DETAIL_PAGE_SIZE}
-                        itemName="santri"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="p-3 sm:p-4 border-t border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between">
-                <span className="text-[11px] text-[#64748B] font-medium">
-                  Total {assignedStudents.length} santri binaan
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTeacherDetail(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#1B4D3E] text-white hover:bg-[#143B2F] transition-colors"
-                >
-                  Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         <ShareModal
           isOpen={isShareModalOpen}
           onClose={() => {
@@ -1189,14 +948,6 @@ export default function AdminWaliKelasPage() {
           }}
           initialType={selectedTeacherToShare ? "USTADZ" : "SHOLAT"}
           targetUstadz={selectedTeacherToShare || undefined}
-        />
-
-        <PhotoViewerModal
-          isOpen={isPhotoViewerOpen}
-          onClose={() => setIsPhotoViewerOpen(false)}
-          items={photoItems}
-          currentIndex={photoViewerIndex}
-          onIndexChange={setPhotoViewerIndex}
         />
 
         <DeleteModal

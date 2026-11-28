@@ -22,7 +22,7 @@ import (
 
 func GetFeedback(c *fiber.Ctx) error {
 	roleVal := c.Locals("role")
-	if roleVal == nil || roleVal == "" {
+	if (roleVal == nil || roleVal == "") && os.Getenv("DEV_SHOW_ALL") != "true" {
 		return c.JSON(fiber.Map{"success": true, "data": []models.FeedbackRecord{}})
 	}
 
@@ -51,7 +51,7 @@ func GetFeedback(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var list []models.FeedbackRecord
+	list := make([]models.FeedbackRecord, 0)
 	for rows.Next() {
 		var f models.FeedbackRecord
 		var rawAI []byte

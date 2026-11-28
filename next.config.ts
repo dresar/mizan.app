@@ -15,9 +15,6 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   turbopack: {
     rules: {
       "*.css": {
@@ -25,6 +22,38 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  webpack: (config, { dev }) => {
+    const tailwindLoader = {
+      loader: require.resolve("@tailwindcss/turbopack"),
+      options: {
+        base: process.cwd(),
+        optimize: !dev,
+      },
+    };
+    const attachLoader = (rules: any[]) => {
+      for (const rule of rules) {
+        if (!rule || typeof rule !== "object") continue;
+        if (Array.isArray(rule.oneOf)) {
+          attachLoader(rule.oneOf);
+        }
+        if (Array.isArray(rule.rules)) {
+          attachLoader(rule.rules);
+        }
+        if (Array.isArray(rule.use)) {
+          const hasPostcss = rule.use.some(
+            (u: any) => typeof u === "object" && typeof u?.loader === "string" && u.loader.includes("postcss-loader")
+          );
+          if (hasPostcss) {
+            rule.use.push(tailwindLoader);
+          }
+        }
+      }
+    };
+    if (Array.isArray(config.module?.rules)) {
+      attachLoader(config.module.rules);
+    }
+    return config;
   },
 };
 

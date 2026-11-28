@@ -157,6 +157,8 @@ export default function GuruSantriListPage() {
                     <div className="flex items-center gap-2 min-w-0">
                       <Avatar
                         initials={santri.avatar}
+                        src={santri.avatarUrl}
+                        name={santri.name}
                         size="sm"
                         gender={santri.gender}
                         variant={santri.gender === "Putra" ? "primary" : "gold"}
@@ -201,6 +203,8 @@ export default function GuruSantriListPage() {
                       <div className="flex items-center gap-2 min-w-0">
                         <Avatar
                           initials={santri.avatar}
+                          src={santri.avatarUrl}
+                          name={santri.name}
                           size="sm"
                           gender={santri.gender}
                           variant={santri.gender === "Putra" ? "primary" : "gold"}
@@ -243,6 +247,9 @@ export default function GuruSantriListPage() {
                       <div className="flex items-center gap-3 min-w-0">
                         <Avatar
                           initials={santri.avatar}
+                          src={santri.avatarUrl}
+                          name={santri.name}
+                          gender={santri.gender}
                           size="md"
                           variant={santri.gender === "Putra" ? "primary" : "gold"}
                         />

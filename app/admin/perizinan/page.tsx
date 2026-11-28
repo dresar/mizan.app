@@ -12,12 +12,16 @@ import {
   Trash2,
   AlertTriangle,
   Download,
-  X
+  X,
+  Lock
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { PerizinanRecord } from "@/lib/mock-data";
 import { QrPassCard } from "@/components/QrPassCard";
+import { PerizinanLockPanel } from "@/components/PerizinanLockPanel";
+import { formatLockDateTimeID, isGlobalIzinLocked } from "@/lib/perizinan-lock";
+import { IzinAttachmentPreview } from "@/components/IzinAttachments";
 
 export default function AdminPerizinanPage() {
   const {
@@ -25,10 +29,12 @@ export default function AdminPerizinanPage() {
     sambanganList,
     approvePerizinan,
     deletePerizinan,
-    deleteSambangan
+    deleteSambangan,
+    settings
   } = useMizan();
 
-  const [activeTab, setActiveTab] = useState<"IZIN" | "SAMBANG">("IZIN");
+  const [activeTab, setActiveTab] = useState<"IZIN" | "SAMBANG" | "ATURAN">("IZIN");
+  const globalLock = useMemo(() => isGlobalIzinLocked(settings), [settings]);
   const [searchQuery, setSearchQuery] = useState("");
   const [genderFilter, setGenderFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -95,9 +101,9 @@ export default function AdminPerizinanPage() {
               </div>
               <div>
                 <h1 className="text-base sm:text-lg font-serif font-black text-[#172033] tracking-tight">
-                  Perizinan & Sambang
+                  Perizinan & Mudif / Kunjungan
                 </h1>
-                <p className="text-[10px] text-[#64748B]">Log izin santri & pos gerbang</p>
+                <p className="text-[10px] text-[#64748B]">Log izin santri, lampiran dokumen & pos gerbang</p>
               </div>
             </div>
 
@@ -123,7 +129,19 @@ export default function AdminPerizinanPage() {
                       : "text-[#64748B] hover:text-[#172033]"
                   }`}
                 >
-                  Sambang ({filteredSambangan.length})
+                  Mudif ({filteredSambangan.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("ATURAN")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                    activeTab === "ATURAN"
+                      ? "bg-white text-[#1B4D3E] shadow-2xs"
+                      : "text-[#64748B] hover:text-[#172033]"
+                  }`}
+                >
+                  <Lock className="w-3 h-3 text-[#A8833E]" />
+                  <span>Aturan & Kunci</span>
                 </button>
               </div>
 
@@ -146,44 +164,65 @@ export default function AdminPerizinanPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-[#E2EBF4]">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#FAF7EE] border border-[#D4C9B5] text-xs font-medium text-[#172033] focus:outline-hidden"
-              />
-            </div>
-
-            {activeTab === "IZIN" && (
-              <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-                {[
-                  { key: "ALL", label: "Semua" },
-                  { key: "MENUNGGU", label: "Menunggu" },
-                  { key: "DISETUJUI", label: "Disetujui" },
-                  { key: "BERJALAN", label: "Berjalan" },
-                  { key: "SELESAI", label: "Selesai" },
-                  { key: "DITOLAK", label: "Ditolak" }
-                ].map((st) => (
-                  <button
-                    key={st.key}
-                    type="button"
-                    onClick={() => setStatusFilter(st.key)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      statusFilter === st.key
-                        ? "bg-[#1B4D3E] text-white shadow-2xs"
-                        : "bg-[#FAF7EE] text-[#64748B] hover:text-[#172033]"
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
+          {globalLock.locked && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-900">
+              <div className="flex items-center gap-2">
+                <Lock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <span>
+                  <span className="font-bold">Kunci Massal Aktif ({globalLock.scope}):</span> {globalLock.reason} • Terbuka{" "}
+                  <span className="font-bold">{formatLockDateTimeID(globalLock.until)}</span>
+                </span>
               </div>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("ATURAN")}
+                className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 text-[10px] font-bold cursor-pointer shrink-0"
+              >
+                Kelola
+              </button>
+            </div>
+          )}
+
+          {activeTab !== "ATURAN" && (
+            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-[#E2EBF4]">
+              <div className="relative flex-1 min-w-[180px]">
+                <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari..."
+                  className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#FAF7EE] border border-[#D4C9B5] text-xs font-medium text-[#172033] focus:outline-hidden"
+                />
+              </div>
+
+              {activeTab === "IZIN" && (
+                <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+                  {[
+                    { key: "ALL", label: "Semua" },
+                    { key: "MENUNGGU", label: "Menunggu" },
+                    { key: "DISETUJUI", label: "Disetujui" },
+                    { key: "BERJALAN", label: "Berjalan" },
+                    { key: "SELESAI", label: "Selesai" },
+                    { key: "DITOLAK", label: "Ditolak" }
+                  ].map((st) => (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setStatusFilter(st.key)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                        statusFilter === st.key
+                          ? "bg-[#1B4D3E] text-white shadow-2xs"
+                          : "bg-[#FAF7EE] text-[#64748B] hover:text-[#172033]"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {deleteConfirmId && (
@@ -227,7 +266,9 @@ export default function AdminPerizinanPage() {
           </div>
         )}
 
-        {activeTab === "IZIN" ? (
+        {activeTab === "ATURAN" ? (
+          <PerizinanLockPanel />
+        ) : activeTab === "IZIN" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {filteredPerizinan.length === 0 ? (
               <div className="col-span-full p-8 text-center bg-white rounded-2xl border border-[#E2EBF4] text-[#64748B] space-y-1">
@@ -298,6 +339,7 @@ export default function AdminPerizinanPage() {
                           {p.waktuKembaliRiil && <div>Kembali: {p.waktuKembaliRiil}</div>}
                         </div>
                       )}
+                      <IzinAttachmentPreview value={p.buktiSuratUrl} />
                     </div>
                   </div>
 
@@ -352,7 +394,7 @@ export default function AdminPerizinanPage() {
             {filteredSambangan.length === 0 ? (
               <div className="col-span-full p-8 text-center bg-white rounded-2xl border border-[#E2EBF4] text-[#64748B] space-y-1">
                 <Users className="w-8 h-8 text-[#94A3B8] mx-auto" />
-                <p className="text-xs font-semibold">Tidak ada jadwal sambangan</p>
+                <p className="text-xs font-semibold">Tidak ada jadwal mudif / kunjungan</p>
               </div>
             ) : (
               filteredSambangan.map((s) => (
@@ -409,7 +451,7 @@ export default function AdminPerizinanPage() {
                         setDeleteConfirmId(s.id);
                       }}
                       className="w-7 h-7 rounded-lg text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
-                      title="Hapus Sambangan"
+                      title="Hapus Mudif"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

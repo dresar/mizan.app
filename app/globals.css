@@ -1,5 +1,5 @@
-@import "tailwindcss";
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Inter:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -66,7 +66,8 @@ button, a, input, select, textarea {
 }
 
 .mizan-card {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(3px);
   border-radius: 28px;
   border: 1px solid rgba(226, 235, 244, 0.85);
   box-shadow: 8px 8px 24px rgba(160, 175, 195, 0.22), -8px -8px 24px rgba(255, 255, 255, 0.95);
@@ -74,14 +75,14 @@ button, a, input, select, textarea {
 }
 
 .dark .mizan-card {
-  background: #111a2e !important;
+  background: rgba(17, 26, 46, 0.88) !important;
   border-color: rgba(51, 65, 85, 0.6) !important;
   box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
   color: #f8fafc !important;
 }
 
 .mizan-card-sub {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.9);
   border-radius: 20px;
   border: 1px solid rgba(226, 235, 244, 0.75);
   box-shadow: 4px 4px 12px rgba(160, 175, 195, 0.16), -4px -4px 12px rgba(255, 255, 255, 0.95);
@@ -89,7 +90,7 @@ button, a, input, select, textarea {
 }
 
 .dark .mizan-card-sub {
-  background: #152238 !important;
+  background: rgba(21, 34, 56, 0.88) !important;
   border-color: rgba(51, 65, 85, 0.5) !important;
   box-shadow: 0 2px 10px -1px rgba(0, 0, 0, 0.5) !important;
   color: #f8fafc !important;

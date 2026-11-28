@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"time"
 
@@ -27,7 +28,7 @@ func GetData(c *fiber.Ctx) error {
 	userIDVal := c.Locals("user_id")
 	userID, _ := userIDVal.(string)
 
-	if role == "" {
+	if role == "" && os.Getenv("DEV_SHOW_ALL") != "true" {
 		var settingsMap map[string]interface{}
 		row := pool.QueryRow(ctx, `SELECT value FROM app_settings WHERE key = 'general' LIMIT 1`)
 		var rawSettings []byte
@@ -56,13 +57,14 @@ func GetData(c *fiber.Ctx) error {
 		santriRows, err := pool.Query(ctx, `
 			SELECT 
 				id, nis, name, gender, class, asrama, kamar, 
-				base_score, current_score, status, avatar,
+				base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
 				COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
 				COALESCE(total_hadir, 28), COALESCE(total_alpa, 0),
 				COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 				COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 				COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
-				COALESCE(current_health_status, 'Sehat')
+				COALESCE(current_health_status, 'Sehat'),
+				COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
 			FROM santri 
 			WHERE id = $1 OR LOWER(nis) = LOWER($2)
 			ORDER BY name ASC
@@ -72,16 +74,17 @@ func GetData(c *fiber.Ctx) error {
 		}
 		defer santriRows.Close()
 
-		var santriList []models.Santri
+		santriList := make([]models.Santri, 0)
 		for santriRows.Next() {
 			var s models.Santri
 			if err := santriRows.Scan(
 				&s.ID, &s.NIS, &s.Name, &s.Gender, &s.Class, &s.Asrama, &s.Kamar,
-				&s.BaseScore, &s.CurrentScore, &s.Status, &s.Avatar,
+				&s.BaseScore, &s.CurrentScore, &s.Status, &s.Avatar, &s.AvatarURL,
 				&s.WaliName, &s.WaliPhone, &s.TotalHadir, &s.TotalAlpa,
 				&s.MusyrifID, &s.MusyrifName, &s.MusyrifPhone,
 				&s.RiwayatAlergi, &s.RiwayatPenyakit,
 				&s.DailyPocketLimit, &s.PocketBalance, &s.CurrentHealthStatus,
+				&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
 			); err == nil {
 				santriList = append(santriList, s)
 			}
@@ -96,7 +99,7 @@ func GetData(c *fiber.Ctx) error {
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
 			ORDER BY created_at DESC LIMIT 2000
 		`, santriID, username)
-		var absList []models.AbsensiRecord
+		absList := make([]models.AbsensiRecord, 0)
 		if absRows != nil {
 			defer absRows.Close()
 			for absRows.Next() {
@@ -116,12 +119,14 @@ func GetData(c *fiber.Ctx) error {
 				id, santri_id, santri_name, santri_class, guru_id,
 				guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
 				tingkat, score, notes, proof_file_name, proof_file_size,
-				to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key
+				to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key,
+				COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
+				COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN')
 			FROM penilaian 
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
 			ORDER BY created_at DESC LIMIT 300
 		`, santriID, username)
-		var penList []models.PenilaianRecord
+		penList := make([]models.PenilaianRecord, 0)
 		if penRows != nil {
 			defer penRows.Close()
 			for penRows.Next() {
@@ -131,6 +136,8 @@ func GetData(c *fiber.Ctx) error {
 					&p.GuruName, &p.Type, &p.CategoryName, &p.UnsurName, &p.IndicatorText,
 					&p.Tingkat, &p.Score, &p.Notes, &p.ProofFileName, &p.ProofFileSize,
 					&p.CreatedAt, &p.DateKey,
+					&p.ProofURL, &p.IncidentDate, &p.IncidentTime,
+					&p.Location, &p.WitnessName, &p.DueProcess,
 				); err == nil {
 					penList = append(penList, p)
 				}
@@ -159,13 +166,14 @@ func GetData(c *fiber.Ctx) error {
 	santriRows, err := pool.Query(ctx, `
 		SELECT 
 			id, nis, name, gender, class, asrama, kamar, 
-			base_score, current_score, status, avatar,
+			base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
 			COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
 			COALESCE(total_hadir, 28), COALESCE(total_alpa, 0),
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 			COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
-			COALESCE(current_health_status, 'Sehat')
+			COALESCE(current_health_status, 'Sehat'),
+			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
 		FROM santri ORDER BY name ASC
 	`)
 	if err != nil {
@@ -173,16 +181,17 @@ func GetData(c *fiber.Ctx) error {
 	}
 	defer santriRows.Close()
 
-	var santriList []models.Santri
+	santriList := make([]models.Santri, 0)
 	for santriRows.Next() {
 		var s models.Santri
 		if err := santriRows.Scan(
 			&s.ID, &s.NIS, &s.Name, &s.Gender, &s.Class, &s.Asrama, &s.Kamar,
-			&s.BaseScore, &s.CurrentScore, &s.Status, &s.Avatar,
+			&s.BaseScore, &s.CurrentScore, &s.Status, &s.Avatar, &s.AvatarURL,
 			&s.WaliName, &s.WaliPhone, &s.TotalHadir, &s.TotalAlpa,
 			&s.MusyrifID, &s.MusyrifName, &s.MusyrifPhone,
 			&s.RiwayatAlergi, &s.RiwayatPenyakit,
 			&s.DailyPocketLimit, &s.PocketBalance, &s.CurrentHealthStatus,
+			&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
 		); err == nil {
 			santriList = append(santriList, s)
 		}
@@ -197,7 +206,7 @@ func GetData(c *fiber.Ctx) error {
 		WHERE is_active = true 
 		ORDER BY name ASC
 	`)
-	var userList []models.UserProfile
+	userList := make([]models.UserProfile, 0)
 	if userRows != nil {
 		defer userRows.Close()
 		for userRows.Next() {
@@ -223,7 +232,7 @@ func GetData(c *fiber.Ctx) error {
 		GROUP BY c.id, c.name, c.gender, c.wali_kelas, c.guru_id, c.pendamping_wali, c.pendamping_id, c.asisten_wali
 		ORDER BY c.name ASC
 	`)
-	var classList []models.ClassInfo
+	classList := make([]models.ClassInfo, 0)
 	if classRows != nil {
 		defer classRows.Close()
 		for classRows.Next() {
@@ -258,7 +267,7 @@ func GetData(c *fiber.Ctx) error {
 		WHERE u.role IN ('GURU', 'PENGASUHAN') AND u.is_active = true
 		ORDER BY u.name ASC
 	`)
-	var guruList []models.GuruMonitoring
+	guruList := make([]models.GuruMonitoring, 0)
 	if guruRows != nil {
 		defer guruRows.Close()
 		for guruRows.Next() {
@@ -279,7 +288,7 @@ func GetData(c *fiber.Ctx) error {
 			notes, to_char(created_at, 'HH24:MI WIB')
 		FROM absensi ORDER BY created_at DESC LIMIT 2000
 	`)
-	var absList []models.AbsensiRecord
+	absList := make([]models.AbsensiRecord, 0)
 	if absRows != nil {
 		defer absRows.Close()
 		for absRows.Next() {
@@ -299,10 +308,12 @@ func GetData(c *fiber.Ctx) error {
 			id, santri_id, santri_name, santri_class, guru_id,
 			guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
 			tingkat, score, notes, proof_file_name, proof_file_size,
-			to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key
+			to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), date_key,
+			COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
+			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN')
 		FROM penilaian ORDER BY created_at DESC LIMIT 300
 	`)
-	var penList []models.PenilaianRecord
+	penList := make([]models.PenilaianRecord, 0)
 	if penRows != nil {
 		defer penRows.Close()
 		for penRows.Next() {
@@ -312,6 +323,8 @@ func GetData(c *fiber.Ctx) error {
 				&p.GuruName, &p.Type, &p.CategoryName, &p.UnsurName, &p.IndicatorText,
 				&p.Tingkat, &p.Score, &p.Notes, &p.ProofFileName, &p.ProofFileSize,
 				&p.CreatedAt, &p.DateKey,
+				&p.ProofURL, &p.IncidentDate, &p.IncidentTime,
+				&p.Location, &p.WitnessName, &p.DueProcess,
 			); err == nil {
 				penList = append(penList, p)
 			}
@@ -325,7 +338,7 @@ func GetData(c *fiber.Ctx) error {
 		_ = json.Unmarshal(rawSettings, &settingsMap)
 	}
 
-	var kelasListStrings []string
+	kelasListStrings := make([]string, 0)
 	for _, c := range classList {
 		kelasListStrings = append(kelasListStrings, c.Name)
 	}
@@ -407,4 +420,39 @@ func GetData(c *fiber.Ctx) error {
 		"categories":    categoriesList,
 		"settings":      settingsMap,
 	})
+}
+
+func UpdateGuruStatus(c *fiber.Ctx) error {
+	var req struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if err := c.BodyParser(&req); err != nil || req.ID == "" || req.Status == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "ID guru dan status wajib diisi")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var name, gender, assignedClass string
+	_ = pool.QueryRow(ctx, "SELECT name, COALESCE(gender, 'Putra'), COALESCE(assigned_class, '1A') FROM users WHERE id = $1", req.ID).Scan(&name, &gender, &assignedClass)
+	if name == "" {
+		name = req.ID
+	}
+
+	_, err := pool.Exec(ctx, `
+		INSERT INTO guru_monitoring (id, name, asrama, last_login, report_count_today, status, gender, assigned_class)
+		VALUES ($1, $2, '', 'Aktif', 0, $3, $4, $5)
+		ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, last_login = 'Aktif'
+	`, req.ID, name, req.Status, gender, assignedClass)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	return utils.SendSuccess(c, fiber.Map{"id": req.ID, "status": req.Status}, "Status guru diperbarui")
 }

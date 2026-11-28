@@ -69,7 +69,7 @@ func GetAbsensi(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var list []models.AbsensiRecord
+	list := make([]models.AbsensiRecord, 0)
 	for rows.Next() {
 		var a models.AbsensiRecord
 		if err := rows.Scan(
@@ -116,10 +116,47 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 		nowStr := utils.NowWIB().Format("15:04 WIB")
 
 		for _, rec := range payload.Records {
-			var santriName string
-			_ = tx.QueryRow(ctx, "SELECT name FROM santri WHERE id = $1", rec.SantriID).Scan(&santriName)
+			var santriName, dbClass, dbGender string
+			var curScore float64
+			_ = tx.QueryRow(ctx, "SELECT name, class, gender, current_score FROM santri WHERE id = $1", rec.SantriID).Scan(&santriName, &dbClass, &dbGender, &curScore)
+			if santriName == "" {
+				santriName = rec.SantriName
+			}
 			if santriName == "" {
 				santriName = "Santri"
+			}
+			sClass := payload.Class
+			if sClass == "" {
+				sClass = rec.SantriClass
+			}
+			if sClass == "" {
+				sClass = dbClass
+			}
+			sGender := payload.Gender
+			if sGender == "" {
+				sGender = rec.Gender
+			}
+			if sGender == "" {
+				sGender = dbGender
+			}
+			gID := payload.GuruID
+			if gID == "" {
+				gID = rec.GuruID
+			}
+			gName := payload.GuruName
+			if gName == "" {
+				gName = rec.GuruName
+			}
+			waktu := payload.WaktuSholat
+			if waktu == "" {
+				waktu = rec.WaktuSholat
+			}
+			if waktu == "" {
+				waktu = "Subuh"
+			}
+			tgl := payload.Date
+			if tgl == "" {
+				tgl = rec.Date
 			}
 
 			id := fmt.Sprintf("abs-%d-%s", time.Now().UnixNano(), rec.SantriID)
@@ -131,12 +168,32 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 					score_impact, notes, created_at
 				) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
 				ON CONFLICT (id) DO NOTHING
-			`, id, rec.SantriID, santriName, payload.Class, payload.Gender,
-				payload.GuruID, payload.GuruName, payload.WaktuSholat, payload.Date,
+			`, id, rec.SantriID, santriName, sClass, sGender,
+				gID, gName, waktu, tgl,
 				rec.Status, rec.ScoreImpact, rec.Notes)
 
 			if err == nil {
 				savedCount++
+				newScore := curScore + rec.ScoreImpact
+				if newScore < 0 {
+					newScore = 0
+				} else if newScore > 100 {
+					newScore = 100
+				}
+				hadirInc := 0
+				alpaInc := 0
+				if rec.Status == "Hadir" {
+					hadirInc = 1
+				} else if rec.Status == "Alpa" {
+					alpaInc = 1
+				}
+				_, _ = tx.Exec(ctx, `
+					UPDATE santri SET
+						current_score = $1,
+						total_hadir = COALESCE(total_hadir, 0) + $2,
+						total_alpa = COALESCE(total_alpa, 0) + $3
+					WHERE id = $4
+				`, newScore, hadirInc, alpaInc, rec.SantriID)
 			}
 		}
 

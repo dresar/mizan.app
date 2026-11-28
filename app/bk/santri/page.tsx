@@ -17,13 +17,12 @@ import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { Pagination } from "@/components/ui/Pagination";
-import { generateSantriPdf } from "@/lib/pdf-generator";
+import { generateSantriPdf, previewSantriPdf } from "@/lib/pdf-generator";
 import { ShareModal } from "@/components/ShareModal";
-import { PhotoViewerModal, PhotoItem } from "@/components/PhotoViewerModal";
 import { Santri } from "@/lib/mock-data";
 
 export default function BkSantriListPage() {
-  const { accessibleSantriList, currentUser, penilaianList, absensiList, showToast } = useMizan();
+  const { accessibleSantriList, currentUser, penilaianList, absensiList, keaktifanList, showToast } = useMizan();
   const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
   const [searchQuery, setSearchQuery] = useState("");
   const [genderFilter, setGenderFilter] = useState<"Semua" | "Putra" | "Putri">(
@@ -34,8 +33,6 @@ export default function BkSantriListPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [shareTargetSantri, setShareTargetSantri] = useState<Santri | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false);
-  const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
   const PAGE_SIZE = 12;
 
@@ -65,33 +62,6 @@ export default function BkSantriListPage() {
     const start = (currentPage - 1) * PAGE_SIZE;
     return filteredSantri.slice(start, start + PAGE_SIZE);
   }, [filteredSantri, currentPage]);
-
-  const photoItems: PhotoItem[] = useMemo(() => {
-    return paginatedSantri.map((s) => {
-      const defaultAvatar =
-        s.gender === "Putri"
-          ? "/default-avatar-santriwati.jpg"
-          : "/default-avatar-santri.jpg";
-      return {
-        id: s.id,
-        name: s.name,
-        role: `Santri Kelas ${s.class} (${s.gender === "Putra" ? "L" : "P"})`,
-        photoUrl: s.avatarUrl || defaultAvatar,
-        avatarInitials: s.avatar,
-        gender: s.gender,
-        classInfo: s.class,
-        nis: s.nis
-      };
-    });
-  }, [paginatedSantri]);
-
-  const handleOpenPhotoViewer = (santriId: string) => {
-    const idx = photoItems.findIndex((item) => item.id === santriId);
-    if (idx !== -1) {
-      setPhotoViewerIndex(idx);
-      setIsPhotoViewerOpen(true);
-    }
-  };
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
@@ -126,12 +96,24 @@ export default function BkSantriListPage() {
       showToast(`Menyiapkan rapor ${santri.name}...`, "info");
       const studentPenilaian = penilaianList.filter((p) => p.santriId === santri.id);
       const studentAbsensi = absensiList.filter((a) => a.santriId === santri.id);
-      await generateSantriPdf(santri, studentPenilaian, studentAbsensi);
+      const studentKeaktifan = keaktifanList.filter((k) => k.santriId === santri.id);
+      await generateSantriPdf(santri, studentPenilaian, studentAbsensi, undefined, studentKeaktifan);
       showToast(`Rapor ${santri.name} siap`, "success");
     } catch (err: unknown) {
       if ((err as Error)?.name !== "AbortError") {
         showToast("Gagal mengunduh rapor", "error");
       }
+    }
+  };
+
+  const handlePreviewRapor = async (santri: Santri) => {
+    try {
+      const studentPenilaian = penilaianList.filter((p) => p.santriId === santri.id);
+      const studentAbsensi = absensiList.filter((a) => a.santriId === santri.id);
+      const studentKeaktifan = keaktifanList.filter((k) => k.santriId === santri.id);
+      await previewSantriPdf(santri, studentPenilaian, studentAbsensi, undefined, studentKeaktifan);
+    } catch {
+      showToast("Gagal membuka pratinjau PDF", "error");
     }
   };
 
@@ -261,10 +243,10 @@ export default function BkSantriListPage() {
                     key={santri.id}
                     className="group relative rounded-2xl sm:rounded-3xl overflow-hidden bg-white border border-[#E2EBF4] shadow-2xs hover:shadow-2xl hover:border-[#1B4D3E]/40 hover:-translate-y-1.5 transition-all duration-500 flex flex-col justify-between text-left"
                   >
-                    <div
-                      onClick={() => handleOpenPhotoViewer(santri.id)}
-                      className="sheen-wrapper relative w-full aspect-square overflow-hidden bg-[#0E271F] shrink-0 cursor-pointer"
-                      title="Klik untuk melihat foto santri"
+                    <Link
+                      href={`/bk/santri/${santri.id}`}
+                      className="sheen-wrapper relative w-full aspect-square overflow-hidden bg-[#0E271F] shrink-0 block"
+                      title="Lihat profil santri"
                     >
                       <img
                         src={photoUrl}
@@ -275,7 +257,7 @@ export default function BkSantriListPage() {
                         className="w-full h-full object-cover object-top group-hover:scale-108 transition-transform duration-700 ease-out"
                       />
                       <div className="absolute inset-x-0 bottom-0 h-10 sm:h-14 bg-gradient-to-t from-white via-white/50 to-transparent pointer-events-none" />
-                    </div>
+                    </Link>
 
                     <div className="p-2.5 sm:p-4 flex flex-col justify-between flex-1 bg-white space-y-2.5">
                       <div className="space-y-1 sm:space-y-1.5">
@@ -428,10 +410,18 @@ export default function BkSantriListPage() {
 
                         <button
                           type="button"
-                          onClick={() => handleDownloadRapor(santri)}
-                          className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5] border border-[#A7F3D0] transition-colors"
+                          onClick={() => handlePreviewRapor(santri)}
+                          className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-[#FAF7EE] text-[#1B4D3E] hover:bg-[#F3EEDC] border border-[#C5A059]/40 transition-colors cursor-pointer"
                         >
-                          Rapor
+                          Lihat PDF
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadRapor(santri)}
+                          className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5] border border-[#A7F3D0] transition-colors cursor-pointer"
+                        >
+                          Unduh
                         </button>
 
                         <button
@@ -474,14 +464,6 @@ export default function BkSantriListPage() {
           }}
           initialType="SANTRI"
           targetSantri={shareTargetSantri || undefined}
-        />
-
-        <PhotoViewerModal
-          isOpen={isPhotoViewerOpen}
-          onClose={() => setIsPhotoViewerOpen(false)}
-          items={photoItems}
-          currentIndex={photoViewerIndex}
-          onIndexChange={setPhotoViewerIndex}
         />
       </div>
     </RoleShell>

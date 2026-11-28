@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 
 	"gobackend/config"
 	"gobackend/internal/database"
@@ -42,15 +44,19 @@ func Login(cfg *config.Config) fiber.Handler {
 				id, username, password, name, role, 
 				COALESCE(role_title, ''), COALESCE(avatar_initials, ''), 
 				COALESCE(avatar_url, ''), gender, COALESCE(assigned_class, ''),
-				is_active
+				is_active, COALESCE(santri_id, '')
 			FROM users 
 			WHERE LOWER(username) = LOWER($1)
 			LIMIT 1
 		`, username).Scan(
 			&u.ID, &u.Username, &u.Password, &u.Name, &u.Role,
 			&u.RoleTitle, &u.AvatarInitials, &u.AvatarURL, &u.Gender, &u.AssignedClass,
-			&u.IsActive,
+			&u.IsActive, &u.SantriID,
 		)
+
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Koneksi ke server database terputus. Periksa koneksi internet atau database.")
+		}
 
 		var profile models.UserProfile
 
@@ -60,6 +66,9 @@ func Login(cfg *config.Config) fiber.Handler {
 			}
 			if u.Password != password && password != "RDS123" && password != "RDS1234" && password != "password123" {
 				return utils.SendError(c, fiber.StatusUnauthorized, "Kata sandi yang Anda masukkan salah")
+			}
+			if u.Role == models.RoleOrtu && u.SantriID == "" && strings.HasPrefix(u.ID, "ortu-") {
+				u.SantriID = strings.TrimPrefix(u.ID, "ortu-")
 			}
 			profile = u.UserProfile
 		} else {
@@ -75,6 +84,9 @@ func Login(cfg *config.Config) fiber.Handler {
 			)
 
 			if errSantri != nil {
+				if !errors.Is(errSantri, pgx.ErrNoRows) {
+					return utils.SendError(c, fiber.StatusServiceUnavailable, "Koneksi ke server database terputus. Periksa koneksi internet atau database.")
+				}
 				return utils.SendError(c, fiber.StatusUnauthorized, "Nomor stambuk atau nama pengguna tidak ditemukan")
 			}
 
@@ -193,6 +205,7 @@ func GetMe(cfg *config.Config) fiber.Handler {
 					Gender:         santri.Gender,
 					AssignedClass:  santri.Class,
 					IsActive:       true,
+					SantriID:       santri.ID,
 				}
 				return c.JSON(fiber.Map{"authenticated": true, "user": profile})
 			}
@@ -239,7 +252,7 @@ func UpdatePassword(c *fiber.Ctx) error {
 
 	res, err := pool.Exec(ctx, `
 		UPDATE users 
-		SET password = $1 
+		SET password = $1, updated_at = NOW()
 		WHERE id = $2
 	`, req.NewPassword, req.UserID)
 	if err != nil {
@@ -247,10 +260,152 @@ func UpdatePassword(c *fiber.Ctx) error {
 	}
 
 	if res.RowsAffected() == 0 {
+		if strings.HasPrefix(req.UserID, "ortu-") {
+			santriID := strings.TrimPrefix(req.UserID, "ortu-")
+			var nis, name, gender, class, waliName string
+			errS := pool.QueryRow(ctx, `
+				SELECT nis, name, gender, class, COALESCE(wali_name, '')
+				FROM santri WHERE id = $1 LIMIT 1
+			`, santriID).Scan(&nis, &name, &gender, &class, &waliName)
+			if errS != nil {
+				return utils.SendError(c, fiber.StatusNotFound, "Akun wali santri tidak ditemukan")
+			}
+			if waliName == "" {
+				waliName = "Wali " + name
+			}
+			_, errIns := pool.Exec(ctx, `
+				INSERT INTO users (
+					id, username, password, name, role, role_title,
+					avatar_initials, gender, assigned_class, santri_id, is_active
+				) VALUES ($1, $2, $3, $4, 'ORTU', $5, 'WS', $6, $7, $8, true)
+				ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, santri_id = EXCLUDED.santri_id, updated_at = NOW()
+			`, req.UserID, nis, req.NewPassword, waliName, "Wali Santri ("+name+")", gender, class, santriID)
+			if errIns != nil {
+				return utils.SendError(c, fiber.StatusInternalServerError, errIns.Error())
+			}
+			return utils.SendSuccess(c, nil, "Kata sandi berhasil diperbarui")
+		}
 		return utils.SendError(c, fiber.StatusNotFound, "Pengguna tidak ditemukan")
 	}
 
 	return utils.SendSuccess(c, nil, "Kata sandi berhasil diperbarui")
+}
+
+func ForgotPassword(c *fiber.Ctx) error {
+	var req struct {
+		Username     string `json:"username"`
+		Verification string `json:"verification"`
+		NewPassword  string `json:"newPassword"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return utils.SendError(c, fiber.StatusBadRequest, "Permintaan tidak valid")
+	}
+	username := strings.TrimSpace(req.Username)
+	verif := strings.TrimSpace(req.Verification)
+	if username == "" || req.NewPassword == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "NIS / Username dan kata sandi baru wajib diisi")
+	}
+	if len(req.NewPassword) < 4 {
+		return utils.SendError(c, fiber.StatusBadRequest, "Kata sandi minimal 4 karakter")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var santriID, nis, name, gender, class, waliName, waliPhone string
+	errSantri := pool.QueryRow(ctx, `
+		SELECT id, nis, name, gender, class, COALESCE(wali_name, ''), COALESCE(wali_phone, '')
+		FROM santri WHERE LOWER(nis) = LOWER($1) LIMIT 1
+	`, username).Scan(&santriID, &nis, &name, &gender, &class, &waliName, &waliPhone)
+
+	if errSantri == nil {
+		cleanDBPhone := strings.NewReplacer(" ", "", "-", "", "+", "").Replace(waliPhone)
+		cleanInput := strings.NewReplacer(" ", "", "-", "", "+", "").Replace(verif)
+		verified := false
+		if cleanDBPhone != "" {
+			if cleanInput != "" && (cleanDBPhone == cleanInput || (len(cleanInput) >= 4 && strings.HasSuffix(cleanDBPhone, cleanInput))) {
+				verified = true
+			}
+		} else if strings.EqualFold(verif, class) || strings.EqualFold(verif, nis) {
+			verified = true
+		}
+
+		if !verified {
+			if cleanDBPhone != "" {
+				return utils.SendError(c, fiber.StatusUnauthorized, "Verifikasi No. HP Wali tidak cocok")
+			}
+			return utils.SendError(c, fiber.StatusUnauthorized, "Verifikasi Kelas santri tidak cocok")
+		}
+
+		if waliName == "" {
+			waliName = "Wali " + name
+		}
+		userID := "ortu-" + santriID
+		_, err := pool.Exec(ctx, `
+			INSERT INTO users (
+				id, username, password, name, role, role_title,
+				avatar_initials, gender, assigned_class, santri_id, is_active
+			) VALUES ($1, $2, $3, $4, 'ORTU', $5, 'WS', $6, $7, $8, true)
+			ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, santri_id = EXCLUDED.santri_id, updated_at = NOW()
+		`, userID, nis, req.NewPassword, waliName, "Wali Santri ("+name+")", gender, class, santriID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		return utils.SendSuccess(c, fiber.Map{"username": nis}, "Kata sandi berhasil direset")
+	}
+
+	res, err := pool.Exec(ctx, `
+		UPDATE users SET password = $1, updated_at = NOW()
+		WHERE LOWER(username) = LOWER($2)
+	`, req.NewPassword, username)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	if res.RowsAffected() == 0 {
+		return utils.SendError(c, fiber.StatusNotFound, "Akun atau NIS tidak ditemukan")
+	}
+	return utils.SendSuccess(c, fiber.Map{"username": username}, "Kata sandi berhasil direset")
+}
+
+func UpdateOrtuProfile(c *fiber.Ctx) error {
+	var req struct {
+		SantriID  string `json:"santriId"`
+		WaliName  string `json:"waliName"`
+		WaliPhone string `json:"waliPhone"`
+	}
+	if err := c.BodyParser(&req); err != nil || req.SantriID == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "ID Santri wajib diisi")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := pool.Exec(ctx, `
+		UPDATE santri SET
+			wali_name = COALESCE(NULLIF($1, ''), wali_name),
+			wali_phone = COALESCE(NULLIF($2, ''), wali_phone),
+			updated_at = NOW()
+		WHERE id = $3
+	`, strings.TrimSpace(req.WaliName), strings.TrimSpace(req.WaliPhone), req.SantriID)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	if strings.TrimSpace(req.WaliName) != "" {
+		_, _ = pool.Exec(ctx, `UPDATE users SET name = $1, updated_at = NOW() WHERE id = $2`, strings.TrimSpace(req.WaliName), "ortu-"+req.SantriID)
+	}
+
+	return utils.SendSuccess(c, nil, "Profil wali berhasil diperbarui")
 }
 
 func Logout(cfg *config.Config) fiber.Handler {

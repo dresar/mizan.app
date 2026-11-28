@@ -28,13 +28,14 @@ func GetSantri(c *fiber.Ctx) error {
 	sql := `
 		SELECT 
 			id, nis, name, gender, class, asrama, kamar, 
-			base_score, current_score, status, avatar,
+			base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
 			COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
 			COALESCE(total_hadir, 28), COALESCE(total_alpa, 0),
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 			COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
-			COALESCE(current_health_status, 'Sehat')
+			COALESCE(current_health_status, 'Sehat'),
+			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
 		FROM santri
 		WHERE 1=1
 	`
@@ -75,11 +76,12 @@ func GetSantri(c *fiber.Ctx) error {
 		var s models.Santri
 		if err := rows.Scan(
 			&s.ID, &s.NIS, &s.Name, &s.Gender, &s.Class, &s.Asrama, &s.Kamar,
-			&s.BaseScore, &s.CurrentScore, &s.Status, &s.Avatar,
+			&s.BaseScore, &s.CurrentScore, &s.Status, &s.Avatar, &s.AvatarURL,
 			&s.WaliName, &s.WaliPhone, &s.TotalHadir, &s.TotalAlpa,
 			&s.MusyrifID, &s.MusyrifName, &s.MusyrifPhone,
 			&s.RiwayatAlergi, &s.RiwayatPenyakit,
 			&s.DailyPocketLimit, &s.PocketBalance, &s.CurrentHealthStatus,
+			&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
 		); err == nil {
 			list = append(list, s)
 		}
@@ -172,11 +174,11 @@ func CreateSantri(c *fiber.Ctx) error {
 	_, err := pool.Exec(ctx, `
 		INSERT INTO santri (
 			id, nis, name, gender, class, asrama, kamar,
-			base_score, current_score, status, avatar,
+			base_score, current_score, status, avatar, avatar_url,
 			wali_name, wali_phone
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 	`, s.ID, s.NIS, s.Name, s.Gender, s.Class, s.Asrama, s.Kamar,
-		s.BaseScore, s.CurrentScore, s.Status, avatar,
+		s.BaseScore, s.CurrentScore, s.Status, avatar, s.AvatarURL,
 		s.WaliName, s.WaliPhone)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
@@ -217,11 +219,15 @@ func UpdateSantri(c *fiber.Ctx) error {
 			riwayat_penyakit = COALESCE(NULLIF($14, ''), riwayat_penyakit),
 			daily_pocket_limit = CASE WHEN $15 > 0 THEN $15 ELSE daily_pocket_limit END,
 			pocket_balance = CASE WHEN $16 >= 0 THEN $16 ELSE pocket_balance END,
-			current_health_status = COALESCE(NULLIF($17, ''), current_health_status)
-		WHERE id = $18
+			current_health_status = COALESCE(NULLIF($17, ''), current_health_status),
+			avatar_url = COALESCE(NULLIF($18, ''), avatar_url),
+			nis = COALESCE(NULLIF($19, ''), nis),
+			base_score = CASE WHEN $20 > 0 THEN $20 ELSE base_score END,
+			updated_at = NOW()
+		WHERE id = $21
 	`, s.Name, s.Gender, s.Class, s.Asrama, s.Kamar, s.CurrentScore, s.Status, s.WaliName, s.WaliPhone,
 		s.MusyrifID, s.MusyrifName, s.MusyrifPhone, s.RiwayatAlergi, s.RiwayatPenyakit,
-		s.DailyPocketLimit, s.PocketBalance, s.CurrentHealthStatus, s.ID)
+		s.DailyPocketLimit, s.PocketBalance, s.CurrentHealthStatus, s.AvatarURL, s.NIS, s.BaseScore, s.ID)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}

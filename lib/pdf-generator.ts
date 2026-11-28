@@ -1,13 +1,112 @@
 import { jsPDF } from "jspdf";
-import { Santri, PenilaianRecord, AbsensiRecord } from "./mock-data";
+import { Santri, PenilaianRecord, AbsensiRecord, KeaktifanRecord } from "./mock-data";
 import { KOP_SURAT_BASE64 } from "./kop-surat-base64";
+import {
+  RAPORT_LOGO_BIRU_BASE64,
+  DEFAULT_AVATAR_PUTRA_BASE64,
+  DEFAULT_AVATAR_PUTRI_BASE64
+} from "./raport-assets-base64";
+
+let globalActiveSemester = "Ganjil 2026/2027";
+
+export interface RaporOfficials {
+  ketuaPengasuhanPutra?: string;
+  ketuaPengasuhanPutri?: string;
+  pimpinanPonpesPutra?: string;
+  pimpinanPonpesPutri?: string;
+}
+
+let globalRaporOfficials: RaporOfficials = {
+  ketuaPengasuhanPutra: "",
+  ketuaPengasuhanPutri: "",
+  pimpinanPonpesPutra: "Ust. H. Ahmad Syukri, Lc.",
+  pimpinanPonpesPutri: "Ust. H. Ahmad Syukri, Lc."
+};
+
+export function setGlobalActiveSemester(semester?: string): void {
+  if (semester && semester.trim()) {
+    globalActiveSemester = semester.trim();
+  }
+}
+
+export function setGlobalRaporOfficials(officials?: RaporOfficials): void {
+  if (!officials) return;
+  globalRaporOfficials = {
+    ketuaPengasuhanPutra: (officials.ketuaPengasuhanPutra || "").trim(),
+    ketuaPengasuhanPutri: (officials.ketuaPengasuhanPutri || "").trim(),
+    pimpinanPonpesPutra: (officials.pimpinanPonpesPutra || "").trim() || "Ust. H. Ahmad Syukri, Lc.",
+    pimpinanPonpesPutri: (officials.pimpinanPonpesPutri || "").trim() || "Ust. H. Ahmad Syukri, Lc."
+  };
+}
+
+export function getGlobalActiveSemester(): string {
+  return globalActiveSemester;
+}
+
+function getTodayWIBLabel(): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    }).format(new Date());
+  } catch {
+    return "";
+  }
+}
+
+function fitPdfText(doc: jsPDF, text: string, maxWidthMm: number): string {
+  const clean = (text || "-").trim() || "-";
+  if (doc.getTextWidth(clean) <= maxWidthMm) return clean;
+  let out = clean;
+  while (out.length > 3 && doc.getTextWidth(out + "...") > maxWidthMm) {
+    out = out.slice(0, -1);
+  }
+  return out + "...";
+}
+
+function compactAsramaText(asrama?: string, kamar?: string): string {
+  const a = (asrama || "Pusat")
+    .replace(/^Asrama\s+/i, "")
+    .replace(/Kampus\s+/i, "")
+    .trim();
+  const k = (kamar || "-").replace(/^Kamar\s+/i, "").trim();
+  if (!k || k === "-") return a || "Pusat";
+  return `${a} / ${k}`;
+}
+
+async function resolveAvatarDataUrl(avatarUrl?: string, avatar?: string): Promise<string | null> {
+  const candidate = avatarUrl || (avatar && avatar.startsWith("data:") ? avatar : "");
+  if (!candidate) return null;
+  if (candidate.startsWith("data:image/")) return candidate;
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch(candidate);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        resolve(typeof reader.result === "string" ? reader.result : null);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
 
 export function renderSantriReportPage(
   doc: jsPDF,
   santri: Santri,
   penilaianList: PenilaianRecord[] = [],
   absensiList: AbsensiRecord[] = [],
-  printDate = "1 November 2026"
+  printDate = getTodayWIBLabel(),
+  keaktifanList: KeaktifanRecord[] = [],
+  resolvedAvatarDataUrl?: string | null,
+  semester = globalActiveSemester
 ): void {
   const pageWidth = 210;
   const pageHeight = 297;
@@ -15,91 +114,113 @@ export function renderSantriReportPage(
   const contentWidth = pageWidth - margin * 2;
 
   try {
-    doc.addImage(KOP_SURAT_BASE64, "JPEG", margin, 4.5, contentWidth, 28.6);
+    doc.addImage(RAPORT_LOGO_BIRU_BASE64, "PNG", margin + 1, 6, 21, 21);
   } catch {
     void 0;
   }
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10.5);
-  doc.setTextColor(23, 32, 51);
-  doc.text("LEMBAR BUKU KENDALI AKHLAK, ADAB & KEDISIPLINAN SANTRI (MIZAN)", pageWidth / 2, 37, { align: "center" });
-
-  doc.setFillColor(250, 247, 238);
-  doc.setDrawColor(226, 235, 244);
-  doc.roundedRect(margin, 40, contentWidth, 29, 2, 2, "FD");
+  const kopCenterX = margin + 24 + (contentWidth - 24) / 2;
+  doc.setTextColor(0, 107, 127);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(27, 77, 62);
-  doc.text("IDENTITAS LENGKAP SANTRI", margin + 4, 45);
+  doc.setFontSize(12);
+  doc.text("RAPOR MENTAL", kopCenterX, 11.5, { align: "center" });
 
-  const photoX = pageWidth - margin - 22;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13.5);
+  doc.text("PESANTREN MODERN RAUDHATUSSALAM", kopCenterX, 18, { align: "center" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.text("MAHATO - TAMBUSAI UTARA - ROKAN HULU - RIAU", kopCenterX, 23.8, { align: "center" });
+
+  doc.setDrawColor(0, 107, 127);
+  doc.setLineWidth(0.8);
+  doc.line(margin, 29, pageWidth - margin, 29);
+  doc.setLineWidth(0.25);
+  doc.line(margin, 30.2, pageWidth - margin, 30.2);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(17, 17, 17);
+  doc.text("CATATAN AKHLAK, ADAB & KEDISIPLINAN SANTRI", pageWidth / 2, 36.2, { align: "center" });
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(30, 30, 30);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(margin, 39.5, contentWidth, 31, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text("IDENTITAS SANTRI", margin + 4, 44.5);
+
+  const photoW = 20;
+  const photoH = 25;
+  const photoX = pageWidth - margin - photoW - 3;
   const photoY = 42.5;
-  const photoW = 19;
-  const photoH = 24;
 
   const isPutri = santri.gender === "Putri";
   doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(isPutri ? 197 : 27, isPutri ? 160 : 77, isPutri ? 89 : 62);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(photoX, photoY, photoW, photoH, 1.5, 1.5, "FD");
+  doc.setDrawColor(30, 30, 30);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(photoX, photoY, photoW, photoH, 1, 1, "FD");
 
-  let photoRendered = false;
-  const avatarToRender = santri.avatarUrl || (santri.avatar && santri.avatar.startsWith("data:") ? santri.avatar : null);
-  if (avatarToRender) {
+  const avatarCandidate =
+    resolvedAvatarDataUrl ||
+    (santri.avatarUrl && santri.avatarUrl.startsWith("data:") ? santri.avatarUrl : null) ||
+    (santri.avatar && santri.avatar.startsWith("data:") ? santri.avatar : null) ||
+    (isPutri ? DEFAULT_AVATAR_PUTRI_BASE64 : DEFAULT_AVATAR_PUTRA_BASE64);
+
+  if (avatarCandidate) {
     try {
-      doc.addImage(avatarToRender, "JPEG", photoX + 0.5, photoY + 0.5, photoW - 1, photoH - 1);
-      photoRendered = true;
+      const imgFmt = avatarCandidate.includes("image/png") ? "PNG" : "JPEG";
+      doc.addImage(avatarCandidate, imgFmt, photoX + 0.5, photoY + 0.5, photoW - 1, photoH - 1);
     } catch {
-      photoRendered = false;
+      void 0;
     }
   }
 
-  if (!photoRendered) {
-    const circleCenterX = photoX + photoW / 2;
-    const circleCenterY = photoY + 8;
-    const circleRadius = 5.2;
+  const leftLabelX = margin + 4;
+  const leftValX = margin + 25;
+  const rightLabelX = margin + 81;
+  const rightValX = margin + 101;
+  const leftValMaxW = rightLabelX - leftValX - 3;
+  const rightValMaxW = photoX - rightValX - 3;
 
-    doc.setFillColor(isPutri ? 197 : 27, isPutri ? 160 : 77, isPutri ? 89 : 62);
-    doc.circle(circleCenterX, circleCenterY, circleRadius, "F");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(255, 255, 255);
-    const initials = (santri.avatar || santri.name.slice(0, 2)).toUpperCase();
-    doc.text(initials, circleCenterX, circleCenterY + 2.8, { align: "center" });
-
-    doc.setFillColor(244, 246, 248);
-    doc.setDrawColor(226, 235, 244);
-    doc.setLineWidth(0.2);
-    doc.roundedRect(photoX + 1.5, photoY + 14.5, photoW - 3, 7.5, 1, 1, "FD");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(5);
-    doc.setTextColor(100, 116, 139);
-    doc.text("PAS FOTO 3X4", circleCenterX, photoY + 17.5, { align: "center" });
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(5.5);
-    doc.setTextColor(23, 32, 51);
-    doc.text(santri.nis, circleCenterX, photoY + 20.8, { align: "center" });
-  }
-
-  doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.setTextColor(23, 32, 51);
+  doc.setTextColor(17, 17, 17);
 
-  doc.text(`Nama Lengkap   : ${santri.name}`, margin + 4, 50.5);
-  doc.text(`NIS / Induk       : ${santri.nis}`, margin + 4, 55);
-  doc.text(`Kelas / Kategori : Kelas ${santri.class} (${santri.gender})`, margin + 4, 59.5);
-  doc.text(`Asrama / Kamar : ${santri.asrama || "Pusat"} / ${santri.kamar || "-"}`, margin + 4, 64);
+  const leftRows: [string, string][] = [
+    ["Nama", santri.name || "-"],
+    ["Stambuk", santri.nis || "-"],
+    ["Kelas", `${santri.class || "-"} (${santri.gender || "-"})`],
+    ["Asrama", compactAsramaText(santri.asrama, santri.kamar)]
+  ];
 
-  const rightColX = margin + 82;
-  doc.text(`Wali Santri    : ${santri.waliName || "Bapak / Ibu Wali"}`, rightColX, 50.5);
-  doc.text(`Kontak Wali   : ${santri.waliPhone || "0812-xxxx-xxxx"}`, rightColX, 55);
-  doc.text(`Tanggal Rekap : ${printDate}`, rightColX, 59.5);
-  doc.text(`Status Santri : ${santri.status || "Aktif"}`, rightColX, 64);
+  const rightRows: [string, string][] = [
+    ["Wali", santri.waliName || "-"],
+    ["Kontak", santri.waliPhone || "-"],
+    ["Semester", (semester || globalActiveSemester || "Ganjil 2026/2027").trim()]
+  ];
+
+  leftRows.forEach(([label, val], idx) => {
+    const y = 50 + idx * 4.8;
+    doc.setFont("helvetica", "bold");
+    doc.text(label, leftLabelX, y);
+    doc.text(":", leftValX - 2.5, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(fitPdfText(doc, val, leftValMaxW), leftValX, y);
+  });
+
+  rightRows.forEach(([label, val], idx) => {
+    const y = 50 + idx * 4.8;
+    doc.setFont("helvetica", "bold");
+    doc.text(label, rightLabelX, y);
+    doc.text(":", rightValX - 2.5, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(fitPdfText(doc, val, rightValMaxW), rightValX, y);
+  });
 
   const totalHasanah = penilaianList
     .filter((p) => p.type === "HASANAH")
@@ -115,160 +236,296 @@ export function renderSantriReportPage(
   else if (currentScore >= 80) predikatLabel = "JAYYID JIDDAN (SANGAT BAIK)";
   else if (currentScore < 60) predikatLabel = "PEMBINAAN KHUSUS";
 
-  const statBoxY = 72;
+  const statBoxY = 73.5;
   const statBoxWidth = (contentWidth - 6) / 3;
 
-  doc.setFillColor(244, 246, 248);
-  doc.setDrawColor(226, 235, 244);
-  doc.roundedRect(margin, statBoxY, statBoxWidth, 20, 2, 2, "FD");
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text("SKOR AKHLAK SAAT INI", margin + statBoxWidth / 2, statBoxY + 5.5, { align: "center" });
+  doc.setFillColor(248, 248, 248);
+  doc.setDrawColor(40, 40, 40);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(margin, statBoxY, statBoxWidth, 19.5, 1.5, 1.5, "FD");
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.2);
+  doc.setTextColor(60, 60, 60);
+  doc.text("SKOR AKHLAK SAAT INI", margin + statBoxWidth / 2, statBoxY + 5.2, { align: "center" });
   doc.setFontSize(11);
-  doc.setTextColor(27, 77, 62);
-  doc.text(`${currentScore.toFixed(3).replace(".", ",")} / 99,000`, margin + statBoxWidth / 2, statBoxY + 12.5, { align: "center" });
+  doc.setTextColor(17, 17, 17);
+  doc.text(`${currentScore.toFixed(3).replace(".", ",")} / 99,000`, margin + statBoxWidth / 2, statBoxY + 12, { align: "center" });
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Skor Awal Baku: 70,000`, margin + statBoxWidth / 2, statBoxY + 17, { align: "center" });
+  doc.setTextColor(60, 60, 60);
+  doc.text("Skor Awal Baku: 70,000", margin + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
 
   const statBox2X = margin + statBoxWidth + 3;
-  doc.setFillColor(244, 246, 248);
-  doc.roundedRect(statBox2X, statBoxY, statBoxWidth, 20, 2, 2, "FD");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text("AKUMULASI PRESTASI / MINUS", statBox2X + statBoxWidth / 2, statBoxY + 5.5, { align: "center" });
+  doc.setFillColor(248, 248, 248);
+  doc.roundedRect(statBox2X, statBoxY, statBoxWidth, 19.5, 1.5, 1.5, "FD");
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.2);
+  doc.setTextColor(60, 60, 60);
+  doc.text("AKUMULASI POIN", statBox2X + statBoxWidth / 2, statBoxY + 5.2, { align: "center" });
   doc.setFontSize(10.5);
-  doc.setTextColor(6, 95, 70);
-  doc.text(`+${totalHasanah.toFixed(3).replace(".", ",")}`, statBox2X + statBoxWidth / 2 - 12, statBoxY + 12.5, { align: "center" });
-  doc.setTextColor(153, 27, 27);
-  doc.text(`-${totalSayyiah.toFixed(3).replace(".", ",")}`, statBox2X + statBoxWidth / 2 + 12, statBoxY + 12.5, { align: "center" });
+  doc.setTextColor(17, 17, 17);
+  doc.text(`+${totalHasanah.toFixed(3).replace(".", ",")}`, statBox2X + statBoxWidth / 2 - 12, statBoxY + 12, { align: "center" });
+  doc.text(`-${totalSayyiah.toFixed(3).replace(".", ",")}`, statBox2X + statBoxWidth / 2 + 12, statBoxY + 12, { align: "center" });
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`${penilaianList.length} Catatan Perilaku`, statBox2X + statBoxWidth / 2, statBoxY + 17, { align: "center" });
+  doc.setTextColor(60, 60, 60);
+  doc.text(`${penilaianList.length} Catatan Perilaku`, statBox2X + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
 
   const statBox3X = statBox2X + statBoxWidth + 3;
-  doc.setFillColor(244, 246, 248);
-  doc.roundedRect(statBox3X, statBoxY, statBoxWidth, 20, 2, 2, "FD");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text("PREDIKAT & KEHADIRAN", statBox3X + statBoxWidth / 2, statBoxY + 5.5, { align: "center" });
+  doc.setFillColor(248, 248, 248);
+  doc.roundedRect(statBox3X, statBoxY, statBoxWidth, 19.5, 1.5, 1.5, "FD");
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(168, 131, 62);
-  doc.text(predikatLabel, statBox3X + statBoxWidth / 2, statBoxY + 12, { align: "center" });
+  doc.setFontSize(7.2);
+  doc.setTextColor(60, 60, 60);
+  doc.text("PREDIKAT & KEHADIRAN", statBox3X + statBoxWidth / 2, statBoxY + 5.2, { align: "center" });
+  doc.setFontSize(8.8);
+  doc.setTextColor(17, 17, 17);
+  doc.text(predikatLabel, statBox3X + statBoxWidth / 2, statBoxY + 11.8, { align: "center" });
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
-  doc.setTextColor(23, 32, 51);
+  doc.setTextColor(60, 60, 60);
   const totalHadir = santri.totalHadir ?? (absensiList.length > 0 ? absensiList.filter((a) => a.status === "Hadir").length : 28);
   const totalAlpa = santri.totalAlpa ?? (absensiList.length > 0 ? absensiList.filter((a) => a.status === "Alpa").length : 0);
-  doc.text(`Hadir: ${totalHadir} Hari | Alpa: ${totalAlpa}`, statBox3X + statBoxWidth / 2, statBoxY + 17, { align: "center" });
+  doc.text(`Hadir: ${totalHadir} Hari | Alpa: ${totalAlpa}`, statBox3X + statBoxWidth / 2, statBoxY + 16.6, { align: "center" });
 
-  let curY = 98;
+  let curY = 99;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(27, 77, 62);
+  doc.setFontSize(9);
+  doc.setTextColor(17, 17, 17);
   doc.text("RINCIAN CATATAN AKHLAK & KEDISIPLINAN", margin, curY);
 
-  curY += 3.5;
-  doc.setFillColor(27, 77, 62);
-  doc.rect(margin, curY, contentWidth, 7, "F");
+  curY += 3;
+  doc.setFillColor(24, 24, 27);
+  doc.setDrawColor(24, 24, 27);
+  doc.rect(margin, curY, contentWidth, 7, "FD");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.3);
   doc.setTextColor(255, 255, 255);
-  doc.text("NO", margin + 2, curY + 4.8);
-  doc.text("TANGGAL", margin + 12, curY + 4.8);
-  doc.text("RINCIAN INDIKATOR PERILAKU", margin + 34, curY + 4.8);
-  doc.text("KATEGORI", margin + 118, curY + 4.8);
-  doc.text("BOBOT", margin + 148, curY + 4.8);
-  doc.text("PENCATAT", margin + 165, curY + 4.8);
+  doc.text("NO", margin + 2, curY + 4.7);
+  doc.text("TANGGAL", margin + 12, curY + 4.7);
+  doc.text("RINCIAN INDIKATOR PERILAKU", margin + 36, curY + 4.7);
+  doc.text("KATEGORI", margin + 132, curY + 4.7);
+  doc.text("BOBOT", margin + 164, curY + 4.7);
 
   curY += 7;
 
-  const displayPenilaian = penilaianList.slice(0, 12);
+  const signY = pageHeight - 42;
+  const maxPenRows = keaktifanList.length > 0 ? 7 : 11;
+  const displayPenilaian = penilaianList.slice(0, maxPenRows);
   if (displayPenilaian.length === 0) {
+    doc.setDrawColor(180, 180, 180);
+    doc.setLineWidth(0.25);
+    doc.rect(margin, curY, contentWidth, 10, "D");
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text("Belum ada catatan pelanggaran atau prestasi khusus yang tercatat dalam sistem.", margin + 4, curY + 7);
+    doc.setTextColor(80, 80, 80);
+    doc.text("Belum ada catatan pelanggaran atau prestasi khusus.", margin + 4, curY + 6.3);
     curY += 12;
   } else {
     displayPenilaian.forEach((p, index) => {
-      if (curY > pageHeight - 55) return;
+      if (curY > signY - 30) return;
 
       const isEven = index % 2 === 0;
-      doc.setFillColor(isEven ? 255 : 248, isEven ? 255 : 250, isEven ? 255 : 252);
-      doc.rect(margin, curY, contentWidth, 6.5, "F");
+      doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
+      doc.rect(margin, curY, contentWidth, 6.2, "F");
 
-      doc.setDrawColor(226, 235, 244);
+      doc.setDrawColor(180, 180, 180);
       doc.setLineWidth(0.2);
-      doc.line(margin, curY + 6.5, pageWidth - margin, curY + 6.5);
+      doc.line(margin, curY + 6.2, pageWidth - margin, curY + 6.2);
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
-      doc.setTextColor(23, 32, 51);
+      doc.setTextColor(17, 17, 17);
 
-      doc.text(String(index + 1), margin + 2, curY + 4.5);
-      const dateStr = p.createdAt ? p.createdAt.split(" ")[0] : "31/10/2026";
-      doc.text(dateStr, margin + 12, curY + 4.5);
+      doc.text(String(index + 1), margin + 2, curY + 4.3);
+      const dateStr = p.createdAt ? p.createdAt.split(" ")[0] : "-";
+      doc.text(dateStr, margin + 12, curY + 4.3);
 
-      const truncatedText = p.indicatorText.length > 46 ? p.indicatorText.substring(0, 44) + "..." : p.indicatorText;
-      doc.text(truncatedText, margin + 34, curY + 4.5);
+      const truncatedText = fitPdfText(doc, p.indicatorText || "-", 92);
+      doc.text(truncatedText, margin + 36, curY + 4.3);
 
-      const catStr = (p.category || "Akhlak").substring(0, 16);
-      doc.text(catStr, margin + 118, curY + 4.5);
+      const catStr = fitPdfText(doc, p.category || "Akhlak", 28);
+      doc.text(catStr, margin + 132, curY + 4.3);
 
       const scoreStr = p.type === "HASANAH" ? `+${p.score.toFixed(3).replace(".", ",")}` : `-${Math.abs(p.score).toFixed(3).replace(".", ",")}`;
-      if (p.type === "HASANAH") {
-        doc.setTextColor(6, 95, 70);
-      } else {
-        doc.setTextColor(153, 27, 27);
-      }
       doc.setFont("helvetica", "bold");
-      doc.text(scoreStr, margin + 148, curY + 4.5);
+      doc.setTextColor(17, 17, 17);
+      doc.text(scoreStr, margin + 164, curY + 4.3);
 
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(100, 116, 139);
-      const recorder = (p.guruName || "Pembina").substring(0, 10);
-      doc.text(recorder, margin + 165, curY + 4.5);
-
-      curY += 6.5;
+      curY += 6.2;
     });
   }
 
-  const signY = pageHeight - 42;
+  curY += 6;
+  if (curY < signY - 22) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(17, 17, 17);
+    doc.text("KEAKTIFAN & PARTISIPASI KEGIATAN SANTRI", margin, curY);
+
+    curY += 3;
+    doc.setFillColor(24, 24, 27);
+    doc.setDrawColor(24, 24, 27);
+    doc.rect(margin, curY, contentWidth, 6.5, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(255, 255, 255);
+    doc.text("NO", margin + 2, curY + 4.4);
+    doc.text("NAMA KEGIATAN", margin + 12, curY + 4.4);
+    doc.text("KATEGORI", margin + 86, curY + 4.4);
+    doc.text("PERAN & TINGKAT", margin + 122, curY + 4.4);
+    doc.text("TANGGAL", margin + 160, curY + 4.4);
+    curY += 6.5;
+
+    if (!keaktifanList || keaktifanList.length === 0) {
+      doc.setDrawColor(180, 180, 180);
+      doc.setLineWidth(0.25);
+      doc.rect(margin, curY, contentWidth, 10, "D");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(80, 80, 80);
+      doc.text("Belum ada catatan keaktifan kegiatan santri.", margin + 4, curY + 6.3);
+    } else {
+      keaktifanList.slice(0, 8).forEach((k, index) => {
+        if (curY > signY - 10) return;
+
+        const isEven = index % 2 === 0;
+        doc.setFillColor(isEven ? 255 : 246, isEven ? 255 : 246, isEven ? 255 : 246);
+        doc.rect(margin, curY, contentWidth, 5.8, "F");
+        doc.setDrawColor(180, 180, 180);
+        doc.setLineWidth(0.2);
+        doc.line(margin, curY + 5.8, pageWidth - margin, curY + 5.8);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.2);
+        doc.setTextColor(17, 17, 17);
+        doc.text(String(index + 1), margin + 2, curY + 4);
+        doc.text(fitPdfText(doc, k.namaKegiatan || "-", 70), margin + 12, curY + 4);
+        doc.text(fitPdfText(doc, k.kategori || "-", 33), margin + 86, curY + 4);
+        doc.text(fitPdfText(doc, `${k.peran || "-"} (${k.tingkat || "-"})`, 35), margin + 122, curY + 4);
+        doc.text((k.tanggal || "-").substring(0, 10), margin + 160, curY + 4);
+
+        curY += 5.8;
+      });
+    }
+  }
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.setTextColor(23, 32, 51);
+  doc.setTextColor(17, 17, 17);
 
-  doc.text(`Mahato, ${printDate}`, pageWidth - margin - 50, signY);
+  doc.text(`Mahato, ${printDate || getTodayWIBLabel()}`, pageWidth - margin - 52, signY);
 
   const leftSignX = margin + 10;
-  const rightSignX = pageWidth - margin - 50;
+  const rightSignX = pageWidth - margin - 52;
 
-  doc.text("Wali Kelas / Ustadz Pembina,", leftSignX, signY + 5);
-  doc.text("Kepala Bagian Pengasuhan Pondok,", rightSignX, signY + 5);
+  const pengasuhanTitle = isPutri ? "Ketua Pengasuhan Santriwati," : "Ketua Pengasuhan Santri,";
+  const pimpinanTitle = isPutri ? "Pimpinan Pondok Pesantren Putri," : "Pimpinan Pondok Pesantren,";
+  const pengasuhanName = isPutri
+    ? globalRaporOfficials.ketuaPengasuhanPutri
+    : globalRaporOfficials.ketuaPengasuhanPutra;
+  const pimpinanName = isPutri
+    ? globalRaporOfficials.pimpinanPonpesPutri || "Ust. H. Ahmad Syukri, Lc."
+    : globalRaporOfficials.pimpinanPonpesPutra || "Ust. H. Ahmad Syukri, Lc.";
+
+  doc.text(pengasuhanTitle, leftSignX, signY + 5);
+  doc.text(pimpinanTitle, rightSignX, signY + 5);
 
   doc.setFont("helvetica", "bold");
-  doc.text("( .................................................... )", leftSignX, signY + 26);
-  doc.text("( Ust. H. Ahmad Syukri, Lc. )", rightSignX, signY + 26);
+  doc.text(
+    pengasuhanName ? `( ${pengasuhanName} )` : "( .................................................... )",
+    leftSignX,
+    signY + 26
+  );
+  doc.text(`( ${pimpinanName} )`, rightSignX, signY + 26);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
-  doc.setTextColor(100, 116, 139);
-  doc.text("Pembina Kedisiplinan Asrama", leftSignX, signY + 30);
-  doc.text("Super Admin Pengasuhan MIZAN", rightSignX, signY + 30);
+  doc.setTextColor(60, 60, 60);
+  doc.text(isPutri ? "Pengasuhan Putri (BK)" : "Pengasuhan Putra (BK)", leftSignX, signY + 30);
+  doc.text("Pesantren Modern Raudhatussalam", rightSignX, signY + 30);
 
+}
+
+export async function previewSantriPdf(
+  santri: Santri,
+  penilaianList: PenilaianRecord[] = [],
+  absensiList: AbsensiRecord[] = [],
+  printDate = getTodayWIBLabel(),
+  keaktifanList: KeaktifanRecord[] = [],
+  semester = globalActiveSemester
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  const previewWin = window.open("", "_blank");
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4"
+  });
+
+  const resolvedAvatar = await resolveAvatarDataUrl(santri.avatarUrl, santri.avatar);
+  renderSantriReportPage(doc, santri, penilaianList, absensiList, printDate, keaktifanList, resolvedAvatar, semester);
+
+  const blob = doc.output("blob");
+  const blobUrl = URL.createObjectURL(blob);
+  if (previewWin) {
+    previewWin.location.href = blobUrl;
+  } else {
+    window.open(blobUrl, "_blank");
+  }
+  setTimeout(() => {
+    URL.revokeObjectURL(blobUrl);
+  }, 60000);
+}
+
+export async function previewClassBulkPdf(
+  santriList: Santri[],
+  allPenilaian: PenilaianRecord[] = [],
+  allAbsensi: AbsensiRecord[] = [],
+  printDate = getTodayWIBLabel(),
+  allKeaktifan: KeaktifanRecord[] = [],
+  semester = globalActiveSemester
+): Promise<void> {
+  if (!santriList || santriList.length === 0 || typeof window === "undefined") return;
+  const previewWin = window.open("", "_blank");
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4"
+  });
+
+  for (let i = 0; i < santriList.length; i++) {
+    const s = santriList[i];
+    if (i > 0) {
+      doc.addPage();
+    }
+    const sPenilaian = allPenilaian.filter((p) => p.santriId === s.id);
+    const sAbsensi = allAbsensi.filter((a) => a.santriId === s.id);
+    const sKeaktifan = allKeaktifan.filter((k) => k.santriId === s.id);
+    const resolvedAvatar = await resolveAvatarDataUrl(s.avatarUrl, s.avatar);
+    renderSantriReportPage(doc, s, sPenilaian, sAbsensi, printDate, sKeaktifan, resolvedAvatar, semester);
+  }
+
+  const blob = doc.output("blob");
+  const blobUrl = URL.createObjectURL(blob);
+  if (previewWin) {
+    previewWin.location.href = blobUrl;
+  } else {
+    window.open(blobUrl, "_blank");
+  }
+  setTimeout(() => {
+    URL.revokeObjectURL(blobUrl);
+  }, 60000);
 }
 
 export async function generateSantriPdf(
   santri: Santri,
   penilaianList: PenilaianRecord[] = [],
   absensiList: AbsensiRecord[] = [],
-  printDate = "1 November 2026"
+  printDate = getTodayWIBLabel(),
+  keaktifanList: KeaktifanRecord[] = [],
+  semester = globalActiveSemester
 ): Promise<void> {
   const doc = new jsPDF({
     orientation: "portrait",
@@ -276,7 +533,8 @@ export async function generateSantriPdf(
     format: "a4"
   });
 
-  renderSantriReportPage(doc, santri, penilaianList, absensiList, printDate);
+  const resolvedAvatar = await resolveAvatarDataUrl(santri.avatarUrl, santri.avatar);
+  renderSantriReportPage(doc, santri, penilaianList, absensiList, printDate, keaktifanList, resolvedAvatar, semester);
 
   const safeName = (santri.name || "Santri").replace(/[^a-zA-Z0-9]/g, "_");
   const safeNis = santri.nis || "000";
@@ -314,7 +572,9 @@ export async function generateClassBulkPdf(
   santriList: Santri[],
   allPenilaian: PenilaianRecord[] = [],
   allAbsensi: AbsensiRecord[] = [],
-  printDate = "1 November 2026"
+  printDate = getTodayWIBLabel(),
+  allKeaktifan: KeaktifanRecord[] = [],
+  semester = globalActiveSemester
 ): Promise<void> {
   if (!santriList || santriList.length === 0) return;
 
@@ -331,7 +591,9 @@ export async function generateClassBulkPdf(
     }
     const sPenilaian = allPenilaian.filter((p) => p.santriId === s.id);
     const sAbsensi = allAbsensi.filter((a) => a.santriId === s.id);
-    renderSantriReportPage(doc, s, sPenilaian, sAbsensi, printDate);
+    const sKeaktifan = allKeaktifan.filter((k) => k.santriId === s.id);
+    const resolvedAvatar = await resolveAvatarDataUrl(s.avatarUrl, s.avatar);
+    renderSantriReportPage(doc, s, sPenilaian, sAbsensi, printDate, sKeaktifan, resolvedAvatar, semester);
   }
 
   const cleanClassName = className.replace(/[^a-zA-Z0-9]/g, "_");

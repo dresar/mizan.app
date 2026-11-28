@@ -83,7 +83,7 @@ export default function InputPenilaianPage() {
   const [selectedClassFilter, setSelectedClassFilter] = useState("ALL");
   const [isMobileSantriExpanded, setIsMobileSantriExpanded] = useState(false);
   const [notes, setNotes] = useState("");
-  const [attachedFile, setAttachedFile] = useState<{ name: string; size: number } | null>(null);
+  const [attachedFile, setAttachedFile] = useState<{ name: string; size: number; url?: string } | null>(null);
   const [incidentDate, setIncidentDate] = useState("");
   const [incidentTime, setIncidentTime] = useState("");
   const [location, setLocation] = useState("Lingkungan Pondok");
@@ -385,6 +385,7 @@ export default function InputPenilaianPage() {
       notes: notes || "",
       proofFileName: attachedFile?.name,
       proofFileSize: attachedFile?.size,
+      proofUrl: attachedFile?.url,
       incidentDate,
       incidentTime,
       location,

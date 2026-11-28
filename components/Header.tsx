@@ -134,34 +134,34 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-md border-b border-[#E2EBF4] dark:border-slate-800 shadow-xs transition-colors duration-200">
-      <div className="w-full px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          {activeRole === "SUPER_ADMIN" && (
+      <div className="w-full px-2.5 sm:px-6 h-14 flex items-center justify-between gap-1.5 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {activeRole !== "SATPAM" && (
             <button
               type="button"
               onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
-              className="md:hidden p-2 rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#1B4D3E] dark:text-emerald-400 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none"
+              className="md:hidden p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#1B4D3E] dark:text-emerald-400 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none shrink-0"
               aria-label="Menu Navigasi"
             >
-              <Menu className="w-5 h-5 text-[#1B4D3E] dark:text-emerald-400" />
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5 text-[#1B4D3E] dark:text-emerald-400" />
             </button>
           )}
 
-          <Link href={dashboardHref} prefetch={true} className="flex items-center gap-2.5 group active:scale-[0.98] transition-transform">
-            <div className="w-9 h-9 rounded-2xl mizan-card bg-[#1B4D3E] p-1 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform overflow-hidden">
+          <Link href={dashboardHref} prefetch={true} className="flex items-center gap-2 group active:scale-[0.98] transition-transform min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl mizan-card bg-[#1B4D3E] p-1 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform overflow-hidden shrink-0">
               <Image src={appLogo} alt="Mizan Logo" width={36} height={36} className="w-full h-full object-contain" unoptimized />
             </div>
-            <span className="font-serif font-black tracking-wide text-[#1B4D3E] dark:text-emerald-400 text-lg sm:text-xl">
+            <span className="font-serif font-black tracking-wide text-[#1B4D3E] dark:text-emerald-400 text-base sm:text-xl truncate">
               MIZAN
             </span>
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => openFeedbackModal("SARAN")}
-            className="p-2 rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none cursor-pointer"
             aria-label="Kirim Masukan"
             title="Kirim Masukan atau Lapor Bug"
           >
@@ -171,7 +171,7 @@ export default function Header() {
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="p-2 rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none cursor-pointer active:scale-90"
+            className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none cursor-pointer active:scale-90"
             aria-label={themeLabel}
             title={themeLabel}
           >
@@ -182,7 +182,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsNotifOpen(!isNotifOpen)}
-              className="relative p-2 rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none"
+              className="relative p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none"
               aria-label="Notifikasi Aplikasi"
             >
               <Bell className="w-4 h-4 text-[#A8833E]" />
@@ -342,7 +342,7 @@ export default function Header() {
           <button
             type="button"
             onClick={handleLogout}
-            className="p-2 sm:px-2.5 sm:py-1.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-900/50 transition-all focus:outline-none cursor-pointer flex items-center gap-1.5 text-xs font-bold shrink-0"
+            className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-900/50 transition-all focus:outline-none cursor-pointer flex items-center gap-1.5 text-xs font-bold shrink-0"
             aria-label="Keluar Aplikasi"
             title="Keluar / Logout"
           >

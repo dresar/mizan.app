@@ -23,6 +23,36 @@ func randomToken(prefix string) string {
 	return fmt.Sprintf("%s-%d-%s", prefix, time.Now().Unix(), hex.EncodeToString(b))
 }
 
+func parseIzinLockTime(val string) (time.Time, bool) {
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" {
+		return time.Time{}, false
+	}
+	wib := time.FixedZone("WIB", 7*3600)
+	layouts := []string{
+		"2006-01-02T15:04",
+		"2006-01-02 15:04",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05",
+	}
+	for _, layout := range layouts {
+		if t, err := time.ParseInLocation(layout, trimmed, wib); err == nil {
+			return t, true
+		}
+	}
+	if t, err := time.ParseInLocation("2006-01-02", trimmed, wib); err == nil {
+		return t, true
+	}
+	if t, err := time.Parse(time.RFC3339, trimmed); err == nil {
+		return t.In(wib), true
+	}
+	return time.Time{}, false
+}
+
+func formatIzinLockWIB(t time.Time) string {
+	return t.Format("02-01-2006 15:04") + " WIB"
+}
+
 func GetTahfidz(c *fiber.Ctx) error {
 	santriID := c.Query("santriId")
 	gender := c.Query("gender")
@@ -428,10 +458,14 @@ func GetPerizinan(c *fiber.Ctx) error {
 
 func CreatePerizinan(h *hub.Hub) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		var p models.PerizinanRecord
-		if err := c.BodyParser(&p); err != nil {
+		var req struct {
+			models.PerizinanRecord
+			BypassLock bool `json:"bypassLock"`
+		}
+		if err := c.BodyParser(&req); err != nil {
 			return utils.SendError(c, fiber.StatusBadRequest, "Payload perizinan tidak valid")
 		}
+		p := req.PerizinanRecord
 
 		if p.SantriID == "" || p.JenisIzin == "" || p.TglKeluar == "" {
 			return utils.SendError(c, fiber.StatusBadRequest, "Data santri, jenis izin, dan tanggal wajib diisi")
@@ -442,6 +476,60 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 		}
 
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		roleVal := c.Locals("role")
+		role, _ := roleVal.(models.Role)
+
+		var santriGender, santriLockedUntil, santriLockReason string
+		errSantri := pool.QueryRow(ctx, `
+			SELECT COALESCE(gender, ''), COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, '')
+			FROM santri WHERE id = $1 LIMIT 1
+		`, p.SantriID).Scan(&santriGender, &santriLockedUntil, &santriLockReason)
+		if errSantri == nil && p.Gender == "" {
+			p.Gender = santriGender
+		}
+		targetGender := p.Gender
+		if targetGender == "" {
+			targetGender = santriGender
+		}
+
+		if role == models.RoleOrtu || !req.BypassLock {
+			nowWIB := utils.NowWIB()
+			var rawSettings []byte
+			if errSet := pool.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&rawSettings); errSet == nil {
+				var settingsMap map[string]interface{}
+				if errJSON := json.Unmarshal(rawSettings, &settingsMap); errJSON == nil {
+					active, _ := settingsMap["izinGlobalLockActive"].(bool)
+					untilStr, _ := settingsMap["izinGlobalLockUntil"].(string)
+					reasonStr, _ := settingsMap["izinGlobalLockReason"].(string)
+					scopeStr, _ := settingsMap["izinGlobalLockScope"].(string)
+					if active {
+						if untilTime, ok := parseIzinLockTime(untilStr); ok && nowWIB.Before(untilTime) {
+							if scopeStr == "" || scopeStr == "Semua" || strings.EqualFold(scopeStr, targetGender) {
+								msg := fmt.Sprintf("Perizinan santri sedang dikunci sementara hingga %s", formatIzinLockWIB(untilTime))
+								if strings.TrimSpace(reasonStr) != "" {
+									msg = fmt.Sprintf("Perizinan dikunci (%s) hingga %s", strings.TrimSpace(reasonStr), formatIzinLockWIB(untilTime))
+								}
+								return utils.SendError(c, fiber.StatusForbidden, msg)
+							}
+						}
+					}
+				}
+			}
+
+			if santriLockedUntil != "" {
+				if lockedUntilTime, ok := parseIzinLockTime(santriLockedUntil); ok && nowWIB.Before(lockedUntilTime) {
+					msg := fmt.Sprintf("Izin santri dikunci oleh Pengasuhan/BK hingga %s", formatIzinLockWIB(lockedUntilTime))
+					if strings.TrimSpace(santriLockReason) != "" {
+						msg += fmt.Sprintf(" (%s)", strings.TrimSpace(santriLockReason))
+					}
+					return utils.SendError(c, fiber.StatusForbidden, msg)
+				}
+			}
+		}
+
 		if p.ID == "" {
 			p.ID = randomToken("izn")
 		}
@@ -449,8 +537,6 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 			p.QRCodeToken = randomToken("QR")
 		}
 
-		roleVal := c.Locals("role")
-		role, _ := roleVal.(models.Role)
 		if role == models.RoleOrtu {
 			p.Status = "MENUNGGU"
 		} else if p.Status == "" {
@@ -458,9 +544,6 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 			usernameVal := c.Locals("username")
 			p.DisetujuiOleh, _ = usernameVal.(string)
 		}
-
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
 
 		_, err := pool.Exec(ctx, `
 			INSERT INTO perizinan_records (
@@ -734,7 +817,7 @@ func CreateSambangan(h *hub.Hub) fiber.Handler {
 			h.BroadcastMessage(payload)
 		}
 
-		return utils.SendSuccess(c, s, "Reservasi sambangan berhasil dijadwalkan")
+		return utils.SendSuccess(c, s, "Jadwal mudif / kunjungan berhasil disimpan")
 	}
 }
 
@@ -943,5 +1026,395 @@ func DeleteSambangan(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}
 
-	return utils.SendSuccess(c, nil, "Jadwal sambangan berhasil dihapus")
+	return utils.SendSuccess(c, nil, "Jadwal mudif / kunjungan berhasil dihapus")
+}
+
+func GetKeaktifan(c *fiber.Ctx) error {
+	santriID := c.Query("santriId")
+	gender := c.Query("gender")
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	sql := `
+		SELECT 
+			id, santri_id, santri_name, COALESCE(santri_class, ''), COALESCE(gender, 'L'),
+			nama_kegiatan, COALESCE(kategori, 'Ekstrakurikuler'), COALESCE(peran, 'Peserta'),
+			COALESCE(tingkat, 'Pesantren'), COALESCE(tanggal, ''), COALESCE(poin_apresiasi, 0),
+			COALESCE(catatan, ''), COALESCE(pembina_id, ''), COALESCE(pembina_name, ''),
+			to_char(created_at, 'YYYY-MM-DD HH24:MI:SS')
+		FROM keaktifan_records
+		WHERE 1=1
+	`
+	var args []interface{}
+
+	if santriID != "" {
+		args = append(args, santriID)
+		sql += fmt.Sprintf(" AND santri_id = $%d", len(args))
+	}
+	if gender != "" && gender != "ALL" {
+		args = append(args, gender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	}
+
+	roleVal := c.Locals("role")
+	role, _ := roleVal.(models.Role)
+	if role == models.RoleOrtu {
+		userIDVal := c.Locals("user_id")
+		userID, _ := userIDVal.(string)
+		childID := strings.TrimPrefix(userID, "ortu-")
+		args = append(args, childID)
+		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", len(args), len(args), len(args))
+	}
+
+	sql += " ORDER BY created_at DESC LIMIT 500"
+
+	rows, err := pool.Query(ctx, sql, args...)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	defer rows.Close()
+
+	list := make([]models.KeaktifanRecord, 0)
+	for rows.Next() {
+		var k models.KeaktifanRecord
+		if err := rows.Scan(
+			&k.ID, &k.SantriID, &k.SantriName, &k.SantriClass, &k.Gender,
+			&k.NamaKegiatan, &k.Kategori, &k.Peran, &k.Tingkat,
+			&k.Tanggal, &k.PoinApresiasi, &k.Catatan, &k.PembinaID,
+			&k.PembinaName, &k.CreatedAt,
+		); err == nil {
+			list = append(list, k)
+		}
+	}
+
+	return c.JSON(fiber.Map{
+		"success":   true,
+		"keaktifan": list,
+	})
+}
+
+func CreateKeaktifan(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var k models.KeaktifanRecord
+		if err := c.BodyParser(&k); err != nil {
+			return utils.SendError(c, fiber.StatusBadRequest, "Payload keaktifan tidak valid")
+		}
+		if strings.TrimSpace(k.SantriID) == "" || strings.TrimSpace(k.NamaKegiatan) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "Santri dan nama kegiatan wajib diisi")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		var sName, sClass, sGender string
+		if err := pool.QueryRow(ctx, "SELECT name, class, gender FROM santri WHERE id = $1", k.SantriID).Scan(&sName, &sClass, &sGender); err == nil {
+			if k.SantriName == "" {
+				k.SantriName = sName
+			}
+			if k.SantriClass == "" {
+				k.SantriClass = sClass
+			}
+			if k.Gender == "" {
+				k.Gender = sGender
+			}
+		}
+
+		if k.ID == "" {
+			k.ID = randomToken("kkt")
+		}
+		if k.Tanggal == "" {
+			k.Tanggal = utils.NowWIB().Format("2006-01-02")
+		}
+		if k.Kategori == "" {
+			k.Kategori = "Ekstrakurikuler"
+		}
+		if k.Peran == "" {
+			k.Peran = "Peserta"
+		}
+		if k.Tingkat == "" {
+			k.Tingkat = "Pesantren"
+		}
+
+		if uid, ok := c.Locals("user_id").(string); ok && k.PembinaID == "" {
+			k.PembinaID = uid
+		}
+		if uname, ok := c.Locals("name").(string); ok && k.PembinaName == "" {
+			k.PembinaName = uname
+		}
+
+		_, err := pool.Exec(ctx, `
+			INSERT INTO keaktifan_records (
+				id, santri_id, santri_name, santri_class, gender,
+				nama_kegiatan, kategori, peran, tingkat, tanggal,
+				poin_apresiasi, catatan, pembina_id, pembina_name, created_at
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW())
+		`, k.ID, k.SantriID, k.SantriName, k.SantriClass, k.Gender,
+			k.NamaKegiatan, k.Kategori, k.Peran, k.Tingkat, k.Tanggal,
+			k.PoinApresiasi, k.Catatan, k.PembinaID, k.PembinaName)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+
+		k.CreatedAt = utils.FormatWIBDateTime(utils.NowWIB())
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "keaktifan",
+				"action":  "create",
+				"data":    k,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, k, "Catatan keaktifan santri berhasil disimpan")
+	}
+}
+
+func DeleteKeaktifan(c *fiber.Ctx) error {
+	id := c.Query("id")
+	if id == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "ID keaktifan dibutuhkan")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := pool.Exec(ctx, "DELETE FROM keaktifan_records WHERE id = $1", id)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	return utils.SendSuccess(c, nil, "Data keaktifan berhasil dihapus")
+}
+
+func GetPerizinanSettings(c *fiber.Ctx) error {
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var raw []byte
+	settingsMap := map[string]interface{}{}
+	if err := pool.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&raw); err == nil {
+		_ = json.Unmarshal(raw, &settingsMap)
+	}
+
+	active, _ := settingsMap["izinGlobalLockActive"].(bool)
+	untilStr, _ := settingsMap["izinGlobalLockUntil"].(string)
+	reasonStr, _ := settingsMap["izinGlobalLockReason"].(string)
+	scopeStr, _ := settingsMap["izinGlobalLockScope"].(string)
+	lockedByStr, _ := settingsMap["izinGlobalLockedBy"].(string)
+	frequentLimit := 3.0
+	if fl, ok := settingsMap["izinFrequentLimit"].(float64); ok && fl > 0 {
+		frequentLimit = fl
+	}
+	if scopeStr == "" {
+		scopeStr = "Semua"
+	}
+
+	return c.JSON(fiber.Map{
+		"success": true,
+		"settings": fiber.Map{
+			"izinGlobalLockActive": active,
+			"izinGlobalLockUntil":  untilStr,
+			"izinGlobalLockReason": reasonStr,
+			"izinGlobalLockScope":  scopeStr,
+			"izinGlobalLockedBy":   lockedByStr,
+			"izinFrequentLimit":    int(frequentLimit),
+		},
+	})
+}
+
+func UpdatePerizinanSettings(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			IzinGlobalLockActive bool   `json:"izinGlobalLockActive"`
+			IzinGlobalLockUntil  string `json:"izinGlobalLockUntil"`
+			IzinGlobalLockReason string `json:"izinGlobalLockReason"`
+			IzinGlobalLockScope  string `json:"izinGlobalLockScope"`
+			IzinFrequentLimit    int    `json:"izinFrequentLimit"`
+		}
+		if err := c.BodyParser(&req); err != nil {
+			return utils.SendError(c, fiber.StatusBadRequest, "Payload pengaturan perizinan tidak valid")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		settingsMap := map[string]interface{}{}
+		var raw []byte
+		if err := pool.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&raw); err == nil {
+			_ = json.Unmarshal(raw, &settingsMap)
+		}
+
+		actorName := "Pengasuhan"
+		if uid, ok := c.Locals("user_id").(string); ok && uid != "" {
+			var dbName string
+			if errName := pool.QueryRow(ctx, "SELECT name FROM users WHERE id = $1 LIMIT 1", uid).Scan(&dbName); errName == nil && dbName != "" {
+				actorName = dbName
+			} else if uname, okU := c.Locals("username").(string); okU && uname != "" {
+				actorName = uname
+			}
+		}
+
+		if req.IzinGlobalLockActive {
+			if _, ok := parseIzinLockTime(req.IzinGlobalLockUntil); !ok {
+				return utils.SendError(c, fiber.StatusBadRequest, "Tanggal & waktu buka otomatis wajib diisi dengan benar")
+			}
+		}
+
+		scope := strings.TrimSpace(req.IzinGlobalLockScope)
+		if scope == "" {
+			scope = "Semua"
+		}
+		freqLimit := req.IzinFrequentLimit
+		if freqLimit <= 0 {
+			freqLimit = 3
+		}
+
+		settingsMap["izinGlobalLockActive"] = req.IzinGlobalLockActive
+		settingsMap["izinGlobalLockUntil"] = strings.TrimSpace(req.IzinGlobalLockUntil)
+		settingsMap["izinGlobalLockReason"] = strings.TrimSpace(req.IzinGlobalLockReason)
+		settingsMap["izinGlobalLockScope"] = scope
+		if req.IzinGlobalLockActive {
+			settingsMap["izinGlobalLockedBy"] = actorName
+		} else {
+			settingsMap["izinGlobalLockedBy"] = ""
+		}
+		settingsMap["izinFrequentLimit"] = freqLimit
+
+		bytesData, err := json.Marshal(settingsMap)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menyimpan pengaturan")
+		}
+
+		_, err = pool.Exec(ctx, `
+			INSERT INTO app_settings (key, value)
+			VALUES ('general', $1)
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+		`, bytesData)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "perizinan",
+				"action":  "settings_updated",
+				"data":    settingsMap,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, fiber.Map{
+			"izinGlobalLockActive": req.IzinGlobalLockActive,
+			"izinGlobalLockUntil":  strings.TrimSpace(req.IzinGlobalLockUntil),
+			"izinGlobalLockReason": strings.TrimSpace(req.IzinGlobalLockReason),
+			"izinGlobalLockScope":  scope,
+			"izinGlobalLockedBy":   settingsMap["izinGlobalLockedBy"],
+			"izinFrequentLimit":    freqLimit,
+		}, "Pengaturan pembatasan izin berhasil disimpan")
+	}
+}
+
+func UpdateSantriIzinLock(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			SantriID        string `json:"santriId"`
+			IzinLockedUntil string `json:"izinLockedUntil"`
+			IzinLockReason  string `json:"izinLockReason"`
+		}
+		if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.SantriID) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID Santri wajib diisi")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		lockedUntil := strings.TrimSpace(req.IzinLockedUntil)
+		lockReason := strings.TrimSpace(req.IzinLockReason)
+		lockedBy := ""
+
+		if lockedUntil != "" {
+			if _, ok := parseIzinLockTime(lockedUntil); !ok {
+				return utils.SendError(c, fiber.StatusBadRequest, "Format tanggal buka kunci tidak valid")
+			}
+			lockedBy = "Pengasuhan"
+			if uid, ok := c.Locals("user_id").(string); ok && uid != "" {
+				var dbName string
+				if errName := pool.QueryRow(ctx, "SELECT name FROM users WHERE id = $1 LIMIT 1", uid).Scan(&dbName); errName == nil && dbName != "" {
+					lockedBy = dbName
+				} else if uname, okU := c.Locals("username").(string); okU && uname != "" {
+					lockedBy = uname
+				}
+			}
+		} else {
+			lockReason = ""
+		}
+
+		_, err := pool.Exec(ctx, `
+			UPDATE santri SET
+				izin_locked_until = $1,
+				izin_lock_reason = $2,
+				izin_locked_by = $3,
+				updated_at = NOW()
+			WHERE id = $4
+		`, lockedUntil, lockReason, lockedBy, strings.TrimSpace(req.SantriID))
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "perizinan",
+				"action":  "santri_lock_updated",
+				"data": fiber.Map{
+					"santriId":        req.SantriID,
+					"izinLockedUntil": lockedUntil,
+					"izinLockReason":  lockReason,
+					"izinLockedBy":    lockedBy,
+				},
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		msg := "Kunci izin santri dibuka"
+		if lockedUntil != "" {
+			msg = "Izin santri berhasil dikunci"
+		}
+		return utils.SendSuccess(c, fiber.Map{
+			"santriId":        req.SantriID,
+			"izinLockedUntil": lockedUntil,
+			"izinLockReason":  lockReason,
+			"izinLockedBy":    lockedBy,
+		}, msg)
+	}
 }

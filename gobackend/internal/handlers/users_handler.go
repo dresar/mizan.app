@@ -110,6 +110,7 @@ func UpdateUser(c *fiber.Ctx) error {
 		AssignedClass string      `json:"assignedClass"`
 		Password      string      `json:"password"`
 		IsActive      *bool       `json:"isActive"`
+		AvatarURL     string      `json:"avatarUrl"`
 	}
 	if err := c.BodyParser(&u); err != nil || u.ID == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "ID pengguna dibutuhkan")
@@ -131,9 +132,11 @@ func UpdateUser(c *fiber.Ctx) error {
 			gender = COALESCE(NULLIF($4, ''), gender),
 			assigned_class = COALESCE(NULLIF($5, ''), assigned_class),
 			password = CASE WHEN $6 != '' THEN $6 ELSE password END,
-			is_active = COALESCE($7, is_active)
-		WHERE id = $8
-	`, u.Name, u.Role, u.RoleTitle, u.Gender, u.AssignedClass, u.Password, u.IsActive, u.ID)
+			is_active = COALESCE($7, is_active),
+			avatar_url = COALESCE(NULLIF($8, ''), avatar_url),
+			updated_at = NOW()
+		WHERE id = $9
+	`, u.Name, u.Role, u.RoleTitle, u.Gender, u.AssignedClass, u.Password, u.IsActive, u.AvatarURL, u.ID)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}

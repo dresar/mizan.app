@@ -9,7 +9,7 @@ type PenilaianRecord struct {
 	GuruID         string  `json:"guruId"`
 	GuruName       string  `json:"guruName"`
 	Type           string  `json:"type"`
-	CategoryName   string  `json:"categoryName"`
+	CategoryName   string  `json:"category"`
 	UnsurName      string  `json:"unsurName"`
 	IndicatorText  string  `json:"indicatorText"`
 	Tingkat        string  `json:"tingkat"`
@@ -17,6 +17,12 @@ type PenilaianRecord struct {
 	Notes          string  `json:"notes"`
 	ProofFileName  *string `json:"proofFileName,omitempty"`
 	ProofFileSize  *int    `json:"proofFileSize,omitempty"`
+	ProofURL       string  `json:"proofUrl,omitempty"`
+	IncidentDate   string  `json:"incidentDate,omitempty"`
+	IncidentTime   string  `json:"incidentTime,omitempty"`
+	Location       string  `json:"location,omitempty"`
+	WitnessName    string  `json:"witnessName,omitempty"`
+	DueProcess     string  `json:"dueProcessStatus,omitempty"`
 	CreatedAt      string  `json:"createdAt"`
 	DateKey        string  `json:"dateKey"`
 	SanggahanText  *string `json:"sanggahanText,omitempty"`

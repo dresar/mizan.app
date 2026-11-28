@@ -18,6 +18,7 @@ import {
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { PerizinanRecord } from "@/lib/mock-data";
+import { IzinAttachmentPreview } from "@/components/IzinAttachments";
 
 export default function SatpamGatePage() {
   const { verifyGatePass, logoutUser, currentUser } = useMizan();
@@ -210,6 +211,8 @@ export default function SatpamGatePage() {
                   <p className="text-[#172033] dark:text-slate-200 mt-0.5">{scannedRecord.alasan}</p>
                 </div>
               )}
+
+              <IzinAttachmentPreview value={scannedRecord.buktiSuratUrl} />
 
               {scannedRecord.waktuKeluarRiil && (
                 <div className="text-[11px] text-[#64748B] flex items-center gap-1.5">
