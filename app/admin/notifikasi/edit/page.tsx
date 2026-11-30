@@ -32,18 +32,18 @@ function AdminNotifikasiEditContent() {
   const [link, setLink] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [syncedId, setSyncedId] = useState("");
 
-  useEffect(() => {
-    if (target) {
-      setTitle(target.title || "");
-      setMessage(target.message || "");
-      setCategory(target.category || "Pengumuman Pondok");
-      setType(target.type || "info");
-      setTargetRole((target.targetRole as any) || "ALL");
-      setLink(target.link || "");
-      setIsActive(target.isActive ?? true);
-    }
-  }, [target]);
+  if (target && target.id !== syncedId) {
+    setSyncedId(target.id);
+    setTitle(target.title || "");
+    setMessage(target.message || "");
+    setCategory(target.category || "Pengumuman Pondok");
+    setType(target.type || "info");
+    setTargetRole((target.targetRole as "ALL" | "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "ORTU") || "ALL");
+    setLink(target.link || "");
+    setIsActive(target.isActive ?? true);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,7 +167,7 @@ function AdminNotifikasiEditContent() {
                 <label className="text-xs font-bold text-[#172033] block">Target Penerima</label>
                 <select
                   value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value as any)}
+                  onChange={(e) => setTargetRole(e.target.value as "ALL" | "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "ORTU")}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033]"
                 >
                   <option value="ALL">Semua Pengguna</option>

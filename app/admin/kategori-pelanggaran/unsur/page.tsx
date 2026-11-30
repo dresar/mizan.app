@@ -28,17 +28,17 @@ function TambahUnsurForm() {
   });
 
   const [unsurList, setUnsurList] = useState<string[]>([""]);
-
-  useEffect(() => {
-    if (preCategory) {
-      const match = effectiveCategories.find(
-        (c) => c.name.toLowerCase() === preCategory.toLowerCase() || c.code.toLowerCase() === preCategory.toLowerCase()
-      );
-      if (match) {
-        setTargetCategory(match.name);
-      }
+  const [prevCatSync, setPrevCatSync] = useState("");
+  const catSyncKey = `${preCategory || ""}|${effectiveCategories.length}`;
+  if (preCategory && catSyncKey !== prevCatSync) {
+    setPrevCatSync(catSyncKey);
+    const match = effectiveCategories.find(
+      (c) => c.name.toLowerCase() === preCategory.toLowerCase() || c.code.toLowerCase() === preCategory.toLowerCase()
+    );
+    if (match) {
+      setTargetCategory(match.name);
     }
-  }, [preCategory, effectiveCategories]);
+  }
 
   const handleAddRow = () => {
     setUnsurList((prev) => [...prev, ""]);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { User, Lock, KeyRound, ShieldCheck, Phone, LogOut, RefreshCw } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
@@ -26,13 +26,13 @@ export default function OrtuAkunPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [verification, setVerification] = useState("");
   const [isSavingPwd, setIsSavingPwd] = useState(false);
+  const [syncedSantriId, setSyncedSantriId] = useState("");
 
-  useEffect(() => {
-    if (selectedSantri) {
-      setWaliName(selectedSantri.waliName || "");
-      setWaliPhone(selectedSantri.waliPhone || "");
-    }
-  }, [selectedSantri]);
+  if (selectedSantri && selectedSantri.id !== syncedSantriId) {
+    setSyncedSantriId(selectedSantri.id);
+    setWaliName(selectedSantri.waliName || "");
+    setWaliPhone(selectedSantri.waliPhone || "");
+  }
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -19,6 +19,7 @@ import { Card, CardSub } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { FileUploadMock } from "@/components/ui/FileUploadMock";
 import { INITIAL_CATEGORIES } from "@/lib/mock-data";
+import { getWIBDate, getWIBTime } from "@/lib/date-utils";
 
 interface IndicatorItem {
   id: string;
@@ -84,35 +85,24 @@ export default function InputPenilaianPage() {
   const [isMobileSantriExpanded, setIsMobileSantriExpanded] = useState(false);
   const [notes, setNotes] = useState("");
   const [attachedFile, setAttachedFile] = useState<{ name: string; size: number; url?: string } | null>(null);
-  const [incidentDate, setIncidentDate] = useState("");
-  const [incidentTime, setIncidentTime] = useState("");
+  const [incidentDate, setIncidentDate] = useState(() => getWIBDate());
+  const [incidentTime, setIncidentTime] = useState(() => getWIBTime());
   const [location, setLocation] = useState("Lingkungan Pondok");
   const [witnessName, setWitnessName] = useState("");
   const [isDueProcessConfirmed, setIsDueProcessConfirmed] = useState(true);
+  const [nowMs] = useState(() => Date.now());
 
-  useEffect(() => {
-    const now = new Date();
-    setIncidentDate(now.toISOString().split("T")[0]);
-    setIncidentTime(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
-  }, []);
-
-  const [isOverdueReport, setIsOverdueReport] = useState(false);
-
-  useEffect(() => {
-    if (!incidentDate || !incidentTime) {
-      setIsOverdueReport(false);
-      return;
-    }
+  const isOverdueReport = useMemo(() => {
+    if (!incidentDate || !incidentTime) return false;
     try {
       const incDateTime = new Date(`${incidentDate}T${incidentTime}:00`);
-      const now = new Date();
-      const diffHours = (now.getTime() - incDateTime.getTime()) / (1000 * 60 * 60);
+      const diffHours = (nowMs - incDateTime.getTime()) / (1000 * 60 * 60);
       const limitHours = settings?.inputTimeLimitHours || 48;
-      setIsOverdueReport(diffHours > limitHours);
+      return diffHours > limitHours;
     } catch {
-      setIsOverdueReport(false);
+      return false;
     }
-  }, [incidentDate, incidentTime, settings?.inputTimeLimitHours]);
+  }, [incidentDate, incidentTime, settings?.inputTimeLimitHours, nowMs]);
 
   const [liveSearchQuery, setLiveSearchQuery] = useState("");
   const [isLiveSearchOpen, setIsLiveSearchOpen] = useState(false);

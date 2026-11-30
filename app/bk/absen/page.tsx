@@ -61,12 +61,7 @@ export default function PengasuhanAbsenPage() {
   const canToggleGender = isSuperAdmin;
   const userGender = (currentUser.gender === "Putri" ? "Putri" : "Putra") as "Putra" | "Putri";
   const [selectedGender, setSelectedGender] = useState<"Putra" | "Putri">(userGender);
-
-  useEffect(() => {
-    if (currentUser?.gender && !isSuperAdmin) {
-      setSelectedGender(currentUser.gender === "Putri" ? "Putri" : "Putra");
-    }
-  }, [currentUser?.gender, isSuperAdmin]);
+  const effectiveGender: "Putra" | "Putri" = isSuperAdmin ? selectedGender : userGender;
 
   const availableClasses = useMemo(() => {
     const list = kelasList.length > 0 ? kelasList : ["1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B", "5A", "5B", "6A", "6B"];
@@ -90,14 +85,17 @@ export default function PengasuhanAbsenPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try {
-      const now = new Date();
-      setSelectedDate(getWIBDate(now));
-      setCurrentTimeStr(getWIBTime(now) + " WIB");
-      setSelectedPrayer(getAutoPrayerTime(now));
-    } catch {
-      void 0;
-    }
+    const timer = setTimeout(() => {
+      try {
+        const now = new Date();
+        setSelectedDate(getWIBDate(now));
+        setCurrentTimeStr(getWIBTime(now) + " WIB");
+        setSelectedPrayer(getAutoPrayerTime(now));
+      } catch {
+        void 0;
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -132,24 +130,21 @@ export default function PengasuhanAbsenPage() {
     }
   };
 
-  useEffect(() => {
-    if (!availableClasses.includes(selectedClass) && availableClasses.length > 0) {
-      setSelectedClass(availableClasses[0]);
-    }
-  }, [availableClasses, selectedClass]);
+  const activeClass = availableClasses.includes(selectedClass)
+    ? selectedClass
+    : availableClasses[0] || selectedClass;
 
   const studentsInClass = useMemo(() => {
     return accessibleSantriList.filter((s) => {
-      const matchClass = s.class === selectedClass;
-      const targetGender = isSuperAdmin ? selectedGender : userGender;
-      const matchGender = s.gender === targetGender;
+      const matchClass = s.class === activeClass;
+      const matchGender = s.gender === effectiveGender;
       const matchSearch =
         searchQuery.trim() === "" ||
         s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.nis.includes(searchQuery);
       return matchClass && matchGender && matchSearch;
     });
-  }, [accessibleSantriList, selectedClass, isSuperAdmin, selectedGender, userGender, searchQuery]);
+  }, [accessibleSantriList, activeClass, effectiveGender, searchQuery]);
 
   const getAttendanceStatus = (santriId: string): StatusAbsensi => {
     return attendanceMap[santriId] || "Hadir";
@@ -168,7 +163,7 @@ export default function PengasuhanAbsenPage() {
       updated[s.id] = "Hadir";
     });
     setAttendanceMap(updated);
-    showToast(`Semua santri ${selectedClass} ditandai Hadir`, "info");
+    showToast(`Semua santri ${activeClass} ditandai Hadir`, "info");
   };
 
   const stats = useMemo(() => {
@@ -391,7 +386,7 @@ export default function PengasuhanAbsenPage() {
                 Pilih Kelas
               </label>
               <select
-                value={selectedClass}
+                value={activeClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
                 className="w-full px-3 py-1.5 rounded-xl text-xs font-bold bg-[#EEF2F6] border border-transparent text-[#172033] focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
               >
@@ -671,7 +666,7 @@ export default function PengasuhanAbsenPage() {
                 </div>
               ) : (
                 <div className="p-3 rounded-xl bg-[#ECFDF5] text-xs text-[#065F46] font-semibold text-center">
-                  Alhamdulillah, seluruh santri kelas {selectedClass} hadir lengkap.
+                  Alhamdulillah, seluruh santri kelas {activeClass} hadir lengkap.
                 </div>
               )}
 

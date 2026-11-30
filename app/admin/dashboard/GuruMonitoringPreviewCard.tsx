@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -33,9 +33,10 @@ export function GuruMonitoringPreviewCard({
   absensiList,
   penilaianList
 }: GuruMonitoringPreviewCardProps) {
+  const [nowMs] = useState(() => Date.now());
   const cutoffTime = useMemo(() => {
-    return Date.now() - 7 * 24 * 60 * 60 * 1000;
-  }, []);
+    return nowMs - 7 * 24 * 60 * 60 * 1000;
+  }, [nowMs]);
 
   const guruStats = useMemo(() => {
     return guruList.map((g) => {

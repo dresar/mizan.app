@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Save,
   Bell,
@@ -34,18 +34,18 @@ export default function AdminPengaturanNilaiPage() {
   const [logoPreview, setLogoPreview] = useState<string>(settings?.appLogoUrl || "/logo.png");
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [prevSettings, setPrevSettings] = useState(settings);
 
-  useEffect(() => {
-    if (settings) {
-      setFormState({
-        ...DEFAULT_SETTINGS,
-        ...settings
-      });
-      if (settings.appLogoUrl) {
-        setLogoPreview(settings.appLogoUrl);
-      }
+  if (settings && settings !== prevSettings) {
+    setPrevSettings(settings);
+    setFormState({
+      ...DEFAULT_SETTINGS,
+      ...settings
+    });
+    if (settings.appLogoUrl) {
+      setLogoPreview(settings.appLogoUrl);
     }
-  }, [settings]);
+  }
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {

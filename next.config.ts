@@ -12,9 +12,6 @@ const nextConfig: NextConfig = {
   output: "export",
   images: { unoptimized: true },
   cacheComponents: false,
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   turbopack: {
     rules: {
       "*.css": {

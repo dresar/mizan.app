@@ -45,13 +45,15 @@ export function ShareModal({
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const cardContainerRef = React.useRef<HTMLDivElement>(null);
+  const [prevOpen, setPrevOpen] = useState(false);
 
-  React.useEffect(() => {
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
     if (isOpen) {
       setShareType(initialType);
       setGeneratedShare(null);
     }
-  }, [isOpen, initialType]);
+  }
 
   const cardData: ShareCardData = useMemo(() => {
     const periodLabel =
@@ -382,7 +384,7 @@ export function ShareModal({
               <select
                 value={shareType}
                 onChange={(e) => {
-                  setShareType(e.target.value as any);
+                  setShareType(e.target.value as "SHOLAT" | "PELANGGARAN" | "PRESTASI" | "KELAS" | "SANTRI" | "USTADZ");
                   setGeneratedShare(null);
                 }}
                 className="w-full p-2 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[#172033] font-semibold focus:outline-none focus:border-[#1B4D3E]"
@@ -403,7 +405,7 @@ export function ShareModal({
               <select
                 value={sharePeriod}
                 onChange={(e) => {
-                  setSharePeriod(e.target.value as any);
+                  setSharePeriod(e.target.value as "HARI_INI" | "MINGGU_INI" | "BULAN_INI");
                   setGeneratedShare(null);
                 }}
                 className="w-full p-2 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[#172033] font-semibold focus:outline-none focus:border-[#1B4D3E]"
@@ -421,7 +423,7 @@ export function ShareModal({
               <select
                 value={shareScope}
                 onChange={(e) => {
-                  setShareScope(e.target.value as any);
+                  setShareScope(e.target.value as "ALL" | "Putra" | "Putri");
                   setGeneratedShare(null);
                 }}
                 className="w-full p-2 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[#172033] font-semibold focus:outline-none focus:border-[#1B4D3E]"

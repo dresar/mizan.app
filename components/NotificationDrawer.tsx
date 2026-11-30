@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
@@ -26,6 +26,8 @@ interface NotificationDrawerProps {
   onMarkAllAsRead: () => void;
 }
 
+const emptySubscribe = () => () => {};
+
 export function NotificationDrawer({
   isOpen,
   onClose,
@@ -37,11 +39,7 @@ export function NotificationDrawer({
   const router = useRouter();
   const { activeRole } = useMizan();
   const [activeTab, setActiveTab] = useState<"ALL" | "UNREAD">("ALL");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   useEffect(() => {
     if (isOpen && mounted) {

@@ -38,13 +38,16 @@ export function Avatar({
   };
 
   const initialSrc = isRealImageUrl(src) ? src!.trim() : defaultAvatar;
+  const [prevKey, setPrevKey] = useState(`${src || ""}|${defaultAvatar}`);
   const [currentSrc, setCurrentSrc] = useState<string>(initialSrc);
   const [hasFailedDefault, setHasFailedDefault] = useState(false);
 
-  React.useEffect(() => {
+  const nextKey = `${src || ""}|${defaultAvatar}`;
+  if (nextKey !== prevKey) {
+    setPrevKey(nextKey);
     setCurrentSrc(isRealImageUrl(src) ? src!.trim() : defaultAvatar);
     setHasFailedDefault(false);
-  }, [src, defaultAvatar]);
+  }
 
   let sizeClass = "w-12 h-12 text-sm font-bold";
   if (size === "xs") sizeClass = "w-7 h-7 text-[11px] font-semibold";

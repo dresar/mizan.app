@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo, useSyncExternalStore } from "react";
 import {
   Sparkles,
   Bell,
@@ -12,54 +12,40 @@ import {
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 
+const emptySubscribe = () => () => {};
+
 export function AnnouncementPopup() {
   const { settings, activeRole } = useMizan();
-  const [isOpen, setIsOpen] = useState(false);
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const [dismissedKey, setDismissedKey] = useState("");
 
-  useEffect(() => {
-    if (!settings?.popupActive) {
-      setIsOpen(false);
-      return;
-    }
+  const versionKey = settings
+    ? settings.popupUpdatedAt || `${settings.popupTitle}_${settings.popupMessage?.substring(0, 20)}`
+    : "";
+  const currentDismissedKey = versionKey ? `mizan_popup_dismissed_${versionKey}` : "";
 
-    if (!settings.popupTitle && !settings.popupMessage) {
-      setIsOpen(false);
-      return;
-    }
-
+  const isOpen = useMemo(() => {
+    if (!isClient || !settings?.popupActive) return false;
+    if (!settings.popupTitle && !settings.popupMessage) return false;
     if (settings.popupTarget && settings.popupTarget !== "Semua") {
-      if (settings.popupTarget === "GURU" && activeRole !== "GURU") {
-        setIsOpen(false);
-        return;
-      }
-      if (settings.popupTarget === "PENGASUHAN" && activeRole !== "PENGASUHAN") {
-        setIsOpen(false);
-        return;
-      }
+      if (settings.popupTarget === "GURU" && activeRole !== "GURU") return false;
+      if (settings.popupTarget === "PENGASUHAN" && activeRole !== "PENGASUHAN") return false;
     }
-
-    const versionKey = settings.popupUpdatedAt || `${settings.popupTitle}_${settings.popupMessage?.substring(0, 20)}`;
-    const dismissedKey = `mizan_popup_dismissed_${versionKey}`;
-
+    if (dismissedKey === currentDismissedKey) return false;
     try {
-      const isDismissed = sessionStorage.getItem(dismissedKey);
-      if (!isDismissed) {
-        setIsOpen(true);
-      }
+      return !sessionStorage.getItem(currentDismissedKey);
     } catch {
-      setIsOpen(true);
+      return true;
     }
-  }, [settings, activeRole]);
+  }, [isClient, settings, activeRole, dismissedKey, currentDismissedKey]);
 
   const handleClose = () => {
-    const versionKey = settings?.popupUpdatedAt || `${settings?.popupTitle}_${settings?.popupMessage?.substring(0, 20)}`;
-    const dismissedKey = `mizan_popup_dismissed_${versionKey}`;
     try {
-      sessionStorage.setItem(dismissedKey, "1");
+      sessionStorage.setItem(currentDismissedKey, "1");
     } catch {
       void 0;
     }
-    setIsOpen(false);
+    setDismissedKey(currentDismissedKey);
   };
 
   if (!isOpen || !settings?.popupActive) return null;

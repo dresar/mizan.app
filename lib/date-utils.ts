@@ -58,3 +58,22 @@ export function formatWIBDateTime(
   const timePart = getWIBTime(valid, withSeconds);
   return `${datePart} • ${timePart} WIB`;
 }
+
+export function parseWIBTimestamp(raw?: string): number {
+  if (!raw) return NaN;
+  const trimmed = raw.trim();
+  if (!trimmed) return NaN;
+  if (trimmed.includes("T") || trimmed.endsWith("Z")) {
+    return Date.parse(trimmed);
+  }
+  if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    const withSec = trimmed.length === 16 ? `${trimmed}:00` : trimmed;
+    return Date.parse(`${withSec.replace(" ", "T")}+07:00`);
+  }
+  return Date.parse(trimmed);
+}
+
+export function isVideoProof(url?: string, name?: string): boolean {
+  const target = (url || name || "").toLowerCase();
+  return /\.(mp4|webm|mov|m4v|avi|3gp)(\?|$)/.test(target);
+}

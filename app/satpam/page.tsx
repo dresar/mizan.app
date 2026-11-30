@@ -68,8 +68,8 @@ export default function SatpamGatePage() {
       } else {
         setStatusMessage({ type: "error", text: result.message || "Gagal memproses verifikasi gerbang" });
       }
-    } catch (e: any) {
-      setStatusMessage({ type: "error", text: e?.message || "Terjadi kesalahan sistem" });
+    } catch (e: unknown) {
+      setStatusMessage({ type: "error", text: e instanceof Error ? e.message : "Terjadi kesalahan sistem" });
     } finally {
       setIsLoading(false);
     }

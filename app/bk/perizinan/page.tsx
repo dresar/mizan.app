@@ -74,7 +74,7 @@ export default function PengasuhanPerizinanPage() {
     tglKeluar: "",
     tglKembali: "",
     buktiSuratUrl: "",
-    status: "DISETUJUI"
+    status: "DISETUJUI" as PerizinanRecord["status"]
   });
 
   const [sambangForm, setSambangForm] = useState({
@@ -196,7 +196,7 @@ export default function PengasuhanPerizinanPage() {
         alasan: izinForm.alasan,
         tglKeluar: izinForm.tglKeluar,
         tglKembali: izinForm.tglKembali,
-        status: izinForm.status as any,
+        status: izinForm.status,
         buktiSuratUrl: izinForm.buktiSuratUrl
       });
       setIsSubmitting(false);
@@ -535,7 +535,7 @@ export default function PengasuhanPerizinanPage() {
                     <label className="text-[11px] font-bold text-[#172033]">Status Persetujuan</label>
                     <select
                       value={izinForm.status}
-                      onChange={(e) => setIzinForm({ ...izinForm, status: e.target.value })}
+                      onChange={(e) => setIzinForm({ ...izinForm, status: e.target.value as PerizinanRecord["status"] })}
                       className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-xl font-bold text-[#172033] focus:outline-none"
                     >
                       <option value="MENUNGGU">MENUNGGU (Verifikasi)</option>

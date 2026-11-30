@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
 import { ArrowLeft, FileSpreadsheet, Save, Loader2 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
-import { Santri } from "@/lib/mock-data";
+import { Santri, StatusSantri } from "@/lib/mock-data";
 import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
 
@@ -31,12 +31,13 @@ export default function AdminSantriImportPage() {
           const data = new Uint8Array(event.target?.result as ArrayBuffer);
           const workbook = XLSX.read(data, { type: "array" });
           const firstSheet = workbook.SheetNames[0];
-          const rows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[firstSheet], { defval: "" });
+          const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[firstSheet], { defval: "" });
           const parsed = rows
             .map((item) => {
               const genderRaw = String(item.gender || item.Gender || "Putra").trim();
               const gender = (genderRaw === "Putri" || genderRaw === "P" ? "Putri" : "Putra") as "Putra" | "Putri";
-              const baseScore = parseFloat(item.base_score || item.baseScore || item.skor || 70.0) || 70.0;
+              const rawScore = String(item.base_score || item.baseScore || item.skor || "70.0");
+              const baseScore = parseFloat(rawScore) || 70.0;
               return {
                 nis: String(item.nis || item.NIS || item.stambuk || item.stbk || "").trim(),
                 name: String(item.name || item.nama || item["Nama Santri"] || "").trim(),
@@ -65,24 +66,24 @@ export default function AdminSantriImportPage() {
         const text = event.target?.result as string;
         try {
           const json = JSON.parse(text);
-          const list = Array.isArray(json)
+          const list: Array<Record<string, unknown>> = Array.isArray(json)
             ? json
             : json.santri || json.data?.santri || [];
           const parsed = list
-            .map((item: any) => ({
+            .map((item) => ({
               nis: String(item.nis || item.stbk || ""),
               name: String(item.name || ""),
               gender: (item.gender === "Putri" ? "Putri" : "Putra") as "Putra" | "Putri",
               class: String(item.class || item.kelas || "1A"),
-              waliName: item.waliName || item.wali_name || "",
-              waliPhone: item.waliPhone || item.wali_phone || "",
-              asrama: item.asrama || "",
-              kamar: item.kamar || "",
-              baseScore: parseFloat(item.baseScore || item.base_score || 70.0),
-              currentScore: parseFloat(item.currentScore || item.current_score || item.baseScore || 70.0),
-              status: (item.status || "Baik") as "Baik" | "Peringatan" | "Bahaya"
+              waliName: String(item.waliName || item.wali_name || ""),
+              waliPhone: String(item.waliPhone || item.wali_phone || ""),
+              asrama: String(item.asrama || ""),
+              kamar: String(item.kamar || ""),
+              baseScore: parseFloat(String(item.baseScore || item.base_score || "70.0")),
+              currentScore: parseFloat(String(item.currentScore || item.current_score || item.baseScore || "70.0")),
+              status: String(item.status || "Baik") as StatusSantri
             }))
-            .filter((s: any) => s.nis && s.name);
+            .filter((s) => Boolean(s.nis && s.name));
           setImportPreview(parsed);
         } catch {
           showToast("Format berkas JSON tidak valid", "error");

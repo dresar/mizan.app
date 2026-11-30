@@ -262,9 +262,6 @@ func main() {
 	})
 
 	app.Get("/ws", websocket.New(func(c *websocket.Conn) {
-		realtimeHub.Register(c)
-		defer realtimeHub.Unregister(c)
-
 		welcomeEvent := EventPayload{
 			Channel:   "system",
 			Action:    "connected",
@@ -272,7 +269,8 @@ func main() {
 			Timestamp: time.Now().Format(time.RFC3339),
 		}
 		welcomeBytes, _ := json.Marshal(welcomeEvent)
-		_ = c.WriteMessage(websocket.TextMessage, welcomeBytes)
+		realtimeHub.RegisterWithWelcome(c, welcomeBytes)
+		defer realtimeHub.Unregister(c)
 
 		for {
 			messageType, message, err := c.ReadMessage()

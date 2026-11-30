@@ -31,10 +31,6 @@ export function ClassStudentsTable({
     );
   }, [students, studentSearch]);
 
-  useEffect(() => {
-    setStudentPage(1);
-  }, [studentSearch]);
-
   const totalStudentPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
   const safeStudentPage = Math.min(Math.max(1, studentPage), totalStudentPages);
   const paginatedStudents = useMemo(() => {
@@ -61,7 +57,10 @@ export function ClassStudentsTable({
               type="text"
               placeholder="Cari santri nama/NIS..."
               value={studentSearch}
-              onChange={(e) => setStudentSearch(e.target.value)}
+              onChange={(e) => {
+                setStudentSearch(e.target.value);
+                setStudentPage(1);
+              }}
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2EBF4] rounded-full text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
             />
           </div>
@@ -261,7 +260,7 @@ export function ClassStudentsTable({
                           </div>
                           <div className="flex items-center justify-between text-[10px] pt-1 border-t border-[#E8DFC8]/70">
                             <span className="font-bold text-[#065F46]">+{m.hasanahCount} Hasanah</span>
-                            <span className="font-bold text-[#DC2626]">-{m.sayyiahCount} Sayyi'ah</span>
+                            <span className="font-bold text-[#DC2626]">-{m.sayyiahCount} Sayyi&apos;ah</span>
                           </div>
                         </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   User,
@@ -48,14 +48,15 @@ export default function AdminProfilPage() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const [syncedUserKey, setSyncedUserKey] = useState("");
 
-  useEffect(() => {
-    if (currentUser?.id) {
-      setName(currentUser.name || "");
-      setUsername(currentUser.username || "");
-      setGender((currentUser.gender as "Putra" | "Putri") || "Putra");
-    }
-  }, [currentUser]);
+  const currentUserKey = currentUser?.id ? `${currentUser.id}:${currentUser.name || ""}:${currentUser.username || ""}:${currentUser.gender || ""}` : "";
+  if (currentUserKey && currentUserKey !== syncedUserKey) {
+    setSyncedUserKey(currentUserKey);
+    setName(currentUser?.name || "");
+    setUsername(currentUser?.username || "");
+    setGender((currentUser?.gender as "Putra" | "Putri") || "Putra");
+  }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {

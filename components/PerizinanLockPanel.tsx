@@ -59,26 +59,16 @@ export function PerizinanLockPanel() {
   const [lockUntilDate, setLockUntilDate] = useState<string>(getNextSemesterStartDate());
   const [lockReasonText, setLockReasonText] = useState<string>("Sering izin keluar pondok");
   const [savingSantriId, setSavingSantriId] = useState<string | null>(null);
+  const settingsSyncKey = `${settings?.izinGlobalLockUntil || ""}|${settings?.izinGlobalLockReason || ""}|${settings?.izinGlobalLockScope || ""}|${settings?.izinFrequentLimit || ""}`;
+  const [prevSettingsKey, setPrevSettingsKey] = useState(settingsSyncKey);
 
-  useEffect(() => {
-    if (settings?.izinGlobalLockUntil) {
-      setGlobalUntil(settings.izinGlobalLockUntil);
-    }
-    if (settings?.izinGlobalLockReason) {
-      setGlobalReason(settings.izinGlobalLockReason);
-    }
-    if (settings?.izinGlobalLockScope) {
-      setGlobalScope(settings.izinGlobalLockScope);
-    }
-    if (settings?.izinFrequentLimit && settings.izinFrequentLimit > 0) {
-      setFrequentLimit(settings.izinFrequentLimit);
-    }
-  }, [
-    settings?.izinGlobalLockUntil,
-    settings?.izinGlobalLockReason,
-    settings?.izinGlobalLockScope,
-    settings?.izinFrequentLimit
-  ]);
+  if (settingsSyncKey !== prevSettingsKey) {
+    setPrevSettingsKey(settingsSyncKey);
+    if (settings?.izinGlobalLockUntil) setGlobalUntil(settings.izinGlobalLockUntil);
+    if (settings?.izinGlobalLockReason) setGlobalReason(settings.izinGlobalLockReason);
+    if (settings?.izinGlobalLockScope) setGlobalScope(settings.izinGlobalLockScope);
+    if (settings?.izinFrequentLimit && settings.izinFrequentLimit > 0) setFrequentLimit(settings.izinFrequentLimit);
+  }
 
   const globalStatus = useMemo(() => isGlobalIzinLocked(settings), [settings]);
   const izinCounts = useMemo(() => countSantriPerizinan(perizinanList), [perizinanList]);
@@ -453,7 +443,7 @@ export function PerizinanLockPanel() {
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setSantriFilter(tab.key as any)}
+                onClick={() => setSantriFilter(tab.key as "ALL" | "LOCKED" | "FREQUENT")}
                 className={`px-3 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                   santriFilter === tab.key
                     ? "bg-[#1B4D3E] text-white shadow-2xs"

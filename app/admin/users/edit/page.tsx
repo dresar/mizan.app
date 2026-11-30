@@ -30,18 +30,18 @@ function AdminUserEditContent() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [syncedUserId, setSyncedUserId] = useState("");
 
-  useEffect(() => {
-    if (targetUser) {
-      setName(targetUser.name || "");
-      setRole(targetUser.role || "GURU");
-      setRoleTitle(targetUser.roleTitle || "");
-      setGender(targetUser.gender === "Putri" ? "Putri" : "Putra");
-      setAssignedClass(targetUser.assignedClass || "");
-      setIsActive(targetUser.isActive ?? true);
-      setAvatarUrl(targetUser.avatarUrl || "");
-    }
-  }, [targetUser]);
+  if (targetUser && targetUser.id !== syncedUserId) {
+    setSyncedUserId(targetUser.id);
+    setName(targetUser.name || "");
+    setRole(targetUser.role || "GURU");
+    setRoleTitle(targetUser.roleTitle || "");
+    setGender(targetUser.gender === "Putri" ? "Putri" : "Putra");
+    setAssignedClass(targetUser.assignedClass || "");
+    setIsActive(targetUser.isActive ?? true);
+    setAvatarUrl(targetUser.avatarUrl || "");
+  }
 
   useEffect(() => {
     return () => {
@@ -91,7 +91,16 @@ function AdminUserEditContent() {
         finalAvatar = upJson.data?.avatarUrl || upJson.avatarUrl || finalAvatar;
       }
 
-      const payload: Record<string, any> = {
+      const payload: {
+        name: string;
+        role: Role;
+        roleTitle: string;
+        gender: "Putra" | "Putri";
+        assignedClass: string;
+        isActive: boolean;
+        avatarUrl: string;
+        password?: string;
+      } = {
         name: name.trim(),
         role,
         roleTitle: roleTitle.trim(),
@@ -114,8 +123,8 @@ function AdminUserEditContent() {
         await refreshData();
         router.push(backHref);
       }
-    } catch (err: any) {
-      showToast(err?.message || "Gagal memperbarui data pengguna", "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui data pengguna", "error");
     } finally {
       setIsSaving(false);
     }

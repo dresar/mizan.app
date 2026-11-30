@@ -85,10 +85,6 @@ export default function AdminSantriPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedGender, selectedClass]);
-
   const totalPages = Math.max(1, Math.ceil(filteredSantri.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
 

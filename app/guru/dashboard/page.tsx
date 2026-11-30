@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   PenTool,
@@ -29,22 +29,22 @@ export default function GuruDashboardPage() {
     showToast
   } = useMizan();
 
-  const [todayDateFormatted, setTodayDateFormatted] = useState("");
+  const isClient = useSyncExternalStore(() => () => {}, () => true, () => false);
 
-  useEffect(() => {
+  const todayDateFormatted = useMemo(() => {
+    if (!isClient) return "";
     try {
-      const formatted = new Intl.DateTimeFormat("id-ID", {
+      return new Intl.DateTimeFormat("id-ID", {
         timeZone: "Asia/Jakarta",
         weekday: "long",
         year: "numeric",
         month: "long",
         day: "numeric"
       }).format(new Date());
-      setTodayDateFormatted(formatted);
     } catch {
-      void 0;
+      return "";
     }
-  }, []);
+  }, [isClient]);
 
   const currentGuruRecord = guruList.find((g) => g.id === currentUser.id || g.name === currentUser.name);
   const guruPenilaian = penilaianList.filter(

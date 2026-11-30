@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, usePathname } from "next/navigation";
 import {
   ArrowLeft,
   GraduationCap,
@@ -21,6 +21,7 @@ import { ClassLogsTable } from "./ClassLogsTable";
 export default function ClassDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const pathname = usePathname();
   const {
     kelasList,
     classList,
@@ -32,35 +33,18 @@ export default function ClassDetailPage() {
   } = useMizan();
 
   const rawId = (params?.id as string) || "";
-  const [effectiveClassId, setEffectiveClassId] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      const parts = window.location.pathname.split("/").filter(Boolean);
-      const last = parts[parts.length - 1];
-      if (last && last.toUpperCase() !== "DETAIL") {
-        return decodeURIComponent(last).trim().toUpperCase();
-      }
+  const effectiveClassId = useMemo(() => {
+    const parts = (pathname || "").split("/").filter(Boolean);
+    const last = parts[parts.length - 1];
+    if (last && last.toUpperCase() !== "DETAIL") {
+      return decodeURIComponent(last).trim().toUpperCase();
     }
     const cleanRaw = decodeURIComponent(rawId).trim().toUpperCase();
     if (cleanRaw && cleanRaw !== "DETAIL") {
       return cleanRaw;
     }
     return "1A";
-  });
-
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      const parts = window.location.pathname.split("/").filter(Boolean);
-      const last = parts[parts.length - 1];
-      if (last && last.toUpperCase() !== "DETAIL") {
-        setEffectiveClassId(decodeURIComponent(last).trim().toUpperCase());
-        return;
-      }
-    }
-    const cleanRaw = decodeURIComponent((params?.id as string) || "").trim().toUpperCase();
-    if (cleanRaw && cleanRaw !== "DETAIL") {
-      setEffectiveClassId(cleanRaw);
-    }
-  }, [params?.id]);
+  }, [pathname, rawId]);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editClassName, setEditClassName] = useState("");

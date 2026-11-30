@@ -72,7 +72,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
 Input.displayName = "Input";
 
-export interface PasswordInputProps extends Omit<InputProps, "type" | "rightAction"> {}
+export type PasswordInputProps = Omit<InputProps, "type" | "rightAction">;
 
 export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
   (props, ref) => {

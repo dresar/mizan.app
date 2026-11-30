@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Sparkles,
@@ -22,70 +22,21 @@ import {
   Ticket,
   User,
   ChevronRight,
-  ChevronLeft,
   X,
   Image as ImageIcon,
   Video,
   Eye
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
-import { formatScore, PenilaianRecord } from "@/lib/mock-data";
+import { formatScore } from "@/lib/mock-data";
 import { Avatar } from "@/components/ui/Avatar";
 import { generateSantriPdf, previewSantriPdf } from "@/lib/pdf-generator";
-import { formatWIBDate, getWIBDate } from "@/lib/date-utils";
+import { formatWIBDate, getWIBDate, isVideoProof } from "@/lib/date-utils";
 import { OrtuShell } from "@/components/OrtuShell";
 import { useOrtuSantri } from "@/lib/use-ortu-santri";
 
-function isVideoProof(url?: string, name?: string): boolean {
-  const target = (url || name || "").toLowerCase();
-  return /\.(mp4|webm|mov|m4v|avi|3gp)(\?|$)/.test(target);
-}
-
-function parseWIBTimestamp(raw?: string): number {
-  if (!raw) return NaN;
-  const trimmed = raw.trim();
-  if (!trimmed) return NaN;
-  if (trimmed.includes("T") || trimmed.endsWith("Z")) {
-    return Date.parse(trimmed);
-  }
-  if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
-    const withSec = trimmed.length === 16 ? `${trimmed}:00` : trimmed;
-    return Date.parse(`${withSec.replace(" ", "T")}+07:00`);
-  }
-  return Date.parse(trimmed);
-}
-
-const SEEN_VIOLATIONS_LIMIT = 50;
-
-function getSeenViolationIds(santriId: string): string[] {
-  try {
-    const raw = localStorage.getItem(`mizan_seen_violations_${santriId}`);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((id): id is string => typeof id === "string");
-      }
-    }
-    const legacy = localStorage.getItem(`mizan_seen_violation_${santriId}`);
-    if (legacy) return [legacy];
-  } catch {
-    void 0;
-  }
-  return [];
-}
-
-function markViolationIdsSeen(santriId: string, ids: string[]): void {
-  if (!ids.length) return;
-  try {
-    const merged = Array.from(new Set([...ids, ...getSeenViolationIds(santriId)])).slice(0, SEEN_VIOLATIONS_LIMIT);
-    localStorage.setItem(`mizan_seen_violations_${santriId}`, JSON.stringify(merged));
-  } catch {
-    void 0;
-  }
-}
-
 export default function OrtuDashboardPage() {
-  const { settings, showToast, submitSanggahan } = useMizan();
+  const { settings, showToast } = useMizan();
   const {
     isClient,
     selectedSantri,
@@ -112,37 +63,9 @@ export default function OrtuDashboardPage() {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [absensiFilter, setAbsensiFilter] = useState<"SEMUA" | "TIDAK_HADIR" | "HADIR">("SEMUA");
   const [selectedSholatSlot, setSelectedSholatSlot] = useState<string | null>(null);
-  const [isViolationModalOpen, setIsViolationModalOpen] = useState(false);
-  const [violationModalIndex, setViolationModalIndex] = useState(0);
-  const [sanggahanReason, setSanggahanReason] = useState("");
-  const [isSubmittingSanggahan, setIsSubmittingSanggahan] = useState(false);
-  const popupShownKeyRef = useRef<string>("");
 
   const sholatWaktu = ["Subuh", "Dhuha", "Dzuhur", "Ashar", "Maghrib", "Isya", "Tahajjud"] as const;
   const todayKey = useMemo(() => getWIBDate(new Date()), []);
-
-  useEffect(() => {
-    if (!selectedSantri || sayyiahRecords.length === 0) {
-      setIsViolationModalOpen(false);
-      return;
-    }
-    const seenIds = getSeenViolationIds(selectedSantri.id);
-    const unseenIndex = sayyiahRecords.findIndex((r) => !seenIds.includes(r.id));
-    if (unseenIndex === -1) return;
-    const unseenId = sayyiahRecords[unseenIndex].id;
-    const triggerKey = `${selectedSantri.id}:${unseenId}`;
-    if (popupShownKeyRef.current === triggerKey) return;
-
-    const allIds = sayyiahRecords.map((r) => r.id);
-    const timer = setTimeout(() => {
-      popupShownKeyRef.current = triggerKey;
-      markViolationIdsSeen(selectedSantri.id, allIds);
-      setViolationModalIndex(unseenIndex);
-      setIsViolationModalOpen(true);
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [selectedSantri, sayyiahRecords]);
 
   const todaySholatStatuses = useMemo(() => {
     if (!selectedSantri) return [];
@@ -226,44 +149,6 @@ export default function OrtuDashboardPage() {
     }
   };
 
-  const activeViolation: PenilaianRecord | null =
-    sayyiahRecords[violationModalIndex] || sayyiahRecords[0] || null;
-
-  const sanggahanLimitHours = settings.sanggahanTimeLimitHours || 24;
-
-  const isWithinSanggahanWindow = (rec: PenilaianRecord | null): boolean => {
-    if (!rec || rec.type !== "SAYYIAH") return false;
-    if (rec.dueProcessStatus === "DIBATALKAN" || rec.dueProcessStatus === "SANGGAHAN" || rec.sanggahanDecision) {
-      return false;
-    }
-    const createdMs = parseWIBTimestamp(rec.rawCreatedAt || rec.createdAt);
-    if (isNaN(createdMs)) return true;
-    return Date.now() - createdMs <= sanggahanLimitHours * 3600 * 1000;
-  };
-
-  const handleAjukanSanggahan = async (penilaianId: string) => {
-    const trimmed = sanggahanReason.trim();
-    if (!trimmed) {
-      showToast("Mohon tuliskan alasan sanggahan terlebih dahulu", "error");
-      return;
-    }
-    setIsSubmittingSanggahan(true);
-    const res = await submitSanggahan(penilaianId, trimmed);
-    setIsSubmittingSanggahan(false);
-    if (res.success) {
-      setSanggahanReason("");
-    }
-  };
-
-  const openViolationDetailAt = (idx: number) => {
-    setViolationModalIndex(idx);
-    setSanggahanReason("");
-    if (selectedSantri && sayyiahRecords.length > 0) {
-      markViolationIdsSeen(selectedSantri.id, sayyiahRecords.map((r) => r.id));
-    }
-    setIsViolationModalOpen(true);
-  };
-
   return (
     <OrtuShell
       isClient={isClient}
@@ -327,13 +212,12 @@ export default function OrtuDashboardPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openViolationDetailAt(0)}
-                  className="px-2.5 py-1.5 rounded-xl bg-white text-[#991B1B] border border-[#FECACA] text-[11px] font-bold cursor-pointer"
+                <Link
+                  href={`/ortu/pelanggaran?id=${encodeURIComponent(latestSayyiah?.id || "")}`}
+                  className="px-2.5 py-1.5 rounded-xl bg-white text-[#991B1B] border border-[#FECACA] text-[11px] font-bold"
                 >
                   Detail
-                </button>
+                </Link>
                 {waContactUrl ? (
                   <a
                     href={waContactUrl}
@@ -782,13 +666,12 @@ export default function OrtuDashboardPage() {
 
                         <div className="flex items-center justify-between text-[10px] text-[#64748B]">
                           <span>Dicatat: {item.guruName || "Guru BK"}</span>
-                          <button
-                            type="button"
-                            onClick={() => openViolationDetailAt(idx)}
-                            className="font-bold text-[#991B1B] underline cursor-pointer"
+                          <Link
+                            href={`/ortu/pelanggaran?id=${encodeURIComponent(item.id)}`}
+                            className="font-bold text-[#991B1B] underline"
                           >
                             Buka Detail Lengkap
-                          </button>
+                          </Link>
                         </div>
                       </div>
                     ))
@@ -1040,223 +923,6 @@ export default function OrtuDashboardPage() {
             </div>
           </div>
         </>
-      )}
-
-      {isViolationModalOpen && activeViolation && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#FECACA] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="px-4 py-3 bg-[#FEF2F2] border-b border-[#FECACA] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <ShieldAlert className="w-5 h-5 text-[#B91C1C] shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-black text-[#991B1B] truncate">
-                    Detail Pelanggaran Santri
-                  </p>
-                  {sayyiahRecords.length > 1 && (
-                    <p className="text-[10px] text-[#B91C1C]">
-                      Catatan {violationModalIndex + 1} dari {sayyiahRecords.length}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsViolationModalOpen(false)}
-                className="p-1.5 rounded-xl text-[#991B1B] hover:bg-red-100 cursor-pointer"
-                aria-label="Tutup modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-3 text-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-bold text-[#172033]">
-                    {activeViolation.indicatorText || activeViolation.unsurName}
-                  </p>
-                  <p className="text-[11px] text-[#64748B] mt-0.5">
-                    {activeViolation.category} {activeViolation.tingkat ? `• ${activeViolation.tingkat}` : ""}
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-black bg-[#B91C1C] text-white shrink-0">
-                  -{formatScore(Math.abs(activeViolation.score))}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#FAF7F2] p-3 rounded-2xl border border-[#E2E8F0]">
-                <div>
-                  <span className="text-[#64748B] block text-[10px]">Tanggal & Jam</span>
-                  <strong className="text-[#172033]">
-                    {activeViolation.incidentDate
-                      ? formatWIBDate(activeViolation.incidentDate, "short")
-                      : activeViolation.createdAt}
-                    {activeViolation.incidentTime ? ` • ${activeViolation.incidentTime}` : ""}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#64748B] block text-[10px]">Guru BK / Pencatat</span>
-                  <strong className="text-[#172033]">{activeViolation.guruName || "Pengasuhan"}</strong>
-                </div>
-                <div>
-                  <span className="text-[#64748B] block text-[10px]">Lokasi</span>
-                  <strong className="text-[#172033]">{activeViolation.location || "Lingkungan Pondok"}</strong>
-                </div>
-                <div>
-                  <span className="text-[#64748B] block text-[10px]">Saksi</span>
-                  <strong className="text-[#172033]">{activeViolation.witnessName || "-"}</strong>
-                </div>
-              </div>
-
-              {activeViolation.notes && (
-                <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2EBF4]">
-                  <span className="text-[10px] font-bold text-[#64748B] block mb-0.5">Catatan Guru BK</span>
-                  <p className="text-xs text-[#172033]">{activeViolation.notes}</p>
-                </div>
-              )}
-
-              {activeViolation.proofUrl ? (
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold text-[#64748B] flex items-center gap-1">
-                    {isVideoProof(activeViolation.proofUrl, activeViolation.proofFileName) ? (
-                      <>
-                        <Video className="w-3.5 h-3.5 text-[#1B4D3E]" /> Bukti Video dari Guru BK
-                      </>
-                    ) : (
-                      <>
-                        <ImageIcon className="w-3.5 h-3.5 text-[#1B4D3E]" /> Bukti Foto dari Guru BK
-                      </>
-                    )}
-                  </span>
-                  <div className="rounded-2xl overflow-hidden border border-[#E2E8F0] bg-slate-50">
-                    {isVideoProof(activeViolation.proofUrl, activeViolation.proofFileName) ? (
-                      <video
-                        src={activeViolation.proofUrl}
-                        controls
-                        playsInline
-                        className="w-full max-h-60 bg-black"
-                      />
-                    ) : (
-                      <img
-                        src={activeViolation.proofUrl}
-                        alt={activeViolation.proofFileName || "Bukti pelanggaran"}
-                        className="w-full max-h-60 object-contain"
-                      />
-                    )}
-                  </div>
-                </div>
-              ) : activeViolation.proofFileName ? (
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-[#E2E8F0] text-[11px] text-[#475569]">
-                  Lampiran: {activeViolation.proofFileName}
-                </div>
-              ) : null}
-
-              {activeViolation.dueProcessStatus === "SANGGAHAN" ? (
-                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
-                  <span className="text-[10px] font-bold text-amber-800 block">
-                    Status Sanggahan: Menunggu Tinjauan Pengasuhan
-                  </span>
-                  {activeViolation.sanggahanReason && (
-                    <p className="text-xs text-amber-900">
-                      &quot;{activeViolation.sanggahanReason}&quot;
-                    </p>
-                  )}
-                </div>
-              ) : activeViolation.sanggahanDecision === "TOLAK" ? (
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-700 block">
-                    Sanggahan Ditolak Pengasuhan
-                  </span>
-                  {activeViolation.sanggahanNotes && (
-                    <p className="text-xs text-slate-600">{activeViolation.sanggahanNotes}</p>
-                  )}
-                </div>
-              ) : isWithinSanggahanWindow(activeViolation) ? (
-                <div className="p-3 rounded-2xl bg-[#FAF7EE] border border-[#C5A059]/40 space-y-2">
-                  <span className="text-[10px] font-bold text-[#854D0E] block">
-                    Hak Sanggah Wali Santri (Maks. {sanggahanLimitHours} Jam)
-                  </span>
-                  <textarea
-                    rows={2}
-                    value={sanggahanReason}
-                    onChange={(e) => setSanggahanReason(e.target.value)}
-                    placeholder="Tuliskan alasan sanggahan atau klarifikasi..."
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#CBD5E1] text-xs text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
-                  />
-                  <button
-                    type="button"
-                    disabled={isSubmittingSanggahan}
-                    onClick={() => handleAjukanSanggahan(activeViolation.id)}
-                    className="w-full py-2 rounded-xl bg-[#A8833E] hover:bg-[#8E6D31] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                  >
-                    {isSubmittingSanggahan ? "Mengirim Sanggahan..." : "Ajukan Sanggahan"}
-                  </button>
-                </div>
-              ) : (
-                <p className="text-[10px] text-[#64748B]">
-                  Masa sanggah ({sanggahanLimitHours} jam) untuk catatan ini telah berakhir.
-                </p>
-              )}
-
-              {sayyiahRecords.length > 1 && (
-                <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    disabled={violationModalIndex <= 0}
-                    onClick={() => {
-                      setSanggahanReason("");
-                      setViolationModalIndex((i) => Math.max(0, i - 1));
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-[11px] font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" /> Sebelumnya
-                  </button>
-                  <button
-                    type="button"
-                    disabled={violationModalIndex >= sayyiahRecords.length - 1}
-                    onClick={() => {
-                      setSanggahanReason("");
-                      setViolationModalIndex((i) => Math.min(sayyiahRecords.length - 1, i + 1));
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-[11px] font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                  >
-                    Berikutnya <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 pt-1">
-                {waContactUrl ? (
-                  <a
-                    href={waContactUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 py-2.5 rounded-xl bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Konfirmasi Pengasuhan (WA)</span>
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => showToast("Nomor kontak belum diatur admin", "info")}
-                    className="flex-1 py-2.5 rounded-xl bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Konfirmasi Pengasuhan (WA)</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsViolationModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] text-xs font-bold text-[#475569] cursor-pointer"
-                >
-                  Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
     </OrtuShell>
   );

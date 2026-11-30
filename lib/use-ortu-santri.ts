@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
 import { useMizan } from "@/lib/mizan-context";
 import { Santri, getSantriDisciplineStatus } from "@/lib/mock-data";
+
+const emptySubscribe = () => () => {};
 
 export function useOrtuSantri() {
   const {
@@ -22,24 +24,21 @@ export function useOrtuSantri() {
     showToast
   } = useMizan();
 
-  const [selectedSantriId, setSelectedSantriId] = useState<string>("");
-  const [isClient, setIsClient] = useState(false);
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const [manualSantriId, setSelectedSantriId] = useState<string>("");
 
-  useEffect(() => {
-    setIsClient(true);
+  const selectedSantriId = useMemo(() => {
+    if (manualSantriId) return manualSantriId;
     if (currentUser?.role === "ORTU" && currentUser?.santriId) {
-      setSelectedSantriId(currentUser.santriId);
-    } else {
-      try {
-        const savedId = localStorage.getItem("mizan_ortu_santri_id");
-        if (savedId) {
-          setSelectedSantriId(savedId);
-        }
-      } catch {
-        void 0;
-      }
+      return currentUser.santriId;
     }
-  }, [currentUser]);
+    if (!isClient) return "";
+    try {
+      return localStorage.getItem("mizan_ortu_santri_id") || "";
+    } catch {
+      return "";
+    }
+  }, [manualSantriId, currentUser, isClient]);
 
   const selectedSantri = useMemo(() => {
     if (!santriList.length) return null;

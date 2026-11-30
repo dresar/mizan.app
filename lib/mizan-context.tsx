@@ -111,8 +111,8 @@ interface MizanContextType {
   deleteIndikatorItem: (indId: string) => void;
   addCategory: (code: string, name: string) => void;
   addUnsurToCategory: (categoryName: string, unsurName: string) => void;
-  addUser: (userData: any) => Promise<{ success: boolean; message: string; id?: string }>;
-  updateUser: (id: string, data: any) => Promise<{ success: boolean; message: string }>;
+  addUser: (userData: Partial<UserProfile> & { password?: string }) => Promise<{ success: boolean; message: string; id?: string }>;
+  updateUser: (id: string, data: Partial<UserProfile> & { password?: string }) => Promise<{ success: boolean; message: string }>;
   deleteUser: (id: string) => Promise<{ success: boolean; message: string }>;
   deleteUserBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
   refreshData: () => Promise<void>;
@@ -261,14 +261,17 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   }, [settings?.appLogoUrl]);
 
   useEffect(() => {
-    try {
-      const savedTheme = (localStorage.getItem("mizan_theme") as ThemeMode) || "light";
-      if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
-        setThemeState(savedTheme);
+    const timer = setTimeout(() => {
+      try {
+        const savedTheme = (localStorage.getItem("mizan_theme") as ThemeMode) || "light";
+        if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
+          setThemeState(savedTheme);
+        }
+      } catch {
+        void 0;
       }
-    } catch {
-      void 0;
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -323,45 +326,48 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("mizan_read_notifs");
-      if (stored) {
-        setReadNotifIds(JSON.parse(stored));
-      }
-      const cached = localStorage.getItem("mizan_user_cache_v4");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && parsed.id && parsed.role) {
-          setCurrentUser(parsed);
-          setActiveRole(parsed.role);
-          setIsAuthenticated(true);
-          setIsAuthLoading(false);
+    const timer = setTimeout(() => {
+      try {
+        const stored = localStorage.getItem("mizan_read_notifs");
+        if (stored) {
+          setReadNotifIds(JSON.parse(stored));
         }
-      }
-      const offlineRaw = localStorage.getItem("mizan_offline_data_v1");
-      if (offlineRaw) {
-        const offlineData = JSON.parse(offlineRaw);
-        if (offlineData.santri) setSantriList(offlineData.santri);
-        if (offlineData.users) setUserList(offlineData.users);
-        if (offlineData.kelasList && offlineData.kelasList.length > 0) {
-          setKelasList(offlineData.kelasList);
-        } else if (offlineData.classList && offlineData.classList.length > 0) {
-          setKelasList(offlineData.classList.map((c: any) => (typeof c === "string" ? c : c.name)));
-        } else if (offlineData.santri && offlineData.santri.length > 0) {
-          setKelasList(Array.from(new Set(offlineData.santri.map((s: any) => s.class))).sort() as string[]);
+        const cached = localStorage.getItem("mizan_user_cache_v4");
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.id && parsed.role) {
+            setCurrentUser(parsed);
+            setActiveRole(parsed.role);
+            setIsAuthenticated(true);
+            setIsAuthLoading(false);
+          }
         }
-        if (offlineData.classList) setClassList(offlineData.classList);
-        if (offlineData.guruList) setGuruList(offlineData.guruList);
-        if (offlineData.categories && Array.isArray(offlineData.categories) && offlineData.categories.length > 0) {
-          setCategories(offlineData.categories);
+        const offlineRaw = localStorage.getItem("mizan_offline_data_v1");
+        if (offlineRaw) {
+          const offlineData = JSON.parse(offlineRaw);
+          if (offlineData.santri) setSantriList(offlineData.santri);
+          if (offlineData.users) setUserList(offlineData.users);
+          if (offlineData.kelasList && offlineData.kelasList.length > 0) {
+            setKelasList(offlineData.kelasList);
+          } else if (offlineData.classList && offlineData.classList.length > 0) {
+            setKelasList(offlineData.classList.map((c: string | { name: string }) => (typeof c === "string" ? c : c.name)));
+          } else if (offlineData.santri && offlineData.santri.length > 0) {
+            setKelasList(Array.from(new Set(offlineData.santri.map((s: { class: string }) => s.class))).sort() as string[]);
+          }
+          if (offlineData.classList) setClassList(offlineData.classList);
+          if (offlineData.guruList) setGuruList(offlineData.guruList);
+          if (offlineData.categories && Array.isArray(offlineData.categories) && offlineData.categories.length > 0) {
+            setCategories(offlineData.categories);
+          }
+          if (offlineData.penilaianList) setPenilaianList(offlineData.penilaianList);
+          if (offlineData.absensiList) setAbsensiList(offlineData.absensiList);
+          if (offlineData.settings) setSettings(offlineData.settings);
         }
-        if (offlineData.penilaianList) setPenilaianList(offlineData.penilaianList);
-        if (offlineData.absensiList) setAbsensiList(offlineData.absensiList);
-        if (offlineData.settings) setSettings(offlineData.settings);
+      } catch {
+        void 0;
       }
-    } catch {
-      void 0;
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const openFeedbackModal = (type: FeedbackType = "SARAN") => {
@@ -475,12 +481,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         const rawClasses = data.classList || data.classes || [];
         if (Array.isArray(rawClasses) && rawClasses.length > 0) {
           setClassList(rawClasses);
-          const derivedNames = rawClasses.map((c: any) => (typeof c === "string" ? c : c.name));
+          const derivedNames = rawClasses.map((c: string | { name: string }) => (typeof c === "string" ? c : c.name));
           setKelasList(derivedNames);
         } else if (data.kelasList && data.kelasList.length > 0) {
           setKelasList(data.kelasList);
         } else if (data.santri && Array.isArray(data.santri) && data.santri.length > 0) {
-          const derivedClasses = Array.from(new Set(data.santri.map((s: any) => s.class))).sort();
+          const derivedClasses = Array.from(new Set(data.santri.map((s: { class: string }) => s.class))).sort();
           setKelasList(derivedClasses as string[]);
         }
         if (data.guruList) setGuruList(data.guruList);
@@ -586,9 +592,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
           if (offlineData.kelasList && offlineData.kelasList.length > 0) {
           setKelasList(offlineData.kelasList);
         } else if (offlineData.classList && offlineData.classList.length > 0) {
-          setKelasList(offlineData.classList.map((c: any) => (typeof c === "string" ? c : c.name)));
+          setKelasList(offlineData.classList.map((c: string | { name: string }) => (typeof c === "string" ? c : c.name)));
         } else if (offlineData.santri && offlineData.santri.length > 0) {
-          setKelasList(Array.from(new Set(offlineData.santri.map((s: any) => s.class))).sort() as string[]);
+          setKelasList(Array.from(new Set(offlineData.santri.map((s: { class: string }) => s.class))).sort() as string[]);
         }
           if (offlineData.classList) setClassList(offlineData.classList);
           if (offlineData.guruList) setGuruList(offlineData.guruList);
@@ -608,7 +614,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    refreshData();
+    const initTimer = setTimeout(() => {
+      void refreshData();
+    }, 0);
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
         if (typeof window !== "undefined") {
@@ -633,6 +641,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
+      clearTimeout(initTimer);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
@@ -876,9 +885,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus penilaian", "error");
       return { success: false, message: data.message };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -937,9 +947,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memperbarui absensi", "error");
       return { success: false, message: data.message };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -954,9 +965,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus absensi", "error");
       return { success: false, message: data.message };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -971,9 +983,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus absensi", "error");
       return { success: false, message: data.message };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -992,9 +1005,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menambah santri", "error");
       return { success: false, message: data.message || "Gagal menambah santri" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1013,9 +1027,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal mengimpor data santri", "error");
       return { success: false, message: data.message || "Gagal mengimpor data santri" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1034,9 +1049,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memperbarui santri", "error");
       return { success: false, message: data.message || "Gagal memperbarui santri" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1051,9 +1067,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus santri", "error");
       return { success: false, message: data.message || "Gagal menghapus santri" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1068,9 +1085,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus santri", "error");
       return { success: false, message: data.message || "Gagal menghapus santri" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1101,8 +1119,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       await refreshData();
       showToast(`Kelas ${clean} berhasil ditambahkan`, "success");
       return { success: true, message: data.message || `Kelas ${clean} berhasil ditambahkan.` };
-    } catch (err: any) {
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      return { success: false, message: msg };
     }
   };
 
@@ -1132,9 +1151,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(resData.message || "Gagal memperbarui kelas", "error");
       return { success: false, message: resData.message || "Gagal memperbarui kelas" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1163,9 +1183,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       await refreshData();
       showToast(data.message || `${classNames.length} kelas dihapus`, "info");
       return { success: true, message: data.message || "Berhasil dihapus" };
-    } catch (err: any) {
-      showToast(err.message || "Gagal menghapus kelas", "error");
-      return { success: false, message: err.message || "Gagal" };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menghapus kelas";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1343,7 +1364,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     showToast(`Unsur ${unsurName} ditambahkan`, "success");
   };
 
-  const addUser = async (userData: any): Promise<{ success: boolean; message: string; id?: string }> => {
+  const addUser = async (userData: Partial<UserProfile> & { password?: string }): Promise<{ success: boolean; message: string; id?: string }> => {
     try {
       const res = await fetch("/api/users", {
         method: "POST",
@@ -1359,13 +1380,14 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal membuat pengguna", "error");
       return { success: false, message: data.message || "Gagal membuat pengguna" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
-  const updateUser = async (id: string, data: any): Promise<{ success: boolean; message: string }> => {
+  const updateUser = async (id: string, data: Partial<UserProfile> & { password?: string }): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch("/api/users", {
         method: "PUT",
@@ -1381,9 +1403,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(resData.message || "Gagal memperbarui pengguna", "error");
       return { success: false, message: resData.message || "Gagal memperbarui pengguna" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1402,9 +1425,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(resData.message || "Gagal menghapus pengguna", "error");
       return { success: false, message: resData.message || "Gagal menghapus pengguna" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1495,9 +1519,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(resData.message || "Gagal menghapus pengguna", "error");
       return { success: false, message: resData.message || "Gagal menghapus pengguna" };
-    } catch (err: any) {
-      showToast(err.message, "error");
-      return { success: false, message: err.message };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1543,9 +1568,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menambah notifikasi", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1566,9 +1592,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memperbarui notifikasi", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1585,9 +1612,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus notifikasi", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1611,9 +1639,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal mencatat tahfidz", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1627,8 +1656,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: data.message };
       }
       return { success: false, message: data.message };
-    } catch (e: any) {
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Terjadi kesalahan";
+      return { success: false, message: msg };
     }
   };
 
@@ -1639,9 +1669,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       showToast(data.message || `${ids.length} catatan tahfidz dihapus`, "info");
       return { success: true, message: data.message || "Dihapus" };
-    } catch (e: any) {
-      showToast(e?.message || "Gagal menghapus", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Gagal menghapus";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1660,9 +1691,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal mencatat poskestren", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1676,8 +1708,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: data.message };
       }
       return { success: false, message: data.message };
-    } catch (e: any) {
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Terjadi kesalahan";
+      return { success: false, message: msg };
     }
   };
 
@@ -1696,9 +1729,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal mengajukan izin", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1731,9 +1765,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menyimpan pengaturan izin", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1756,9 +1791,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memperbarui kunci izin santri", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1777,9 +1813,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memperbarui perizinan", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1796,9 +1833,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus perizinan", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1818,9 +1856,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memproses izin", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1840,9 +1879,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Verifikasi gerbang gagal", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1862,9 +1902,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menjadwalkan mudif / kunjungan", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1887,9 +1928,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal memperbarui status mudif", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1908,9 +1950,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus jadwal mudif", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1929,9 +1972,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menyimpan ulasan musyrif", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1950,9 +1994,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menyimpan keaktifan santri", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1969,9 +2014,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus keaktifan", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -1991,9 +2037,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menyimpan struktur materi", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -2023,9 +2070,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menyimpan nilai materi", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 
@@ -2042,9 +2090,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast(data.message || "Gagal menghapus nilai materi", "error");
       return { success: false, message: data.message };
-    } catch (e: any) {
-      showToast(e?.message || "Kesalahan jaringan", "error");
-      return { success: false, message: e?.message };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
     }
   };
 

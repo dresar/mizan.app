@@ -51,12 +51,12 @@ function TugaskanContent() {
     selectedTeacher?.assignedClass || ""
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [prevTeacherId, setPrevTeacherId] = useState(selectedTeacher?.id || "");
 
-  useEffect(() => {
-    if (selectedTeacher) {
-      setAssignedClass(selectedTeacher.assignedClass || "");
-    }
-  }, [selectedTeacher]);
+  if (selectedTeacher && selectedTeacher.id !== prevTeacherId) {
+    setPrevTeacherId(selectedTeacher.id);
+    setAssignedClass(selectedTeacher.assignedClass || "");
+  }
 
   const studentsInTargetClass = useMemo(() => {
     if (!assignedClass) return [];

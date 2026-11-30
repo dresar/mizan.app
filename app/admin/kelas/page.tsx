@@ -140,10 +140,6 @@ export default function AdminKelasPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedGender]);
-
   const totalPages = Math.max(1, Math.ceil(filteredClasses.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
 

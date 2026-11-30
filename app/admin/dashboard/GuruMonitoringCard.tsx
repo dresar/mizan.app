@@ -37,14 +37,15 @@ export function GuruMonitoringCard({
   const [statusFilter, setStatusFilter] = useState<"ALL" | "AKTIF" | "JARANG">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
+  const [nowMs] = useState(() => Date.now());
   const ITEMS_PER_PAGE = 10;
 
   const periodDays = evaluationPeriod === "7_HARI" ? 7 : 30;
   const periodLabel = evaluationPeriod === "7_HARI" ? "7 Hari Terakhir (1 Minggu)" : "30 Hari Terakhir (1 Bulan)";
 
   const cutoffTime = useMemo(() => {
-    return Date.now() - periodDays * 24 * 60 * 60 * 1000;
-  }, [periodDays]);
+    return nowMs - periodDays * 24 * 60 * 60 * 1000;
+  }, [nowMs, periodDays]);
 
   const guruStatsList = useMemo(() => {
     return guruList.map((g) => {
@@ -271,7 +272,7 @@ export function GuruMonitoringCard({
             aria-label="Filter Gender Pembina"
             value={genderFilter}
             onChange={(e) => {
-              setGenderFilter(e.target.value as any);
+              setGenderFilter(e.target.value as "ALL" | "Putra" | "Putri");
               setCurrentPage(1);
             }}
             className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2EBF4] rounded-xl font-bold text-[#172033] focus:outline-none"
@@ -285,7 +286,7 @@ export function GuruMonitoringCard({
             aria-label="Filter Keaktifan Laporan"
             value={statusFilter}
             onChange={(e) => {
-              setStatusFilter(e.target.value as any);
+              setStatusFilter(e.target.value as "ALL" | "AKTIF" | "JARANG");
               setCurrentPage(1);
             }}
             className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2EBF4] rounded-xl font-bold text-[#172033] focus:outline-none"

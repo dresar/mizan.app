@@ -93,24 +93,23 @@ export default function PengasuhanPenilaianPage() {
 
   const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
 
-  const [genderFilter, setGenderFilter] = useState<"Semua" | "Putra" | "Putri">(
-    currentUser.gender === "Putri" ? "Putri" : "Putra"
-  );
-
-  useEffect(() => {
-    if (currentUser?.gender) {
-      setGenderFilter(currentUser.gender === "Putri" ? "Putri" : "Putra");
-    }
-  }, [currentUser?.gender]);
+  const [genderOverride, setGenderOverride] = useState<"Semua" | "Putra" | "Putri" | null>(null);
+  const genderFilter: "Semua" | "Putra" | "Putri" =
+    genderOverride ?? (currentUser?.gender === "Putri" ? "Putri" : "Putra");
 
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
   useEffect(() => {
-    setCurrentTime(new Date());
+    const initTimer = setTimeout(() => {
+      setCurrentTime(new Date());
+    }, 0);
     const timer = setInterval(() => {
       setCurrentTime(new Date());
     }, 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
   }, []);
 
   const formattedDateLive = useMemo(() => {
@@ -132,34 +131,23 @@ export default function PengasuhanPenilaianPage() {
   const [isMobileSantriExpanded, setIsMobileSantriExpanded] = useState(false);
   const [notes, setNotes] = useState("");
   const [attachedFile, setAttachedFile] = useState<{ name: string; size: number; url?: string } | null>(null);
-  const [incidentDate, setIncidentDate] = useState("");
-  const [incidentTime, setIncidentTime] = useState("");
+  const [incidentDate, setIncidentDate] = useState(() => getWIBDate());
+  const [incidentTime, setIncidentTime] = useState(() => getWIBTime());
   const [location, setLocation] = useState("Lingkungan Pondok");
   const [witnessName, setWitnessName] = useState("");
   const [isDueProcessConfirmed, setIsDueProcessConfirmed] = useState(true);
+  const [nowMs] = useState(() => Date.now());
 
-  useEffect(() => {
-    const now = new Date();
-    setIncidentDate(getWIBDate(now));
-    setIncidentTime(getWIBTime(now));
-  }, []);
-
-  const [isOverdueReport, setIsOverdueReport] = useState(false);
-
-  useEffect(() => {
-    if (!incidentDate || !incidentTime) {
-      setIsOverdueReport(false);
-      return;
-    }
+  const isOverdueReport = useMemo(() => {
+    if (!incidentDate || !incidentTime) return false;
     try {
       const incDateTime = new Date(`${incidentDate}T${incidentTime}:00`);
-      const now = new Date();
-      const diffHours = (now.getTime() - incDateTime.getTime()) / (1000 * 60 * 60);
-      setIsOverdueReport(diffHours > 48);
+      const diffHours = (nowMs - incDateTime.getTime()) / (1000 * 60 * 60);
+      return diffHours > 48;
     } catch {
-      setIsOverdueReport(false);
+      return false;
     }
-  }, [incidentDate, incidentTime]);
+  }, [incidentDate, incidentTime, nowMs]);
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isDownloadingRapor, setIsDownloadingRapor] = useState(false);
@@ -585,7 +573,7 @@ export default function PengasuhanPenilaianPage() {
                     <button
                       key={g}
                       type="button"
-                      onClick={() => setGenderFilter(g)}
+                      onClick={() => setGenderOverride(g)}
                       className={`py-1.5 rounded-xl text-[10px] font-bold transition-all cursor-pointer ${
                         genderFilter === g
                           ? "bg-[#1B4D3E] text-white shadow-xs"
@@ -1210,7 +1198,7 @@ export default function PengasuhanPenilaianPage() {
                     <span className="text-[10px] text-[#64748B]">({p.santriClass})</span>
                   </div>
                   <p className="text-xs text-[#334155] font-medium">{p.unsurName || p.indicatorText}</p>
-                  {p.notes && <p className="text-[10px] text-[#64748B] italic">"{p.notes}"</p>}
+                  {p.notes && <p className="text-[10px] text-[#64748B] italic">&ldquo;{p.notes}&rdquo;</p>}
                   <div className="flex items-center gap-2 text-[10px] text-[#94A3B8] font-mono">
                     <Clock className="w-3 h-3 text-[#1B4D3E]" />
                     <span>{p.createdAt}</span>

@@ -63,22 +63,23 @@ function IndikatorFormContent() {
     };
   });
 
-  useEffect(() => {
-    if (!editId && preCategory) {
-      const matchedCat = effectiveCategories.find(
-        (c) => c.name.toLowerCase() === preCategory.toLowerCase() || c.code.toLowerCase() === preCategory.toLowerCase()
-      );
-      if (matchedCat) {
-        setFormData((prev) => ({
-          ...prev,
-          kategoriName: matchedCat.name as KategoriUtama,
-          unsurId: preUnsurId && matchedCat.unsurs.some((u) => u.id === preUnsurId)
-            ? preUnsurId
-            : matchedCat.unsurs[0]?.id || ""
-        }));
-      }
+  const [prevSyncKey, setPrevSyncKey] = useState("");
+  const syncKey = `${editId || ""}|${preCategory || ""}|${preUnsurId || ""}|${effectiveCategories.length}`;
+  if (!editId && preCategory && syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    const matchedCat = effectiveCategories.find(
+      (c) => c.name.toLowerCase() === preCategory.toLowerCase() || c.code.toLowerCase() === preCategory.toLowerCase()
+    );
+    if (matchedCat) {
+      setFormData((prev) => ({
+        ...prev,
+        kategoriName: matchedCat.name as KategoriUtama,
+        unsurId: preUnsurId && matchedCat.unsurs.some((u) => u.id === preUnsurId)
+          ? preUnsurId
+          : matchedCat.unsurs[0]?.id || ""
+      }));
     }
-  }, [preCategory, preUnsurId, editId, effectiveCategories]);
+  }
 
   useEffect(() => {
     if (!editId || effectiveCategories.length === 0) return;

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, Suspense } from "react";
+import React, { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import {
   ArrowLeft,
   Layers,
@@ -21,17 +21,12 @@ import { Tingkat, IndikatorType } from "@/lib/mock-data";
 
 function CategoryDetailContent() {
   const params = useParams();
-  const [urlId, setUrlId] = useState<string>("");
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const parts = window.location.pathname.split("/").filter(Boolean);
-      const id = parts[parts.length - 1];
-      if (id && id !== "detail") {
-        setUrlId(id);
-      }
-    }
-  }, []);
+  const pathname = usePathname();
+  const urlId = useMemo(() => {
+    const parts = (pathname || "").split("/").filter(Boolean);
+    const id = parts[parts.length - 1] || "";
+    return id && id !== "detail" ? id : "";
+  }, [pathname]);
 
   const rawId = urlId || (params?.id as string) || "";
   const categoryId = decodeURIComponent(rawId);

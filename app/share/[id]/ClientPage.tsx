@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo, useRef } from "react";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import {
   Download,
   Share2,
@@ -9,6 +9,21 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { ShareCard, ShareCardData } from "@/components/ShareCard";
+import { getWIBDate } from "@/lib/date-utils";
+
+interface ShareStatsData extends Partial<ShareCardData> {
+  totalCount?: number;
+  totalBonus?: string | number;
+  totalPenalty?: string | number;
+  besarCount?: number;
+  sedangCount?: number;
+  ringanCount?: number;
+  beratCount?: number;
+  averageScore?: string | number;
+  baikCount?: number;
+  attendanceRate?: string | number;
+  hadirCount?: number;
+}
 
 interface ShareRecord {
   id: string;
@@ -16,25 +31,22 @@ interface ShareRecord {
   type: string;
   period: string;
   scope: string;
-  data: any;
+  data: ShareStatsData;
   createdAt: string;
 }
 
 function ShareContent() {
   const params = useParams();
-  const [urlId, setUrlId] = useState<string>("");
+  const pathname = usePathname();
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const parts = window.location.pathname.split("/").filter(Boolean);
+  const shareId = useMemo(() => {
+    if (pathname) {
+      const parts = pathname.split("/").filter(Boolean);
       const id = parts[parts.length - 1];
-      if (id && id !== "preview") {
-        setUrlId(id);
-      }
+      if (id && id !== "preview") return id;
     }
-  }, []);
-
-  const shareId = urlId || (params?.id as string) || "";
+    return (params?.id as string) || "";
+  }, [pathname, params?.id]);
 
   const [shareData, setShareData] = useState<ShareRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -89,7 +101,7 @@ function ShareContent() {
       const safeTitle = (formattedCardData?.title || "Kartu-Statistik-Mizan")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-");
-      anchor.download = `${safeTitle}-${Date.now()}.png`;
+      anchor.download = `${safeTitle}-${getWIBDate()}.png`;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
@@ -117,7 +129,7 @@ function ShareContent() {
 
     if (shareData.data && shareData.data.mainStatValue) {
       return {
-        ...shareData.data,
+        ...(shareData.data as ShareCardData),
         id: shareData.id
       };
     }

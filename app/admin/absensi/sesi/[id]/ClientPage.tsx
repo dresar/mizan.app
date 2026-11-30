@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx";
@@ -83,8 +83,9 @@ export default function SessionDetailClientPage() {
     return getWIBDate();
   }, [queryDate, rawSlug]);
 
+  const isClient = useSyncExternalStore(() => () => {}, () => true, () => false);
   const storageKey = `mizan_absen_photo_${sessionDate}_${parsedPrayer}_${parsedGender}`;
-  const [sessionPhoto, setSessionPhoto] = useState<string | null>(null);
+  const [photoOverride, setPhotoOverride] = useState<{ key: string; url: string } | null>(null);
   const [isPreviewPhotoOpen, setIsPreviewPhotoOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -100,26 +101,24 @@ export default function SessionDetailClientPage() {
     return found?.proofUrl || "";
   }, [absensiList, sessionDate, parsedPrayer, parsedGender]);
 
-  useEffect(() => {
-    if (dbSessionPhoto) {
-      setSessionPhoto(dbSessionPhoto);
-      return;
+  const sessionPhoto = useMemo(() => {
+    if (photoOverride?.key === storageKey && photoOverride.url) {
+      return photoOverride.url;
     }
+    if (dbSessionPhoto) {
+      return dbSessionPhoto;
+    }
+    if (!isClient) return null;
     try {
       const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        setSessionPhoto(saved);
-      } else {
-        setSessionPhoto(
-          parsedGender === "Putra"
-            ? "/default-avatar-santri.jpg"
-            : "/default-avatar-santriwati.jpg"
-        );
-      }
+      if (saved) return saved;
     } catch {
       void 0;
     }
-  }, [dbSessionPhoto, storageKey, parsedGender]);
+    return parsedGender === "Putra"
+      ? "/default-avatar-santri.jpg"
+      : "/default-avatar-santriwati.jpg";
+  }, [photoOverride, dbSessionPhoto, isClient, storageKey, parsedGender]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -143,7 +142,7 @@ export default function SessionDetailClientPage() {
         showToast(upJson.message || "Gagal mengunggah foto bukti", "error");
         return;
       }
-      setSessionPhoto(uploadedUrl);
+      setPhotoOverride({ key: storageKey, url: uploadedUrl });
       try {
         localStorage.setItem(storageKey, uploadedUrl);
       } catch {
@@ -324,7 +323,7 @@ export default function SessionDetailClientPage() {
         const data = new Uint8Array(event.target?.result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: "array" });
         const firstSheet = workbook.SheetNames[0];
-        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[firstSheet], { defval: "" });
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[firstSheet], { defval: "" });
         let updatedCount = 0;
         for (const row of rows) {
           const nis = String(row.NIS || row.nis || row.Stambuk || row.stambuk || "").trim();

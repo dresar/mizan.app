@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { Award } from "lucide-react";
 import { Pagination } from "@/components/ui/Pagination";
 import { PenilaianRecord } from "@/lib/mock-data";
@@ -19,10 +19,6 @@ export function ClassLogsTable({ classNameTitle, logs }: ClassLogsTableProps) {
     if (logFilter === "ALL") return logs;
     return logs.filter((p) => p.type === logFilter);
   }, [logs, logFilter]);
-
-  useEffect(() => {
-    setLogPage(1);
-  }, [logFilter]);
 
   const totalLogPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
   const safeLogPage = Math.min(Math.max(1, logPage), totalLogPages);
@@ -48,7 +44,10 @@ export function ClassLogsTable({ classNameTitle, logs }: ClassLogsTableProps) {
             <button
               key={mode}
               type="button"
-              onClick={() => setLogFilter(mode)}
+              onClick={() => {
+                setLogFilter(mode);
+                setLogPage(1);
+              }}
               className={`py-1 px-3 rounded-full transition-all text-center cursor-pointer ${
                 logFilter === mode
                   ? mode === "HASANAH"

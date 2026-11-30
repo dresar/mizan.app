@@ -1,44 +1,48 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { useMizan } from "@/lib/mizan-context";
 
+const emptySubscribe = () => () => {};
+
 export function InitialSplash() {
   const { isAuthLoading, settings } = useMizan();
-  const [shouldRender, setShouldRender] = useState(false);
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const [dismissed, setDismissed] = useState(false);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const appLogo = settings?.appLogoUrl || "/logo.png";
 
-  useEffect(() => {
+  const shouldRender = (() => {
+    if (!isClient || dismissed) return false;
     try {
-      const alreadyEntered = sessionStorage.getItem("mizan_entered_app");
-      if (!alreadyEntered) {
-        setShouldRender(true);
-      }
+      return !sessionStorage.getItem("mizan_entered_app");
     } catch {
-      setShouldRender(true);
+      return true;
     }
-  }, []);
+  })();
 
   useEffect(() => {
     if (!shouldRender) return;
 
     if (!isAuthLoading) {
+      let exitTimer: ReturnType<typeof setTimeout> | undefined;
       const timer = setTimeout(() => {
         setIsFadingOut(true);
-        const exitTimer = setTimeout(() => {
-          setShouldRender(false);
+        exitTimer = setTimeout(() => {
+          setDismissed(true);
           try {
             sessionStorage.setItem("mizan_entered_app", "1");
           } catch {
             void 0;
           }
         }, 320);
-        return () => clearTimeout(exitTimer);
       }, 450);
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        if (exitTimer) clearTimeout(exitTimer);
+      };
     }
   }, [isAuthLoading, shouldRender]);
 

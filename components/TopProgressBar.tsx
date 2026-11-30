@@ -58,13 +58,18 @@ export function TopProgressBar() {
 
   useEffect(() => {
     if (timerRef.current) clearInterval(timerRef.current);
-    setProgress(100);
+    const startTimer = setTimeout(() => {
+      setProgress(100);
+    }, 0);
     const timeout = setTimeout(() => {
       setIsVisible(false);
       setProgress(0);
     }, 180);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(startTimer);
+      clearTimeout(timeout);
+    };
   }, [pathname]);
 
   if (!isVisible && progress === 0) return null;

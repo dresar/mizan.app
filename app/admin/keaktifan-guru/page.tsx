@@ -77,9 +77,10 @@ export default function AdminKeaktifanGuruPage() {
     };
   }, [periodDays, getAuthHeaders]);
 
+  const [nowMs] = useState(() => Date.now());
   const cutoffTime = useMemo(() => {
-    return Date.now() - periodDays * 24 * 60 * 60 * 1000;
-  }, [periodDays]);
+    return nowMs - periodDays * 24 * 60 * 60 * 1000;
+  }, [nowMs, periodDays]);
 
   const guruStatsList = useMemo(() => {
     return guruList.map((g) => {
@@ -187,7 +188,7 @@ export default function AdminKeaktifanGuruPage() {
       adabReportCount: g.adabCount,
       totalReportCount: g.totalReports,
       lastActive: g.lastLogin,
-      statusKeaktifan: g.statusKeaktifan as any,
+      statusKeaktifan: (g.statusKeaktifan === "Aktif Melapor" ? "Aktif Lapor" : "Jarang Lapor") as "Aktif Lapor" | "Jarang Lapor",
       evaluasiCatatan:
         g.statusKeaktifan === "Aktif Melapor"
           ? `Disiplin melapor (${g.totalReports} input)`
@@ -400,7 +401,7 @@ export default function AdminKeaktifanGuruPage() {
                 aria-label="Filter Gender Pembina"
                 value={genderFilter}
                 onChange={(e) => {
-                  setGenderFilter(e.target.value as any);
+                  setGenderFilter(e.target.value as "ALL" | "Putra" | "Putri");
                   setCurrentPage(1);
                 }}
                 className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2EBF4] rounded-xl font-bold text-[#172033] focus:outline-none"
@@ -414,7 +415,7 @@ export default function AdminKeaktifanGuruPage() {
                 aria-label="Filter Keaktifan Laporan"
                 value={statusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value as any);
+                  setStatusFilter(e.target.value as "ALL" | "AKTIF" | "BELUM");
                   setCurrentPage(1);
                 }}
                 className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2EBF4] rounded-xl font-bold text-[#172033] focus:outline-none"

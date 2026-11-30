@@ -64,10 +64,6 @@ export default function AdminUsersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery]);
-
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
 
@@ -103,7 +99,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleOpenDeleteSingle = (user: any) => {
+  const handleOpenDeleteSingle = (user: { id: string; name: string }) => {
     setDeleteModalState({
       isOpen: true,
       ids: [user.id],

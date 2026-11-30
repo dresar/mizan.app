@@ -44,26 +44,27 @@ export function SantriFormPage({ mode, defaultBackHref }: SantriFormPageProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
+  const [syncedSantriKey, setSyncedSantriKey] = useState<string>("");
 
-  useEffect(() => {
-    if (mode === "edit" && existingSantri) {
-      setNis(existingSantri.nis || "");
-      setName(existingSantri.name || "");
-      setGender(existingSantri.gender || "Putra");
-      setKelas(existingSantri.class || kelasList[0] || "1A");
-      setAsrama(existingSantri.asrama || "");
-      setKamar(existingSantri.kamar || "");
-      setBaseScore(String(existingSantri.baseScore || settings?.defaultBaseScore || 70.0));
-      setWaliName(existingSantri.waliName || "");
-      setWaliPhone(existingSantri.waliPhone || "");
-      setMusyrifName(existingSantri.musyrifName || "");
-      setMusyrifPhone(existingSantri.musyrifPhone || "");
-      setCurrentHealthStatus(existingSantri.currentHealthStatus || "Sehat");
-      setRiwayatAlergi(existingSantri.riwayatAlergi || "");
-      setRiwayatPenyakit(existingSantri.riwayatPenyakit || "");
-      setAvatarUrl(existingSantri.avatarUrl || "");
-    }
-  }, [mode, existingSantri, kelasList, settings?.defaultBaseScore]);
+  const existingKey = mode === "edit" && existingSantri ? `${existingSantri.id}:${existingSantri.nis}` : "";
+  if (existingKey && existingKey !== syncedSantriKey && existingSantri) {
+    setSyncedSantriKey(existingKey);
+    setNis(existingSantri.nis || "");
+    setName(existingSantri.name || "");
+    setGender(existingSantri.gender || "Putra");
+    setKelas(existingSantri.class || kelasList[0] || "1A");
+    setAsrama(existingSantri.asrama || "");
+    setKamar(existingSantri.kamar || "");
+    setBaseScore(String(existingSantri.baseScore || settings?.defaultBaseScore || 70.0));
+    setWaliName(existingSantri.waliName || "");
+    setWaliPhone(existingSantri.waliPhone || "");
+    setMusyrifName(existingSantri.musyrifName || "");
+    setMusyrifPhone(existingSantri.musyrifPhone || "");
+    setCurrentHealthStatus(existingSantri.currentHealthStatus || "Sehat");
+    setRiwayatAlergi(existingSantri.riwayatAlergi || "");
+    setRiwayatPenyakit(existingSantri.riwayatPenyakit || "");
+    setAvatarUrl(existingSantri.avatarUrl || "");
+  }
 
   useEffect(() => {
     return () => {
@@ -180,8 +181,9 @@ export function SantriFormPage({ mode, defaultBackHref }: SantriFormPageProps) {
           router.push(backHref);
         }
       }
-    } catch (err: any) {
-      showToast(err?.message || "Gagal menyimpan data santri", "error");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan data santri";
+      showToast(msg, "error");
     } finally {
       setIsSaving(false);
     }

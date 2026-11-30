@@ -61,7 +61,7 @@ export default function AdminDashboardPage() {
   }, [santriList, totalSantri, settings.defaultBaseScore]);
 
   const rankedSantriList = useMemo(() => {
-    let list = [...santriList];
+    const list = [...santriList];
     if (leaderboardGender !== "ALL") {
       return list
         .filter((s) => s.gender === leaderboardGender)

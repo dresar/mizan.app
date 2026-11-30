@@ -49,7 +49,7 @@ export default function PengasuhanTahfidzPage() {
               </div>
               <div>
                 <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight">
-                  Progres Tahfidz & Al-Qur'an {currentUser?.role !== "SUPER_ADMIN" && currentUser?.gender ? `(${currentUser.gender})` : ""}
+                  Progres Tahfidz & Al-Qur&apos;an {currentUser?.role !== "SUPER_ADMIN" && currentUser?.gender ? `(${currentUser.gender})` : ""}
                 </h1>
                 <p className="text-xs text-[#64748B]">
                   Pencatatan setoran hafalan harian, kelancaran, target juz, dan bimbingan musyrif
@@ -126,7 +126,7 @@ export default function PengasuhanTahfidzPage() {
 
                     {t.catatanUstadz && (
                       <p className="text-[#172033] italic pt-1 border-t border-[#D4C9B5]/40">
-                        "{t.catatanUstadz}"
+                        &ldquo;{t.catatanUstadz}&rdquo;
                       </p>
                     )}
                   </div>

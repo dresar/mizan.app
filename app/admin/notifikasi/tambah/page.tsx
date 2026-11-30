@@ -159,7 +159,7 @@ export default function TambahNotifikasiPage() {
                 </label>
                 <select
                   value={formData.targetRole}
-                  onChange={(e) => setFormData({ ...formData, targetRole: e.target.value as any })}
+                  onChange={(e) => setFormData({ ...formData, targetRole: e.target.value as "ALL" | "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "ORTU" })}
                   className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] focus:outline-none focus:ring-1 focus:ring-[#1B4D3E]"
                 >
                   <option value="ALL">Semua Pengguna</option>

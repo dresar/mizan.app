@@ -1,4 +1,4 @@
 :HL["/_next/static/css/626e8f35f028afd5.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"oq4k2WCwLQFe4J92vpSJA","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"ZkTBiz9WXPzWIv-Z1K292","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

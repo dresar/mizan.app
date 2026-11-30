@@ -74,11 +74,16 @@ export default function PengasuhanHistoryPage() {
 
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   useEffect(() => {
-    setCurrentTime(new Date());
+    const initTimer = setTimeout(() => {
+      setCurrentTime(new Date());
+    }, 0);
     const timer = setInterval(() => {
       setCurrentTime(new Date());
     }, 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
   }, []);
 
   const [activeTab, setActiveTab] = useState<"PENILAIAN" | "ABSENSI">("PENILAIAN");
@@ -504,7 +509,7 @@ export default function PengasuhanHistoryPage() {
                     aria-label="Filter Periode Penilaian"
                     value={penilaianPeriod}
                     onChange={(e) => {
-                      setPenilaianPeriod(e.target.value as any);
+                      setPenilaianPeriod(e.target.value as "today" | "week" | "all");
                       setPenilaianPage(1);
                     }}
                     className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] border border-[#E2E8F0] text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
@@ -523,7 +528,7 @@ export default function PengasuhanHistoryPage() {
                     aria-label="Filter Jenis Catatan"
                     value={penilaianType}
                     onChange={(e) => {
-                      setPenilaianType(e.target.value as any);
+                      setPenilaianType(e.target.value as "ALL" | "HASANAH" | "SAYYIAH");
                       setPenilaianPage(1);
                     }}
                     className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] border border-[#E2E8F0] text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
@@ -760,7 +765,7 @@ export default function PengasuhanHistoryPage() {
                     aria-label="Filter Waktu Sholat"
                     value={absensiPrayer}
                     onChange={(e) => {
-                      setAbsensiPrayer(e.target.value as any);
+                      setAbsensiPrayer(e.target.value as "ALL" | WaktuSholat);
                       setAbsensiPage(1);
                     }}
                     className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] border border-[#E2E8F0] text-[#172033] focus:outline-none focus:border-[#1B4D3E]"
@@ -781,7 +786,7 @@ export default function PengasuhanHistoryPage() {
                     aria-label="Filter Status Absensi"
                     value={absensiStatus}
                     onChange={(e) => {
-                      setAbsensiStatus(e.target.value as any);
+                      setAbsensiStatus(e.target.value as "ALL" | StatusAbsensi);
                       setAbsensiPage(1);
                     }}
                     className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] border border-[#E2E8F0] text-[#172033] focus:outline-none focus:border-[#1B4D3E]"

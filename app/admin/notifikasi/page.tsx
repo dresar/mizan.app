@@ -271,7 +271,7 @@ export default function AdminNotificationPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <select
                 value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value as any)}
+                onChange={(e) => setSelectedStatus(e.target.value as "ALL" | "ACTIVE" | "INACTIVE" | "UNREAD")}
                 className="px-3 py-2 text-xs rounded-xl border border-[#D4C9B5] bg-white text-[#172033] font-medium focus:outline-none"
               >
                 <option value="ALL">Status: Semua</option>

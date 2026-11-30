@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } from "react";
 import {
   Terminal,
   Play,
@@ -49,14 +49,30 @@ interface LogStats {
 
 export default function AdminLogsPage() {
   const { showToast, getAuthHeaders } = useMizan();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [stats, setStats] = useState<LogStats | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isLive, setIsLive] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [wrapLines, setWrapLines] = useState(true);
-  const [terminalTheme, setTerminalTheme] = useState<"dark" | "light">("dark");
+  const [wrapLines, setWrapLines] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      const savedWrap = localStorage.getItem("mizan_log_wrap");
+      return savedWrap !== null ? savedWrap === "true" : true;
+    } catch {
+      return true;
+    }
+  });
+  const [terminalTheme, setTerminalTheme] = useState<"dark" | "light">(() => {
+    if (typeof window === "undefined") return "dark";
+    try {
+      const savedTheme = localStorage.getItem("mizan_log_theme");
+      return savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
+    } catch {
+      return "dark";
+    }
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("ALL");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -65,18 +81,6 @@ export default function AdminLogsPage() {
   const terminalScrollRef = useRef<HTMLDivElement | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-    try {
-      const savedTheme = localStorage.getItem("mizan_log_theme");
-      if (savedTheme === "light" || savedTheme === "dark") setTerminalTheme(savedTheme);
-      const savedWrap = localStorage.getItem("mizan_log_wrap");
-      if (savedWrap !== null) setWrapLines(savedWrap === "true");
-    } catch {
-      void 0;
-    }
-  }, []);
 
   const toggleTheme = () => {
     const next = terminalTheme === "dark" ? "light" : "dark";
@@ -106,68 +110,77 @@ export default function AdminLogsPage() {
     } finally {
       if (showLoading) setIsLoading(false);
     }
-  }, [showToast]);
-
-  const connectWebSocket = useCallback(() => {
-    if (typeof window === "undefined" || (wsRef.current && wsRef.current.readyState === WebSocket.OPEN)) return;
-    try {
-      const token = localStorage.getItem("mizan_token") || "";
-      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${proto}//${window.location.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ""}`;
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.onopen = () => setWsConnected(true);
-      ws.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload.channel === "system_log") {
-            if (payload.action === "new_log" && payload.data) {
-              setLogs((prev) => prev.some((i) => i.id === payload.data.id) ? prev : [payload.data, ...prev.slice(0, 499)]);
-              setStats((prev) => {
-                if (!prev) return prev;
-                const isErr = payload.data.level === "ERROR" || payload.data.level === "CRITICAL";
-                const isWarn = payload.data.level === "WARN" || payload.data.level === "WARNING";
-                return {
-                  ...prev,
-                  total: prev.total + 1,
-                  errors: isErr ? prev.errors + 1 : prev.errors,
-                  warnings: isWarn ? prev.warnings + 1 : prev.warnings,
-                  info: payload.data.level === "INFO" ? prev.info + 1 : prev.info,
-                  newest: payload.data.timestamp
-                };
-              });
-            } else if (payload.action === "logs_cleared") {
-              setLogs([]);
-              setStats((prev) => (prev ? { ...prev, total: 0, errors: 0, warnings: 0, info: 0 } : null));
-            }
-          }
-        } catch {
-          void 0;
-        }
-      };
-      ws.onclose = () => {
-        setWsConnected(false);
-        wsRef.current = null;
-        if (isLive) reconnectTimerRef.current = setTimeout(() => connectWebSocket(), 15000);
-      };
-      ws.onerror = () => setWsConnected(false);
-    } catch {
-      setWsConnected(false);
-    }
-  }, [isLive]);
+  }, [showToast, getAuthHeaders]);
 
   useEffect(() => {
-    fetchLogs(true);
-    connectWebSocket();
+    const initTimer = setTimeout(() => {
+      void fetchLogs(true);
+    }, 0);
+    let closedByCleanup = false;
+
+    const openSocket = () => {
+      if (closedByCleanup || typeof window === "undefined") return;
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+      try {
+        const token = localStorage.getItem("mizan_token") || "";
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${proto}//${window.location.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+
+        ws.onopen = () => setWsConnected(true);
+        ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.channel === "system_log") {
+              if (payload.action === "new_log" && payload.data) {
+                setLogs((prev) => prev.some((i) => i.id === payload.data.id) ? prev : [payload.data, ...prev.slice(0, 499)]);
+                setStats((prev) => {
+                  if (!prev) return prev;
+                  const isErr = payload.data.level === "ERROR" || payload.data.level === "CRITICAL";
+                  const isWarn = payload.data.level === "WARN" || payload.data.level === "WARNING";
+                  return {
+                    ...prev,
+                    total: prev.total + 1,
+                    errors: isErr ? prev.errors + 1 : prev.errors,
+                    warnings: isWarn ? prev.warnings + 1 : prev.warnings,
+                    info: payload.data.level === "INFO" ? prev.info + 1 : prev.info,
+                    newest: payload.data.timestamp
+                  };
+                });
+              } else if (payload.action === "logs_cleared") {
+                setLogs([]);
+                setStats((prev) => (prev ? { ...prev, total: 0, errors: 0, warnings: 0, info: 0 } : null));
+              }
+            }
+          } catch {
+            void 0;
+          }
+        };
+        ws.onclose = () => {
+          setWsConnected(false);
+          wsRef.current = null;
+          if (!closedByCleanup && isLive) {
+            reconnectTimerRef.current = setTimeout(openSocket, 15000);
+          }
+        };
+        ws.onerror = () => setWsConnected(false);
+      } catch {
+        setWsConnected(false);
+      }
+    };
+
+    openSocket();
     return () => {
+      closedByCleanup = true;
+      clearTimeout(initTimer);
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
       }
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     };
-  }, [fetchLogs, connectWebSocket]);
+  }, [fetchLogs, isLive]);
 
   useEffect(() => {
     if (!isLive) return;

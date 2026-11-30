@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Calendar,
@@ -49,10 +49,6 @@ export default function AdminAbsensiPage() {
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [selectedGender, setSelectedGender] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [isRefreshing, setIsRefreshing] = useState(false);
-
-  useEffect(() => {
-    setSelectedDate(getWIBDate());
-  }, []);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

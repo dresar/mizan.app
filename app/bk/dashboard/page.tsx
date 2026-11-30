@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   CalendarCheck,
@@ -22,42 +22,38 @@ export default function PengasuhanDashboardPage() {
   const { accessibleSantriList, absensiList, penilaianList, currentUser } = useMizan();
   const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
   const uParam = currentUser?.username ? `?u=${encodeURIComponent(currentUser.username)}` : "";
-  const [todayDate, setTodayDate] = useState<string>("");
-  const [todayFormatted, setTodayFormatted] = useState<string>("Minggu, 1 November 2026");
+  const isClient = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [genderFilter, setGenderFilter] = useState<"Semua" | "Putra" | "Putri">(
     currentUser.gender === "Putri" ? "Putri" : "Putra"
   );
+  const activeGenderFilter: "Semua" | "Putra" | "Putri" = isSuperAdmin
+    ? genderFilter
+    : currentUser.gender === "Putri"
+      ? "Putri"
+      : "Putra";
 
-  useEffect(() => {
-    if (currentUser?.gender) {
-      setGenderFilter(currentUser.gender === "Putri" ? "Putri" : "Putra");
-    }
-  }, [currentUser?.gender]);
-
-  useEffect(() => {
+  const todayDate = useMemo(() => (isClient ? getWIBDate() : ""), [isClient]);
+  const todayFormatted = useMemo(() => {
+    if (!isClient) return "";
     try {
-      const now = new Date();
-      setTodayDate(getWIBDate(now));
-      setTodayFormatted(
-        new Intl.DateTimeFormat("id-ID", {
-          timeZone: "Asia/Jakarta",
-          weekday: "long",
-          year: "numeric",
-          month: "long",
-          day: "numeric"
-        }).format(now)
-      );
+      return new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric"
+      }).format(new Date());
     } catch {
-      void 0;
+      return "";
     }
-  }, []);
+  }, [isClient]);
 
   const filteredSantri = useMemo(() => {
-    if (isSuperAdmin && genderFilter !== "Semua") {
-      return accessibleSantriList.filter((s) => s.gender === genderFilter);
+    if (isSuperAdmin && activeGenderFilter !== "Semua") {
+      return accessibleSantriList.filter((s) => s.gender === activeGenderFilter);
     }
     return accessibleSantriList;
-  }, [accessibleSantriList, isSuperAdmin, genderFilter]);
+  }, [accessibleSantriList, isSuperAdmin, activeGenderFilter]);
 
   const todayAbsensi = useMemo(() => {
     if (!todayDate) return [];
@@ -134,7 +130,7 @@ export default function PengasuhanDashboardPage() {
                 {filteredSantri.length}
               </span>
               <span className="text-[10px] sm:text-[11px] text-[#64748B] font-bold block mt-0.5">
-                {genderFilter === "Semua" ? "Total Santri" : `Santri ${genderFilter}`}
+                {activeGenderFilter === "Semua" ? "Total Santri" : `Santri ${activeGenderFilter}`}
               </span>
             </CardSub>
 

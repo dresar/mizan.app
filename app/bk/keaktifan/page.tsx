@@ -30,10 +30,12 @@ export default function PengasuhanKeaktifanPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [kategoriFilter, setKategoriFilter] = useState("ALL");
 
+  const userGender = currentUser?.gender;
+
   const filteredList = useMemo(() => {
     let list = keaktifanList || [];
-    if (activeRole !== "SUPER_ADMIN" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")) {
-      list = list.filter((k) => k.gender === currentUser.gender);
+    if (activeRole !== "SUPER_ADMIN" && (userGender === "Putra" || userGender === "Putri")) {
+      list = list.filter((k) => k.gender === userGender);
     }
     if (kategoriFilter !== "ALL") {
       list = list.filter((k) => k.kategori === kategoriFilter);
@@ -48,7 +50,7 @@ export default function PengasuhanKeaktifanPage() {
       );
     }
     return list;
-  }, [keaktifanList, activeRole, currentUser?.gender, kategoriFilter, searchQuery]);
+  }, [keaktifanList, activeRole, userGender, kategoriFilter, searchQuery]);
 
   return (
     <RoleShell>

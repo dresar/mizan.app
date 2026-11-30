@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   BookMarked,
   Save,
@@ -55,25 +55,29 @@ export default function BkNilaiMateriPage() {
   const [isSavingConfig, setIsSavingConfig] = useState(false);
 
   const [rekapSearch, setRekapSearch] = useState("");
+  const [syncedSemester, setSyncedSemester] = useState(settings?.activeSemester || "");
 
-  useEffect(() => {
-    if (settings?.activeSemester) {
-      setSemester(settings.activeSemester);
-    }
-  }, [settings?.activeSemester]);
+  if (settings?.activeSemester && settings.activeSemester !== syncedSemester) {
+    setSyncedSemester(settings.activeSemester);
+    setSemester(settings.activeSemester);
+  }
 
   const activeConfig = useMemo(() => {
     return nilaiMateriConfig && nilaiMateriConfig.length > 0 ? nilaiMateriConfig : DEFAULT_NILAI_MATERI_CONFIG;
   }, [nilaiMateriConfig]);
 
-  useEffect(() => {
+  const [syncedConfig, setSyncedConfig] = useState(activeConfig);
+  if (activeConfig !== syncedConfig) {
+    setSyncedConfig(activeConfig);
     setDraftConfig(activeConfig.map((m) => ({ ...m, subMateri: [...m.subMateri] })));
-  }, [activeConfig]);
+  }
+
+  const userGender = currentUser?.gender;
 
   const santriOptions = useMemo(() => {
     let list = accessibleSantriList || [];
-    if (activeRole !== "SUPER_ADMIN" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")) {
-      list = list.filter((s) => s.gender === currentUser.gender);
+    if (activeRole !== "SUPER_ADMIN" && (userGender === "Putra" || userGender === "Putri")) {
+      list = list.filter((s) => s.gender === userGender);
     }
     if (classFilter !== "ALL") {
       list = list.filter((s) => s.class === classFilter);
@@ -85,7 +89,7 @@ export default function BkNilaiMateriPage() {
       );
     }
     return list;
-  }, [accessibleSantriList, activeRole, currentUser?.gender, classFilter, searchSantri]);
+  }, [accessibleSantriList, activeRole, userGender, classFilter, searchSantri]);
 
   const classListOptions = useMemo(() => {
     const set = new Set<string>();
@@ -100,27 +104,40 @@ export default function BkNilaiMateriPage() {
     [accessibleSantriList, selectedSantriId]
   );
 
-  useEffect(() => {
+  const [syncedScoresDeps, setSyncedScoresDeps] = useState({
+    selectedSantriId: "",
+    semester: "",
+    nilaiMateriList,
+    activeConfig
+  });
+
+  if (
+    selectedSantriId !== syncedScoresDeps.selectedSantriId ||
+    semester !== syncedScoresDeps.semester ||
+    nilaiMateriList !== syncedScoresDeps.nilaiMateriList ||
+    activeConfig !== syncedScoresDeps.activeConfig
+  ) {
+    setSyncedScoresDeps({ selectedSantriId, semester, nilaiMateriList, activeConfig });
     if (!selectedSantriId) {
       setScores({});
-      return;
-    }
-    const existing = (nilaiMateriList || []).filter(
-      (n) => n.santriId === selectedSantriId && (!semester || n.semester === semester)
-    );
-    const nextScores: Record<string, { nilai: string; catatan: string }> = {};
-    activeConfig.forEach((m) => {
-      m.subMateri.forEach((sub) => {
-        const key = `${m.name}::${sub}`;
-        const found = existing.find((e) => e.materi === m.name && e.subMateri === sub);
-        nextScores[key] = {
-          nilai: found ? String(found.nilai) : "",
-          catatan: found?.catatan || ""
-        };
+    } else {
+      const existing = (nilaiMateriList || []).filter(
+        (n) => n.santriId === selectedSantriId && (!semester || n.semester === semester)
+      );
+      const nextScores: Record<string, { nilai: string; catatan: string }> = {};
+      activeConfig.forEach((m) => {
+        m.subMateri.forEach((sub) => {
+          const key = `${m.name}::${sub}`;
+          const found = existing.find((e) => e.materi === m.name && e.subMateri === sub);
+          nextScores[key] = {
+            nilai: found ? String(found.nilai) : "",
+            catatan: found?.catatan || ""
+          };
+        });
       });
-    });
-    setScores(nextScores);
-  }, [selectedSantriId, semester, nilaiMateriList, activeConfig]);
+      setScores(nextScores);
+    }
+  }
 
   const handleSaveScores = async () => {
     if (!selectedSantri) {
@@ -208,8 +225,8 @@ export default function BkNilaiMateriPage() {
 
   const filteredRekap = useMemo(() => {
     let list = nilaiMateriList || [];
-    if (activeRole !== "SUPER_ADMIN" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")) {
-      list = list.filter((n) => n.gender === currentUser.gender);
+    if (activeRole !== "SUPER_ADMIN" && (userGender === "Putra" || userGender === "Putri")) {
+      list = list.filter((n) => n.gender === userGender);
     }
     if (rekapSearch.trim()) {
       const q = rekapSearch.toLowerCase();
@@ -222,7 +239,7 @@ export default function BkNilaiMateriPage() {
       );
     }
     return list;
-  }, [nilaiMateriList, activeRole, currentUser?.gender, rekapSearch]);
+  }, [nilaiMateriList, activeRole, userGender, rekapSearch]);
 
   return (
     <RoleShell>
