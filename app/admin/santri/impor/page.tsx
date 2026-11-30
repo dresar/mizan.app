@@ -41,7 +41,7 @@ export default function AdminSantriImportPage() {
                 nis: String(item.nis || item.NIS || item.stambuk || item.stbk || "").trim(),
                 name: String(item.name || item.nama || item["Nama Santri"] || "").trim(),
                 gender,
-                class: String(item.class || item.kelas || item.Kelas || (gender === "Putra" ? "1A" : "1C")).trim(),
+                class: String(item.class || item.kelas || item.Kelas || (gender === "Putra" ? "1A" : "1B")).trim(),
                 waliName: String(item.wali_name || item.waliName || item["Wali Santri"] || "").trim(),
                 waliPhone: String(item.wali_phone || item.waliPhone || item["No HP Wali"] || "").trim(),
                 baseScore,

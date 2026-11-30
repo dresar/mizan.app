@@ -36,6 +36,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { DeleteModal } from "@/components/ui/DeleteModal";
+import { getWIBDate } from "@/lib/date-utils";
 import { Pagination } from "@/components/ui/Pagination";
 import { Santri } from "@/lib/mock-data";
 import * as XLSX from "xlsx";
@@ -202,13 +203,13 @@ export default function AdminSantriPage() {
       Status: s.status,
       "Wali Santri": s.waliName || "",
       "No HP Wali": s.waliPhone || "",
-      Hadir: s.totalHadir || 28,
+      Hadir: s.totalHadir ?? 0,
       Alpa: s.totalAlpa || 0
     }));
     const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Data Santri");
-    XLSX.writeFile(workbook, `data_santri_mizan_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(workbook, `data_santri_mizan_${getWIBDate()}.xlsx`);
   };
 
   const handleExportJson = () => {
@@ -224,7 +225,7 @@ export default function AdminSantriPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `backup_santri_mizan_${new Date().toISOString().slice(0, 10)}.json`);
+    link.setAttribute("download", `backup_santri_mizan_${getWIBDate()}.json`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

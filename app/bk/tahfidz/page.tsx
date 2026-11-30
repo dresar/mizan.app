@@ -19,10 +19,12 @@ export default function PengasuhanTahfidzPage() {
 
   const filteredTahfidz = useMemo(() => {
     let list = tahfidzList;
-    if (currentUser?.gender === "Putra") {
-      list = list.filter((t) => t.gender === "Putra");
-    } else if (currentUser?.gender === "Putri") {
-      list = list.filter((t) => t.gender === "Putri");
+    if (currentUser?.role !== "SUPER_ADMIN") {
+      if (currentUser?.gender === "Putra") {
+        list = list.filter((t) => t.gender === "Putra");
+      } else if (currentUser?.gender === "Putri") {
+        list = list.filter((t) => t.gender === "Putri");
+      }
     }
 
     if (searchQuery.trim()) {
@@ -34,7 +36,7 @@ export default function PengasuhanTahfidzPage() {
       );
     }
     return list;
-  }, [tahfidzList, currentUser?.gender, searchQuery]);
+  }, [tahfidzList, currentUser?.role, currentUser?.gender, searchQuery]);
 
   return (
     <RoleShell>
@@ -47,7 +49,7 @@ export default function PengasuhanTahfidzPage() {
               </div>
               <div>
                 <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight">
-                  Progres Tahfidz & Al-Qur'an {currentUser?.gender ? `(${currentUser.gender})` : ""}
+                  Progres Tahfidz & Al-Qur'an {currentUser?.role !== "SUPER_ADMIN" && currentUser?.gender ? `(${currentUser.gender})` : ""}
                 </h1>
                 <p className="text-xs text-[#64748B]">
                   Pencatatan setoran hafalan harian, kelancaran, target juz, dan bimbingan musyrif

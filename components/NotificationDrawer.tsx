@@ -14,6 +14,7 @@ import {
   ChevronRight
 } from "lucide-react";
 import { MizanNotification } from "@/lib/mock-data";
+import { useMizan } from "@/lib/mizan-context";
 export type { MizanNotification };
 
 interface NotificationDrawerProps {
@@ -34,6 +35,7 @@ export function NotificationDrawer({
   onMarkAllAsRead
 }: NotificationDrawerProps) {
   const router = useRouter();
+  const { activeRole } = useMizan();
   const [activeTab, setActiveTab] = useState<"ALL" | "UNREAD">("ALL");
   const [mounted, setMounted] = useState(false);
 
@@ -257,17 +259,19 @@ export function NotificationDrawer({
         }`}
       >
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              router.push("/admin/notifikasi");
-              onClose();
-            }}
-            className="px-3 py-1.5 rounded-xl border border-[#C5A059]/40 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#1B4D3E] dark:text-emerald-400 text-xs font-bold hover:bg-[#FAF7EE] dark:hover:bg-slate-700 transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-          >
-            <span>Semua</span>
-            <ChevronRight className="w-3 h-3 text-[#A8833E]" />
-          </button>
+          {activeRole === "SUPER_ADMIN" && (
+            <button
+              type="button"
+              onClick={() => {
+                router.push("/admin/notifikasi");
+                onClose();
+              }}
+              className="px-3 py-1.5 rounded-xl border border-[#C5A059]/40 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#1B4D3E] dark:text-emerald-400 text-xs font-bold hover:bg-[#FAF7EE] dark:hover:bg-slate-700 transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+            >
+              <span>Semua</span>
+              <ChevronRight className="w-3 h-3 text-[#A8833E]" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

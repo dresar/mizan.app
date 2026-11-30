@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Clock,
   Plus,
@@ -16,6 +17,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export default function GuruRiwayatPage() {
+  const router = useRouter();
   const { penilaianList, currentUser, deletePenilaian } = useMizan();
   const [activeTab, setActiveTab] = useState<"today" | "week" | "all">("today");
 
@@ -97,7 +99,7 @@ export default function GuruRiwayatPage() {
             description="Tidak ada catatan penilaian pada periode yang Anda pilih."
             action={{
               label: "Input Penilaian",
-              onClick: () => {}
+              onClick: () => router.push("/guru/input-penilaian")
             }}
           />
         ) : (

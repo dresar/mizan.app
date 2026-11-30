@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import * as XLSX from "xlsx";
 import { KOP_SURAT_BASE64 } from "./kop-surat-base64";
+import { getWIBDate } from "./date-utils";
 
 export interface GuruReportRow {
   no: number;
@@ -52,7 +53,7 @@ export function exportGuruReportExcel(rows: GuruReportRow[], periodLabel: string
   XLSX.utils.book_append_sheet(workbook, worksheet, "Rekap_Keaktifan_Guru");
 
   const safePeriod = periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = getWIBDate();
   XLSX.writeFile(workbook, `Laporan-Keaktifan-Asatidzah-Mizan-${safePeriod}-${dateStr}.xlsx`);
 }
 
@@ -222,6 +223,6 @@ export async function generateGuruReportPdf(rows: GuruReportRow[], periodLabel: 
   doc.text("Ust. Muhammad Fatihuddin, S.Pd.I.", pageWidth - margin - 50, signY + 16);
 
   const safePeriod = periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = getWIBDate();
   doc.save(`Laporan-Keaktifan-Asatidzah-Mizan-${safePeriod}-${dateStr}.pdf`);
 }

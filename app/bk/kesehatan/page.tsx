@@ -27,10 +27,12 @@ export default function PengasuhanKesehatanPage() {
 
   const filteredRecords = useMemo(() => {
     let list = kesehatanList;
-    if (currentUser?.gender === "Putra") {
-      list = list.filter((k) => k.gender === "Putra");
-    } else if (currentUser?.gender === "Putri") {
-      list = list.filter((k) => k.gender === "Putri");
+    if (currentUser?.role !== "SUPER_ADMIN") {
+      if (currentUser?.gender === "Putra") {
+        list = list.filter((k) => k.gender === "Putra");
+      } else if (currentUser?.gender === "Putri") {
+        list = list.filter((k) => k.gender === "Putri");
+      }
     }
 
     if (statusFilter !== "ALL") {
@@ -47,7 +49,7 @@ export default function PengasuhanKesehatanPage() {
       );
     }
     return list;
-  }, [kesehatanList, currentUser?.gender, statusFilter, searchQuery]);
+  }, [kesehatanList, currentUser?.role, currentUser?.gender, statusFilter, searchQuery]);
 
   return (
     <RoleShell>
@@ -60,7 +62,7 @@ export default function PengasuhanKesehatanPage() {
               </div>
               <div>
                 <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight">
-                  Kesehatan Santri {currentUser?.gender ? `(${currentUser.gender === "Putra" ? "L" : "P"})` : ""}
+                  Kesehatan Santri {currentUser?.role !== "SUPER_ADMIN" && currentUser?.gender ? `(${currentUser.gender === "Putra" ? "L" : "P"})` : ""}
                 </h1>
                 <p className="text-xs text-[#64748B]">
                   Poskestren & rekam medis

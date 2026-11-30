@@ -23,6 +23,7 @@ import {
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Avatar } from "@/components/ui/Avatar";
+import { getWIBDate } from "@/lib/date-utils";
 import { PerizinanRecord, SambanganRecord } from "@/lib/mock-data";
 import { QrPassCard } from "@/components/QrPassCard";
 import { PerizinanLockPanel } from "@/components/PerizinanLockPanel";
@@ -159,8 +160,8 @@ export default function PengasuhanPerizinanPage() {
       santriId: accessibleSantriList[0]?.id || "",
       jenisIzin: "Pulang",
       alasan: "",
-      tglKeluar: new Date().toISOString().split("T")[0],
-      tglKembali: new Date(Date.now() + 86400000).toISOString().split("T")[0],
+      tglKeluar: getWIBDate(),
+      tglKembali: getWIBDate(new Date(Date.now() + 86400000)),
       buktiSuratUrl: "",
       status: "DISETUJUI"
     });

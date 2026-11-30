@@ -316,3 +316,45 @@ func TestUploadAvatarOwnershipGuard(t *testing.T) {
 		t.Fatalf("expected 403 when guru uploads avatar for admin, got %d", resp.StatusCode)
 	}
 }
+
+func TestSettingFloatHelper(t *testing.T) {
+	m := map[string]interface{}{
+		"defaultBaseScore": 75.5,
+		"penaltyRingan":    -0.025,
+	}
+	if got := settingFloat(m, "defaultBaseScore", 70.0); got != 75.5 {
+		t.Fatalf("expected 75.5, got %v", got)
+	}
+	if got := settingFloat(m, "missingKey", -0.05); got != -0.05 {
+		t.Fatalf("expected fallback -0.05, got %v", got)
+	}
+}
+
+func TestUpdateAbsensiProofValidation(t *testing.T) {
+	app := fiber.New()
+	app.Put("/absensi", UpdateAbsensi(nil))
+
+	cases := []struct {
+		name     string
+		payload  string
+		wantCode int
+	}{
+		{"missing id and session", `{"status":"Hadir"}`, fiber.StatusBadRequest},
+		{"missing id with empty proof", `{"date":"2026-11-30","waktuSholat":"Subuh"}`, fiber.StatusBadRequest},
+		{"session proof missing db pool", `{"date":"2026-11-30","waktuSholat":"Subuh","gender":"Putra","proofUrl":"/uploads/test.jpg"}`, fiber.StatusServiceUnavailable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPut, "/absensi", strings.NewReader(tc.payload))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tc.wantCode {
+				t.Fatalf("got %d, want %d", resp.StatusCode, tc.wantCode)
+			}
+		})
+	}
+}

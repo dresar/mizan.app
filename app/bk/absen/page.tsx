@@ -54,7 +54,7 @@ const PRAYER_TIMES: WaktuSholat[] = [
 
 export default function PengasuhanAbsenPage() {
   const router = useRouter();
-  const { accessibleSantriList, kelasList, currentUser, batchAddAbsensi, showToast, settings } = useMizan();
+  const { accessibleSantriList, kelasList, currentUser, batchAddAbsensi, showToast, settings, getAuthHeaders } = useMizan();
 
   const [selectedPrayer, setSelectedPrayer] = useState<WaktuSholat>(() => getAutoPrayerTime());
   const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
@@ -81,11 +81,12 @@ export default function PengasuhanAbsenPage() {
     userGender === "Putri" ? "1B" : "1A"
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDate, setSelectedDate] = useState<string>("2026-10-31");
-  const [currentTimeStr, setCurrentTimeStr] = useState<string>("04:30 WIB");
+  const [selectedDate, setSelectedDate] = useState<string>(() => getWIBDate());
+  const [currentTimeStr, setCurrentTimeStr] = useState<string>(() => getWIBTime() + " WIB");
   const [attendanceMap, setAttendanceMap] = useState<Record<string, StatusAbsensi>>({});
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [attendancePhoto, setAttendancePhoto] = useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -99,19 +100,36 @@ export default function PengasuhanAbsenPage() {
     }
   }, []);
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       showToast("Ukuran foto maksimal 5 MB", "error");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAttendancePhoto(reader.result as string);
-      showToast("Foto bukti absensi berhasil dimuat", "success");
-    };
-    reader.readAsDataURL(file);
+    setIsUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload-proof", {
+        method: "POST",
+        headers: getAuthHeaders(),
+        credentials: "include",
+        body: fd
+      });
+      const json = await res.json();
+      const uploadedUrl = json.data?.proofUrl || json.proofUrl;
+      if (res.ok && json.success && uploadedUrl) {
+        setAttendancePhoto(uploadedUrl);
+        showToast("Foto bukti absensi diunggah ke server", "success");
+      } else {
+        showToast(json.message || "Gagal mengunggah foto bukti", "error");
+      }
+    } catch {
+      showToast("Kendala koneksi saat mengunggah foto bukti", "error");
+    } finally {
+      setIsUploadingPhoto(false);
+    }
   };
 
   useEffect(() => {
@@ -207,7 +225,7 @@ export default function PengasuhanAbsenPage() {
       };
     });
 
-    batchAddAbsensi(records);
+    batchAddAbsensi(records, attendancePhoto || undefined);
     setShowReviewModal(false);
   };
 
@@ -297,7 +315,9 @@ export default function PengasuhanAbsenPage() {
                   <Camera className="w-4 h-4" />
                 </div>
                 <div className="text-left">
-                  <p className="text-xs font-bold text-[#172033]">Ambil Foto / Unggah Bukti Sholat</p>
+                  <p className="text-xs font-bold text-[#172033]">
+                    {isUploadingPhoto ? "Mengunggah Foto Bukti..." : "Ambil Foto / Unggah Bukti Sholat"}
+                  </p>
                   <p className="text-[10px] text-[#94A3B8]">Dokumentasi jama&apos;ah sholat santri di masjid/musholla</p>
                 </div>
               </div>

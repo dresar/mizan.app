@@ -45,7 +45,7 @@ const PRAYER_SCHEDULE: Record<WaktuSholat, { time: string }> = {
 export default function SessionDetailClientPage() {
   const params = useParams();
   const searchParams = useSearchParams();
-  const { absensiList, santriList, updateAbsensi, showToast } = useMizan();
+  const { absensiList, santriList, updateAbsensi, refreshData, showToast, getAuthHeaders } = useMizan();
 
   const rawSlug = ((params?.id as string) || "subuh-putra").toLowerCase();
   const queryDate = searchParams?.get("date");
@@ -89,7 +89,22 @@ export default function SessionDetailClientPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
+  const dbSessionPhoto = useMemo(() => {
+    const found = absensiList.find(
+      (a) =>
+        a.date === sessionDate &&
+        (a.waktuSholat || "Subuh") === parsedPrayer &&
+        a.gender === parsedGender &&
+        Boolean(a.proofUrl)
+    );
+    return found?.proofUrl || "";
+  }, [absensiList, sessionDate, parsedPrayer, parsedGender]);
+
   useEffect(() => {
+    if (dbSessionPhoto) {
+      setSessionPhoto(dbSessionPhoto);
+      return;
+    }
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
@@ -104,27 +119,52 @@ export default function SessionDetailClientPage() {
     } catch {
       void 0;
     }
-  }, [storageKey, parsedGender]);
+  }, [dbSessionPhoto, storageKey, parsedGender]);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       showToast("Ukuran foto maksimal 5 MB", "error");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      setSessionPhoto(dataUrl);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const upRes = await fetch("/api/upload-proof", {
+        method: "POST",
+        headers: getAuthHeaders(),
+        credentials: "include",
+        body: fd
+      });
+      const upJson = await upRes.json();
+      const uploadedUrl = upJson.data?.proofUrl || upJson.proofUrl;
+      if (!upRes.ok || !upJson.success || !uploadedUrl) {
+        showToast(upJson.message || "Gagal mengunggah foto bukti", "error");
+        return;
+      }
+      setSessionPhoto(uploadedUrl);
       try {
-        localStorage.setItem(storageKey, dataUrl);
+        localStorage.setItem(storageKey, uploadedUrl);
       } catch {
         void 0;
       }
-      showToast("Foto bukti berhasil diperbarui");
-    };
-    reader.readAsDataURL(file);
+      await fetch("/api/absensi", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({
+          date: sessionDate,
+          waktuSholat: parsedPrayer,
+          gender: parsedGender,
+          proofUrl: uploadedUrl
+        })
+      });
+      await refreshData();
+      showToast("Foto bukti sesi berhasil disimpan");
+    } catch {
+      showToast("Kendala jaringan saat mengunggah foto bukti", "error");
+    }
   };
 
   const [searchQuery, setSearchQuery] = useState("");

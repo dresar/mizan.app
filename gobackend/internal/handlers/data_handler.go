@@ -119,7 +119,7 @@ func GetData(c *fiber.Ctx) error {
 			SELECT 
 				id, santri_id, santri_name, santri_class, gender, guru_id,
 				guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
-				notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
+				notes, COALESCE(proof_url, ''), to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 			FROM absensi 
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
 			ORDER BY created_at DESC LIMIT $3
@@ -132,7 +132,7 @@ func GetData(c *fiber.Ctx) error {
 				if err := absRows.Scan(
 					&a.ID, &a.SantriID, &a.SantriName, &a.SantriClass, &a.Gender,
 					&a.GuruID, &a.GuruName, &a.WaktuSholat, &a.Date, &a.Status,
-					&a.ScoreImpact, &a.Notes, &a.CreatedAt,
+					&a.ScoreImpact, &a.Notes, &a.ProofURL, &a.CreatedAt,
 				); err == nil {
 					absList = append(absList, a)
 				}
@@ -338,7 +338,7 @@ func GetData(c *fiber.Ctx) error {
 		SELECT 
 			id, santri_id, santri_name, santri_class, gender, guru_id,
 			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
-			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
+			notes, COALESCE(proof_url, ''), to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 		FROM absensi ORDER BY created_at DESC LIMIT $1
 	`, absLimit)
 	absList := make([]models.AbsensiRecord, 0)
@@ -349,7 +349,7 @@ func GetData(c *fiber.Ctx) error {
 			if err := absRows.Scan(
 				&a.ID, &a.SantriID, &a.SantriName, &a.SantriClass, &a.Gender,
 				&a.GuruID, &a.GuruName, &a.WaktuSholat, &a.Date, &a.Status,
-				&a.ScoreImpact, &a.Notes, &a.CreatedAt,
+				&a.ScoreImpact, &a.Notes, &a.ProofURL, &a.CreatedAt,
 			); err == nil {
 				absList = append(absList, a)
 			}

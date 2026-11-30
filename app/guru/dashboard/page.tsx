@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   PenTool,
@@ -29,11 +29,12 @@ export default function GuruDashboardPage() {
     showToast
   } = useMizan();
 
-  const [todayDateFormatted, setTodayDateFormatted] = useState("Minggu, 1 November 2026");
+  const [todayDateFormatted, setTodayDateFormatted] = useState("");
 
   useEffect(() => {
     try {
       const formatted = new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
         weekday: "long",
         year: "numeric",
         month: "long",
@@ -45,7 +46,7 @@ export default function GuruDashboardPage() {
     }
   }, []);
 
-  const currentGuruRecord = guruList.find((g) => g.name === currentUser.name) || guruList[0];
+  const currentGuruRecord = guruList.find((g) => g.id === currentUser.id || g.name === currentUser.name);
   const guruPenilaian = penilaianList.filter(
     (p) => p.guruName === currentUser.name || p.guruId === currentUser.id
   );
@@ -53,21 +54,49 @@ export default function GuruDashboardPage() {
   const todayPenilaian = guruPenilaian.filter((p) => p.dateKey === "today");
 
   const handleLaporanNihil = () => {
-    setGuruStatus(currentGuruRecord?.id || "guru-1", "Laporan Nihil");
+    const targetId = currentGuruRecord?.id || currentUser.id;
+    if (!targetId) {
+      showToast("Data pembina belum termuat", "error");
+      return;
+    }
+    setGuruStatus(targetId, "Laporan Nihil");
     showToast("Laporan Nihil dikonfirmasi", "info");
   };
 
-  const totalSantriBinaan = accessibleSantriList.length;
+  const binaanList = currentUser.assignedClass
+    ? accessibleSantriList.filter((s) => s.class === currentUser.assignedClass)
+    : accessibleSantriList;
+  const effectiveSantriList = binaanList.length > 0 ? binaanList : accessibleSantriList;
+  const totalSantriBinaan = effectiveSantriList.length;
+  const kondusifCount = effectiveSantriList.filter((s) => s.status === "Baik").length;
+  const kondusifPercent =
+    totalSantriBinaan > 0 ? Math.round((kondusifCount / totalSantriBinaan) * 100) : 100;
 
-  const daysOfWeek = [
-    { label: "Sen", isToday: false },
-    { label: "Sel", isToday: false },
-    { label: "Rab", isToday: false },
-    { label: "Kam", isToday: false },
-    { label: "Jum", isToday: false },
-    { label: "Sab", isToday: false },
-    { label: "Min", isToday: true }
-  ];
+  const daysOfWeek = useMemo(() => {
+    const shortMap: Record<string, number> = {
+      Mon: 0,
+      Tue: 1,
+      Wed: 2,
+      Thu: 3,
+      Fri: 4,
+      Sat: 5,
+      Sun: 6
+    };
+    let todayIdx = 6;
+    try {
+      const wd = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Jakarta",
+        weekday: "short"
+      }).format(new Date());
+      if (wd in shortMap) todayIdx = shortMap[wd];
+    } catch {
+      void 0;
+    }
+    return ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((label, idx) => ({
+      label,
+      isToday: idx === todayIdx
+    }));
+  }, []);
 
   return (
     <RoleShell>
@@ -135,7 +164,7 @@ export default function GuruDashboardPage() {
 
             <CardSub className="p-3.5 sm:p-4 text-center">
               <span className="text-2xl sm:text-3xl font-black text-[#065F46] block font-mono">
-                100%
+                {kondusifPercent}%
               </span>
               <span className="text-[11px] text-[#64748B] font-bold block mt-0.5">
                 Kondusif

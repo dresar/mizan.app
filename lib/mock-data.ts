@@ -264,6 +264,7 @@ export interface AbsensiRecord {
   status: StatusAbsensi;
   scoreImpact: number;
   notes?: string;
+  proofUrl?: string;
   createdAt: string;
   rawCreatedAt?: string;
 }

@@ -91,7 +91,7 @@ interface MizanContextType {
   submitSanggahan: (penilaianId: string, reason: string) => Promise<{ success: boolean; message: string }>;
   resolveSanggahan: (penilaianId: string, decision: "TERIMA" | "TOLAK", staffName?: string, notes?: string) => Promise<{ success: boolean; message: string }>;
   absensiList: AbsensiRecord[];
-  batchAddAbsensi: (records: Omit<AbsensiRecord, "id" | "createdAt">[]) => void;
+  batchAddAbsensi: (records: Omit<AbsensiRecord, "id" | "createdAt">[], proofUrl?: string) => void;
   updateAbsensi: (id: string, status: StatusAbsensi, notes?: string) => Promise<{ success: boolean; message: string }>;
   deleteAbsensi: (id: string) => Promise<{ success: boolean; message: string }>;
   deleteAbsensiBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
@@ -882,10 +882,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const batchAddAbsensi = (records: Omit<AbsensiRecord, "id" | "createdAt">[]) => {
+  const batchAddAbsensi = (records: Omit<AbsensiRecord, "id" | "createdAt">[], proofUrl?: string) => {
     const timestamp = getWIBTime();
     const newItems: AbsensiRecord[] = records.map((r, idx) => ({
       ...r,
+      ...(proofUrl ? { proofUrl } : {}),
       id: `abs-${Date.now()}-${idx}`,
       createdAt: `Hari ini, ${timestamp} WIB`
     }));
@@ -910,8 +911,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
     fetch("/api/absensi", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ records })
+      headers: getAuthHeaders(true),
+      credentials: "include",
+      body: JSON.stringify({ records, ...(proofUrl ? { proofUrl } : {}) })
     })
       .then(() => refreshData())
       .catch(() => void 0);
@@ -923,7 +925,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/absensi", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ id, status, notes })
       });
       const data = await res.json();
@@ -1185,7 +1188,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/settings", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           settings: merged,
           applyToSantri: options?.applyToSantri || false,

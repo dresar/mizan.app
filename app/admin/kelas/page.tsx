@@ -88,7 +88,7 @@ export default function AdminKelasPage() {
       let defaultGender: "Putra" | "Putri" = "Putra";
       if (matchDb?.gender) {
         defaultGender = matchDb.gender;
-      } else if (clsName.endsWith("C") || clsName.endsWith("D")) {
+      } else if (clsName.endsWith("B") || clsName.endsWith("C") || clsName.endsWith("D")) {
         defaultGender = "Putri";
       }
 

@@ -7,6 +7,7 @@ import { ArrowLeft, Sparkles, Save, Loader2 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { SantriSelect } from "@/components/ui/SantriSelect";
+import { getWIBDate } from "@/lib/date-utils";
 
 const KATEGORI_LIST = [
   "Ekstrakurikuler",
@@ -51,7 +52,7 @@ export default function BkKeaktifanTambahPage() {
     kategori: "Ekstrakurikuler",
     peran: "Peserta Aktif",
     tingkat: "Pesantren",
-    tanggal: new Date().toISOString().split("T")[0],
+    tanggal: getWIBDate(),
     poinApresiasi: 5,
     catatan: ""
   });

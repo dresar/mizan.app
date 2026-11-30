@@ -13,6 +13,7 @@ type AbsensiRecord struct {
 	Status       string  `json:"status"`
 	ScoreImpact  float64 `json:"scoreImpact"`
 	Notes        *string `json:"notes"`
+	ProofURL     string  `json:"proofUrl,omitempty"`
 	CreatedAt    string  `json:"createdAt"`
 	RawCreatedAt string  `json:"rawCreatedAt,omitempty"`
 }
@@ -28,6 +29,7 @@ type BatchAbsensiItem struct {
 	Date        string  `json:"date,omitempty"`
 	Status      string  `json:"status"`
 	Notes       *string `json:"notes,omitempty"`
+	ProofURL    string  `json:"proofUrl,omitempty"`
 	ScoreImpact float64 `json:"scoreImpact"`
 }
 
@@ -38,5 +40,6 @@ type BatchAbsensiPayload struct {
 	GuruName    string             `json:"guruName"`
 	Class       string             `json:"class"`
 	Gender      string             `json:"gender"`
+	ProofURL    string             `json:"proofUrl,omitempty"`
 	Records     []BatchAbsensiItem `json:"records"`
 }

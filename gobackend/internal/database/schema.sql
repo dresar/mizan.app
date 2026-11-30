@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS absensi (
     status VARCHAR(32) NOT NULL,
     score_impact NUMERIC(6,3) NOT NULL DEFAULT 0.000,
     notes TEXT,
+    proof_url TEXT DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     waktu_sholat VARCHAR(32) NOT NULL DEFAULT 'Subuh'
 );
@@ -128,7 +129,7 @@ CREATE TABLE IF NOT EXISTS indicators (
     unsur_id VARCHAR(64) NOT NULL,
     text TEXT NOT NULL,
     type VARCHAR(32) NOT NULL,
-    default_score NUMERIC(5,2) NOT NULL,
+    default_score NUMERIC(6,3) NOT NULL,
     tingkat VARCHAR(32) DEFAULT 'Sedang'
 );
 
@@ -327,9 +328,11 @@ ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAUL
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';
+ALTER TABLE absensi ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';
 ALTER TABLE public_shares ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
 ALTER TABLE absensi ALTER COLUMN score_impact TYPE NUMERIC(6,3);
 ALTER TABLE absensi ALTER COLUMN score_impact SET DEFAULT 0.000;
+ALTER TABLE indicators ALTER COLUMN default_score TYPE NUMERIC(6,3);
 
 DO $$
 BEGIN

@@ -16,6 +16,7 @@ import {
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Card, CardSub } from "@/components/ui/Card";
+import { getWIBDate } from "@/lib/date-utils";
 
 export default function PengasuhanDashboardPage() {
   const { accessibleSantriList, absensiList, penilaianList, currentUser } = useMizan();
@@ -36,9 +37,10 @@ export default function PengasuhanDashboardPage() {
   useEffect(() => {
     try {
       const now = new Date();
-      setTodayDate(now.toISOString().split("T")[0]);
+      setTodayDate(getWIBDate(now));
       setTodayFormatted(
         new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
           weekday: "long",
           year: "numeric",
           month: "long",

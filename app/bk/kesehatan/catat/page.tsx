@@ -16,6 +16,7 @@ import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { SantriSelect } from "@/components/ui/SantriSelect";
 import { Avatar } from "@/components/ui/Avatar";
+import { getWIBDate } from "@/lib/date-utils";
 
 export default function CatatKesehatanPage() {
   const router = useRouter();
@@ -55,10 +56,10 @@ export default function CatatKesehatanPage() {
     }
 
     setIsSubmitting(true);
-    const today = new Date().toISOString().split("T")[0];
+    const today = getWIBDate();
 
     try {
-      await addKesehatan({
+      const res = await addKesehatan({
         santriId: selectedSantri.id,
         santriName: selectedSantri.name,
         gender: selectedSantri.gender,
@@ -71,7 +72,12 @@ export default function CatatKesehatanPage() {
         catatan: formData.catatan.trim()
       });
 
-      router.push("/bk/kesehatan");
+      if (res.success) {
+        router.push("/bk/kesehatan");
+      } else {
+        setErrorMsg(res.message || "Gagal menyimpan rekam medis. Silakan coba lagi.");
+        setIsSubmitting(false);
+      }
     } catch {
       setErrorMsg("Gagal menyimpan rekam medis. Silakan coba lagi.");
       setIsSubmitting(false);

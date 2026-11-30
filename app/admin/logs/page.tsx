@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { RoleShell } from "@/components/RoleShell";
 import { useMizan } from "@/lib/mizan-context";
+import { getWIBDate } from "@/lib/date-utils";
 
 interface LogEntry {
   id: string;
@@ -47,7 +48,7 @@ interface LogStats {
 }
 
 export default function AdminLogsPage() {
-  const { showToast } = useMizan();
+  const { showToast, getAuthHeaders } = useMizan();
   const [mounted, setMounted] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [stats, setStats] = useState<LogStats | null>(null);
@@ -92,7 +93,10 @@ export default function AdminLogsPage() {
   const fetchLogs = useCallback(async (showLoading = false) => {
     if (showLoading) setIsLoading(true);
     try {
-      const res = await fetch("/api/logs?limit=300");
+      const res = await fetch("/api/logs?limit=300", {
+        headers: getAuthHeaders(),
+        credentials: "include"
+      });
       if (!res.ok) throw new Error("Gagal mengambil log");
       const json = await res.json();
       if (json?.data?.logs) setLogs(json.data.logs);
@@ -180,7 +184,11 @@ export default function AdminLogsPage() {
   const handleClearLogs = async () => {
     if (!window.confirm("Bersihkan seluruh log sistem 24 jam terakhir?")) return;
     try {
-      const res = await fetch("/api/logs", { method: "DELETE" });
+      const res = await fetch("/api/logs", {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+        credentials: "include"
+      });
       if (!res.ok) throw new Error("Gagal menghapus log");
       setLogs([]);
       setStats((prev) => (prev ? { ...prev, total: 0, errors: 0, warnings: 0, info: 0 } : null));
@@ -201,7 +209,7 @@ export default function AdminLogsPage() {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(logs, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", `mizan_logs_${new Date().toISOString().slice(0, 10)}.json`);
+    dlAnchor.setAttribute("download", `mizan_logs_${getWIBDate()}.json`);
     dlAnchor.click();
     showToast("Mengunduh log sistem", "info");
   };

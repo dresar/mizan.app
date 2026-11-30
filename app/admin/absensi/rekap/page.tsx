@@ -506,7 +506,7 @@ export default function AdminAbsensiRekapPage() {
                         </td>
                         <td className="p-3 text-right">
                           <Link
-                            href={`/admin/santri/${s.santriId}`}
+                            href={`/bk/santri/${s.santriId}`}
                             className="px-3 py-1 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#153e32] transition-colors inline-flex items-center gap-1"
                           >
                             <span>Bina Santri</span>

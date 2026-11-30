@@ -45,12 +45,14 @@ export function RoleShell({ children }: RoleShellProps) {
       if (activeRole !== "SUPER_ADMIN") {
         if (activeRole === "PENGASUHAN") {
           router.replace("/bk/dashboard");
+        } else if (activeRole === "ORTU") {
+          router.replace("/ortu/dashboard");
         } else {
           router.replace("/guru/dashboard");
         }
       }
     } else if (pathname.startsWith("/bk")) {
-      if (pathname === "/bk/keaktifan") {
+      if (pathname.startsWith("/bk/keaktifan")) {
         if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN" && activeRole !== "GURU") {
           router.replace("/login");
         }
@@ -64,11 +66,15 @@ export function RoleShell({ children }: RoleShellProps) {
         } else {
           router.replace("/admin/dashboard");
         }
+      } else if (activeRole === "ORTU") {
+        router.replace("/ortu/dashboard");
       } else if (activeRole !== "PENGASUHAN") {
         router.replace("/guru/dashboard");
       }
     } else if (pathname.startsWith("/guru")) {
-      if (activeRole === "SUPER_ADMIN") {
+      if (activeRole === "ORTU") {
+        router.replace("/ortu/dashboard");
+      } else if (activeRole === "SUPER_ADMIN") {
         if (
           pathname === "/guru/input-penilaian" ||
           pathname === "/guru/dashboard" ||
@@ -170,7 +176,7 @@ export function RoleShell({ children }: RoleShellProps) {
       return activeRole === "SUPER_ADMIN";
     }
     if (pathname.startsWith("/bk")) {
-      if (pathname === "/bk/keaktifan") {
+      if (pathname.startsWith("/bk/keaktifan")) {
         return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN" || activeRole === "GURU";
       }
       return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN";

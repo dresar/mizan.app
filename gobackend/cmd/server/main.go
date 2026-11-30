@@ -145,8 +145,10 @@ func main() {
 				if uname, ok := c.Locals("username").(string); ok && uname != "" {
 					actorName = uname
 				}
-				if urole, ok := c.Locals("role").(string); ok && urole != "" {
-					actorRole = urole
+				if urole, ok := c.Locals("role").(models.Role); ok && urole != "" {
+					actorRole = string(urole)
+				} else if uroleStr, ok := c.Locals("role").(string); ok && uroleStr != "" {
+					actorRole = uroleStr
 				}
 				if uid, ok := c.Locals("user_id").(string); ok && uid != "" {
 					actorID = uid
@@ -315,13 +317,14 @@ func main() {
 	api.Get("/monitoring/nilai-materi", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetNilaiMateri)
 	api.Get("/classes", handlers.GetClasses)
 	api.Get("/categories", handlers.GetCategories)
-	api.Get("/logs", handlers.GetLogs(logSvc))
-	api.Post("/logs", handlers.CreateLog(logSvc))
-	api.Get("/logs/stats", handlers.GetLogStats(logSvc))
-	api.Delete("/logs", handlers.ClearLogs(logSvc))
+	api.Get("/logs", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetLogs(logSvc))
+	api.Post("/logs", middleware.OptionalAuth(cfg.SessionSecret), handlers.CreateLog(logSvc))
+	api.Get("/logs/stats", middleware.OptionalAuth(cfg.SessionSecret), handlers.GetLogStats(logSvc))
 	api.Patch("/ortu/profile", middleware.OptionalAuth(cfg.SessionSecret), handlers.UpdateOrtuProfile)
 
 	api.Use(middleware.AuthRequired(cfg.SessionSecret))
+
+	api.Delete("/logs", middleware.RequireRoles(models.RoleSuperAdmin), handlers.ClearLogs(logSvc))
 
 	api.Patch("/data", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateGuruStatus)
 	api.Get("/rekap/summary", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.GetRekapSummary)
@@ -599,6 +602,28 @@ func main() {
 				return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.txt")
 			}
 			return c.SendFile(cfg.StaticWebDir + "/admin/kelas/detail.html")
+		}
+
+		if strings.HasPrefix(reqPath, "admin/rapor/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "admin/rapor/detail/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
+				return c.SendFile(cfg.StaticWebDir + "/admin/rapor/detail.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/admin/rapor/detail.html")
+		}
+
+		if strings.HasPrefix(reqPath, "admin/absensi/sesi/") {
+			if strings.HasSuffix(reqPath, ".txt") {
+				if resolved := resolveNextRscTxt(cfg.StaticWebDir, "admin/absensi/sesi/detail/"+path.Base(reqPath)); resolved != "" {
+					c.Set("Content-Type", "text/x-component; charset=utf-8")
+					return c.SendFile(resolved)
+				}
+				return c.SendFile(cfg.StaticWebDir + "/admin/absensi/sesi/detail.txt")
+			}
+			return c.SendFile(cfg.StaticWebDir + "/admin/absensi/sesi/detail.html")
 		}
 
 		if strings.HasPrefix(reqPath, "share/") {

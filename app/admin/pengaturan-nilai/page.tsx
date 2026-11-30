@@ -26,7 +26,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { DEFAULT_SETTINGS, AppSettings } from "@/lib/mock-data";
 
 export default function AdminPengaturanNilaiPage() {
-  const { settings, updateSettings, userList, showToast } = useMizan();
+  const { settings, updateSettings, userList, santriList, kelasList, showToast, getAuthHeaders } = useMizan();
   const [formState, setFormState] = useState<AppSettings>(settings);
   const [applyToSantri, setApplyToSantri] = useState(false);
   const [applyToIndicators, setApplyToIndicators] = useState(false);
@@ -59,6 +59,7 @@ export default function AdminPengaturanNilaiPage() {
 
         const res = await fetch("/api/upload-avatar", {
           method: "POST",
+          headers: getAuthHeaders(),
           credentials: "include",
           body: formData
         });
@@ -805,7 +806,7 @@ export default function AdminPengaturanNilaiPage() {
                     onChange={(e) => setApplyToSantri(e.target.checked)}
                     className="h-4 w-4 rounded border-[#D4C9B5] text-[#1B4D3E] focus:ring-[#1B4D3E]"
                   />
-                  <span>Terapkan ambang batas dan perbarui status 249 santri saat disimpan</span>
+                  <span>Terapkan ambang batas dan perbarui status {santriList.length} santri saat disimpan</span>
                 </label>
               </div>
             </div>
@@ -1187,7 +1188,7 @@ export default function AdminPengaturanNilaiPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2EBF4] text-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">Santri</span>
-              <span className="font-mono text-base font-black text-[#1B4D3E]">249</span>
+              <span className="font-mono text-base font-black text-[#1B4D3E]">{santriList.length}</span>
               <a
                 href="/api/admin/backup?scope=santri&download=1"
                 className="mt-2 block text-[10px] font-bold text-[#1B4D3E] hover:underline"
@@ -1198,7 +1199,7 @@ export default function AdminPengaturanNilaiPage() {
 
             <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2EBF4] text-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">Kelas</span>
-              <span className="font-mono text-base font-black text-[#1B4D3E]">12</span>
+              <span className="font-mono text-base font-black text-[#1B4D3E]">{kelasList.length}</span>
               <span className="mt-2 block text-[10px] font-bold text-[#94A3B8]">Terdaftar</span>
             </div>
 

@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, Save, Loader2 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { SantriSelect } from "@/components/ui/SantriSelect";
+import { getWIBDate } from "@/lib/date-utils";
 
 export default function BkTahfidzTambahPage() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function BkTahfidzTambahPage() {
     if (!santri) return;
 
     setIsSubmitting(true);
-    const today = new Date().toISOString().split("T")[0];
+    const today = getWIBDate();
     const res = await addTahfidz({
       santriId: santri.id,
       santriName: santri.name,

@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"gobackend/internal/logger"
+	"gobackend/internal/models"
 	"gobackend/internal/utils"
 )
 
@@ -57,9 +58,13 @@ func CreateLog(logSvc *logger.LogService) fiber.Handler {
 				entry.Actor.Name = uname
 			}
 		}
-		if urole, ok := c.Locals("role").(string); ok && urole != "" {
+		if urole, ok := c.Locals("role").(models.Role); ok && urole != "" {
 			if entry.Actor.Role == "" {
-				entry.Actor.Role = urole
+				entry.Actor.Role = string(urole)
+			}
+		} else if uroleStr, ok := c.Locals("role").(string); ok && uroleStr != "" {
+			if entry.Actor.Role == "" {
+				entry.Actor.Role = uroleStr
 			}
 		}
 
@@ -78,9 +83,11 @@ func CreateLog(logSvc *logger.LogService) fiber.Handler {
 
 func ClearLogs(logSvc *logger.LogService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		role, _ := c.Locals("role").(string)
-		if role == "" {
-			role = c.Get("X-User-Role")
+		role := ""
+		if urole, ok := c.Locals("role").(models.Role); ok && urole != "" {
+			role = string(urole)
+		} else if uroleStr, ok := c.Locals("role").(string); ok && uroleStr != "" {
+			role = uroleStr
 		}
 
 		if !strings.EqualFold(role, "SUPER_ADMIN") && !strings.EqualFold(role, "ADMIN") {
