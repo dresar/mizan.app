@@ -106,8 +106,6 @@ export interface Santri {
   musyrifPhone?: string;
   riwayatAlergi?: string;
   riwayatPenyakit?: string;
-  dailyPocketLimit?: number;
-  pocketBalance?: number;
   currentHealthStatus?: string;
   izinLockedUntil?: string;
   izinLockReason?: string;
@@ -641,3 +639,31 @@ export interface MizanNotification {
 export const INITIAL_NOTIFICATIONS: MizanNotification[] = [];
 
 export const INITIAL_FEEDBACKS: FeedbackRecord[] = [];
+
+export const DEFAULT_NILAI_MATERI_CONFIG: NilaiMateriConfigItem[] = [
+  {
+    id: "ibadah",
+    name: "Ibadah",
+    subMateri: ["Ibadah Amaliyah", "Ibadah Qouliyah", "Doa-doa", "Juz Amma"]
+  },
+  {
+    id: "bahasa",
+    name: "Bahasa",
+    subMateri: [
+      "Bahasa Arab Percakapan",
+      "Bahasa Arab Tulis",
+      "Bahasa Inggris Percakapan",
+      "Bahasa Inggris Tulis"
+    ]
+  },
+  {
+    id: "pidato",
+    name: "Pidato",
+    subMateri: ["Pidato Bahasa Arab", "Pidato Bahasa Inggris", "Pidato Bahasa Indonesia"]
+  },
+  {
+    id: "kepramukaan",
+    name: "Kepramukaan",
+    subMateri: ["Praktek Kepramukaan", "Ujian Tulis Kepramukaan"]
+  }
+];

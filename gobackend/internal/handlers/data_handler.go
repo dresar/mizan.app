@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,13 +16,27 @@ import (
 	"gobackend/internal/utils"
 )
 
+func parsePositiveLimit(raw string, def int, maxVal int) int {
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return def
+	}
+	if n > maxVal {
+		return maxVal
+	}
+	return n
+}
+
 func GetData(c *fiber.Ctx) error {
 	pool := database.GetPool()
 	if pool == nil {
 		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	absLimit := parsePositiveLimit(c.Query("absensiLimit"), 5000, 50000)
+	penLimit := parsePositiveLimit(c.Query("penilaianLimit"), 2000, 20000)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
 	roleVal := c.Locals("role")
@@ -62,7 +78,6 @@ func GetData(c *fiber.Ctx) error {
 				COALESCE(total_hadir, 0), COALESCE(total_alpa, 0),
 				COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 				COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
-				COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
 				COALESCE(current_health_status, 'Sehat'),
 				COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
 			FROM santri 
@@ -83,12 +98,22 @@ func GetData(c *fiber.Ctx) error {
 				&s.WaliName, &s.WaliPhone, &s.TotalHadir, &s.TotalAlpa,
 				&s.MusyrifID, &s.MusyrifName, &s.MusyrifPhone,
 				&s.RiwayatAlergi, &s.RiwayatPenyakit,
-				&s.DailyPocketLimit, &s.PocketBalance, &s.CurrentHealthStatus,
+				&s.CurrentHealthStatus,
 				&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
 			); err == nil {
 				santriList = append(santriList, s)
 			}
 		}
+
+		var absTotal, penTotal int
+		_ = pool.QueryRow(ctx, `
+			SELECT COUNT(*)::int FROM absensi
+			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
+		`, santriID, username).Scan(&absTotal)
+		_ = pool.QueryRow(ctx, `
+			SELECT COUNT(*)::int FROM penilaian
+			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
+		`, santriID, username).Scan(&penTotal)
 
 		absRows, _ := pool.Query(ctx, `
 			SELECT 
@@ -97,8 +122,8 @@ func GetData(c *fiber.Ctx) error {
 				notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 			FROM absensi 
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
-			ORDER BY created_at DESC LIMIT 2000
-		`, santriID, username)
+			ORDER BY created_at DESC LIMIT $3
+		`, santriID, username, absLimit)
 		absList := make([]models.AbsensiRecord, 0)
 		if absRows != nil {
 			defer absRows.Close()
@@ -126,8 +151,8 @@ func GetData(c *fiber.Ctx) error {
 				sanggahan_decision, sanggahan_decision_by, sanggahan_notes
 			FROM penilaian 
 			WHERE santri_id = $1 OR santri_id IN (SELECT id FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2))
-			ORDER BY created_at DESC LIMIT 300
-		`, santriID, username)
+			ORDER BY created_at DESC LIMIT $3
+		`, santriID, username, penLimit)
 		penList := make([]models.PenilaianRecord, 0)
 		if penRows != nil {
 			defer penRows.Close()
@@ -158,14 +183,16 @@ func GetData(c *fiber.Ctx) error {
 		}
 
 		return c.JSON(fiber.Map{
-			"success":       true,
-			"santri":        santriList,
-			"users":         []models.UserProfile{},
-			"classes":       []models.ClassInfo{},
-			"guruList":      []models.GuruMonitoring{},
-			"absensiList":   absList,
-			"penilaianList": penList,
-			"settings":      settingsMap,
+			"success":        true,
+			"santri":         santriList,
+			"users":          []models.UserProfile{},
+			"classes":        []models.ClassInfo{},
+			"guruList":       []models.GuruMonitoring{},
+			"absensiList":    absList,
+			"absensiTotal":   absTotal,
+			"penilaianList":  penList,
+			"penilaianTotal": penTotal,
+			"settings":       settingsMap,
 		})
 	}
 
@@ -177,7 +204,6 @@ func GetData(c *fiber.Ctx) error {
 			COALESCE(total_hadir, 0), COALESCE(total_alpa, 0),
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
-			COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
 			COALESCE(current_health_status, 'Sehat'),
 			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
 		FROM santri ORDER BY name ASC
@@ -196,7 +222,7 @@ func GetData(c *fiber.Ctx) error {
 			&s.WaliName, &s.WaliPhone, &s.TotalHadir, &s.TotalAlpa,
 			&s.MusyrifID, &s.MusyrifName, &s.MusyrifPhone,
 			&s.RiwayatAlergi, &s.RiwayatPenyakit,
-			&s.DailyPocketLimit, &s.PocketBalance, &s.CurrentHealthStatus,
+			&s.CurrentHealthStatus,
 			&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
 		); err == nil {
 			santriList = append(santriList, s)
@@ -260,19 +286,36 @@ func GetData(c *fiber.Ctx) error {
 		}
 	}
 
+	todayWIB := utils.FormatWIBDate(utils.NowWIB())
 	guruRows, _ := pool.Query(ctx, `
-		SELECT 
-			COALESCE(u.id, gm.id), u.name, u.gender,
-			COALESCE(gm.assigned_class, u.assigned_class, '1A'),
-			COALESCE(gm.asrama, CASE WHEN u.gender = 'Putri' THEN 'Asrama Khadijah' ELSE 'Asrama Salman Al-Farisi' END),
-			COALESCE(gm.last_login, 'Aktif'),
-			COALESCE(gm.report_count_today, 0),
-			COALESCE(gm.status, 'Belum Lapor')
-		FROM users u
-		LEFT JOIN guru_monitoring gm ON (gm.name = u.name OR gm.id = u.id OR gm.id = 'guru-' || u.id)
-		WHERE u.role IN ('GURU', 'PENGASUHAN') AND u.is_active = true
-		ORDER BY u.name ASC
-	`)
+		SELECT id, name, gender, assigned_class, asrama, last_login, report_count_today, status
+		FROM (
+			SELECT DISTINCT ON (u.id)
+				u.id,
+				u.name,
+				u.gender,
+				COALESCE(NULLIF(u.assigned_class, ''), gm.assigned_class, '1A') AS assigned_class,
+				COALESCE(NULLIF(gm.asrama, ''), CASE WHEN u.gender = 'Putri' THEN 'Asrama Khadijah' ELSE 'Asrama Salman Al-Farisi' END) AS asrama,
+				COALESCE(gm.last_login, 'Aktif') AS last_login,
+				COALESCE(act.cnt, 0) AS report_count_today,
+				CASE
+					WHEN COALESCE(act.cnt, 0) > 0 THEN 'Sudah Lapor'
+					WHEN COALESCE(gm.status, '') = 'Laporan Nihil' THEN 'Laporan Nihil'
+					ELSE 'Belum Lapor'
+				END AS status
+			FROM users u
+			LEFT JOIN guru_monitoring gm ON (gm.id = u.id OR gm.id = 'guru-' || u.id OR LOWER(gm.name) = LOWER(u.name))
+			LEFT JOIN LATERAL (
+				SELECT (
+					(SELECT COUNT(*)::int FROM absensi a WHERE a.date = $1 AND (a.guru_id = u.id OR LOWER(a.guru_name) = LOWER(u.name))) +
+					(SELECT COUNT(*)::int FROM penilaian p WHERE p.date_key = $1 AND (p.guru_id = u.id OR LOWER(p.guru_name) = LOWER(u.name)))
+				) AS cnt
+			) act ON true
+			WHERE u.role IN ('GURU', 'PENGASUHAN') AND u.is_active = true
+			ORDER BY u.id, CASE WHEN gm.id = u.id THEN 0 ELSE 1 END
+		) t
+		ORDER BY t.name ASC
+	`, todayWIB)
 	guruList := make([]models.GuruMonitoring, 0)
 	if guruRows != nil {
 		defer guruRows.Close()
@@ -287,13 +330,17 @@ func GetData(c *fiber.Ctx) error {
 		}
 	}
 
+	var absTotal, penTotal int
+	_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM absensi").Scan(&absTotal)
+	_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM penilaian").Scan(&penTotal)
+
 	absRows, _ := pool.Query(ctx, `
 		SELECT 
 			id, santri_id, santri_name, santri_class, gender, guru_id,
 			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
 			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
-		FROM absensi ORDER BY created_at DESC LIMIT 2000
-	`)
+		FROM absensi ORDER BY created_at DESC LIMIT $1
+	`, absLimit)
 	absList := make([]models.AbsensiRecord, 0)
 	if absRows != nil {
 		defer absRows.Close()
@@ -319,8 +366,8 @@ func GetData(c *fiber.Ctx) error {
 			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
 			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
 			sanggahan_decision, sanggahan_decision_by, sanggahan_notes
-		FROM penilaian ORDER BY created_at DESC LIMIT 300
-	`)
+		FROM penilaian ORDER BY created_at DESC LIMIT $1
+	`, penLimit)
 	penList := make([]models.PenilaianRecord, 0)
 	if penRows != nil {
 		defer penRows.Close()
@@ -420,17 +467,207 @@ func GetData(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{
-		"success":       true,
-		"santri":        santriList,
-		"users":         userList,
-		"classes":       classList,
-		"classList":     classList,
-		"kelasList":     kelasListStrings,
-		"guruList":      guruList,
-		"absensiList":   absList,
-		"penilaianList": penList,
-		"categories":    categoriesList,
-		"settings":      settingsMap,
+		"success":        true,
+		"santri":         santriList,
+		"users":          userList,
+		"classes":        classList,
+		"classList":      classList,
+		"kelasList":      kelasListStrings,
+		"guruList":       guruList,
+		"absensiList":    absList,
+		"absensiTotal":   absTotal,
+		"penilaianList":  penList,
+		"penilaianTotal": penTotal,
+		"categories":     categoriesList,
+		"settings":       settingsMap,
+	})
+}
+
+func GetRekapSummary(c *fiber.Ctx) error {
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	month := strings.TrimSpace(c.Query("month"))
+	if month == "" {
+		month = utils.NowWIB().Format("2006-01")
+	}
+	gender := strings.TrimSpace(c.Query("gender"))
+	if gender == "" {
+		gender = "ALL"
+	}
+	days := 7
+	if d, err := strconv.Atoi(c.Query("days", "7")); err == nil && d == 30 {
+		days = 30
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	classQuery := `
+		SELECT
+			c.id, c.name, COALESCE(c.gender, 'Putra'),
+			COUNT(a.id)::int AS total,
+			COUNT(a.id) FILTER (WHERE a.status = 'Hadir')::int AS hadir,
+			COUNT(a.id) FILTER (WHERE a.status = 'Alpa')::int AS alpa,
+			COUNT(a.id) FILTER (WHERE a.status IN ('Izin', 'Sakit'))::int AS izin,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Tahajjud' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Tahajjud'), 0)), 0)::int,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Subuh' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Subuh'), 0)), 0)::int,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Dhuha' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Dhuha'), 0)), 0)::int,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Dzuhur' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Dzuhur'), 0)), 0)::int,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Ashar' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Ashar'), 0)), 0)::int,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Maghrib' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Maghrib'), 0)), 0)::int,
+			COALESCE(ROUND(100.0 * COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Isya' AND a.status = 'Hadir') / NULLIF(COUNT(a.id) FILTER (WHERE COALESCE(a.waktu_sholat, 'Subuh') = 'Isya'), 0)), 0)::int
+		FROM classes c
+		LEFT JOIN absensi a ON UPPER(a.santri_class) = UPPER(c.name) AND a.date LIKE $1
+		WHERE ($2 = 'ALL' OR COALESCE(c.gender, 'Putra') = $2)
+		GROUP BY c.id, c.name, c.gender
+		ORDER BY c.name ASC
+	`
+	type classRecapRow struct {
+		ClassID     string         `json:"classId"`
+		ClassName   string         `json:"className"`
+		Gender      string         `json:"gender"`
+		Total       int            `json:"total"`
+		Hadir       int            `json:"hadir"`
+		Alpa        int            `json:"alpa"`
+		Izin        int            `json:"izin"`
+		Rate        int            `json:"rate"`
+		PrayerRates map[string]int `json:"prayerRates"`
+	}
+	classRecaps := make([]classRecapRow, 0)
+	if cRows, err := pool.Query(ctx, classQuery, month+"%", gender); err == nil {
+		defer cRows.Close()
+		for cRows.Next() {
+			var id, name, g string
+			var total, hadir, alpa, izin int
+			var pTahajjud, pSubuh, pDhuha, pDzuhur, pAshar, pMaghrib, pIsya int
+			if err := cRows.Scan(&id, &name, &g, &total, &hadir, &alpa, &izin,
+				&pTahajjud, &pSubuh, &pDhuha, &pDzuhur, &pAshar, &pMaghrib, &pIsya); err == nil {
+				rate := 0
+				if total > 0 {
+					rate = (hadir*100 + total/2) / total
+				}
+				classRecaps = append(classRecaps, classRecapRow{
+					ClassID:   id,
+					ClassName: name,
+					Gender:    g,
+					Total:     total,
+					Hadir:     hadir,
+					Alpa:      alpa,
+					Izin:      izin,
+					Rate:      rate,
+					PrayerRates: map[string]int{
+						"Tahajjud": pTahajjud,
+						"Subuh":    pSubuh,
+						"Dhuha":    pDhuha,
+						"Dzuhur":   pDzuhur,
+						"Ashar":    pAshar,
+						"Maghrib":  pMaghrib,
+						"Isya":     pIsya,
+					},
+				})
+			}
+		}
+	}
+
+	type alpaAttentionRow struct {
+		SantriID  string `json:"santriId"`
+		Name      string `json:"name"`
+		Class     string `json:"class"`
+		Gender    string `json:"gender"`
+		AlpaCount int    `json:"alpaCount"`
+	}
+	alpaList := make([]alpaAttentionRow, 0)
+	if aRows, err := pool.Query(ctx, `
+		SELECT santri_id, MAX(santri_name), MAX(santri_class), MAX(gender), COUNT(*)::int AS alpa_count
+		FROM absensi
+		WHERE date LIKE $1 AND status = 'Alpa' AND ($2 = 'ALL' OR gender = $2)
+		GROUP BY santri_id
+		ORDER BY alpa_count DESC, MAX(santri_name) ASC
+	`, month+"%", gender); err == nil {
+		defer aRows.Close()
+		for aRows.Next() {
+			var r alpaAttentionRow
+			if err := aRows.Scan(&r.SantriID, &r.Name, &r.Class, &r.Gender, &r.AlpaCount); err == nil {
+				alpaList = append(alpaList, r)
+			}
+		}
+	}
+
+	cutoffDate := utils.FormatWIBDate(utils.NowWIB().AddDate(0, 0, -days))
+	cutoffTime := utils.NowWIB().Add(-time.Duration(days) * 24 * time.Hour)
+	type guruStatRow struct {
+		ID           string `json:"id"`
+		Name         string `json:"name"`
+		SholatCount  int    `json:"sholatCount"`
+		AdabCount    int    `json:"adabCount"`
+		TotalReports int    `json:"totalReports"`
+	}
+	guruStats := make([]guruStatRow, 0)
+	if gRows, err := pool.Query(ctx, `
+		SELECT
+			u.id,
+			u.name,
+			(
+				SELECT COUNT(*)::int FROM absensi a
+				WHERE a.date >= $1 AND (a.guru_id = u.id OR a.guru_id = 'guru-' || u.id OR LOWER(a.guru_name) = LOWER(u.name))
+			) AS sholat_cnt,
+			(
+				SELECT COUNT(*)::int FROM penilaian p
+				WHERE p.created_at >= $2 AND (p.guru_id = u.id OR p.guru_id = 'guru-' || u.id OR LOWER(p.guru_name) = LOWER(u.name))
+			) AS adab_cnt
+		FROM users u
+		WHERE u.role IN ('GURU', 'PENGASUHAN') AND u.is_active = true
+		ORDER BY u.name ASC
+	`, cutoffDate, cutoffTime); err == nil {
+		defer gRows.Close()
+		for gRows.Next() {
+			var gs guruStatRow
+			if err := gRows.Scan(&gs.ID, &gs.Name, &gs.SholatCount, &gs.AdabCount); err == nil {
+				gs.TotalReports = gs.SholatCount + gs.AdabCount
+				guruStats = append(guruStats, gs)
+			}
+		}
+	}
+
+	type santriTotalRow struct {
+		TotalHadir   int `json:"totalHadir"`
+		TotalAlpa    int `json:"totalAlpa"`
+		TotalIzin    int `json:"totalIzin"`
+		TotalAbsensi int `json:"totalAbsensi"`
+	}
+	santriTotals := make(map[string]santriTotalRow)
+	if sRows, err := pool.Query(ctx, `
+		SELECT
+			santri_id,
+			COUNT(*) FILTER (WHERE status = 'Hadir')::int,
+			COUNT(*) FILTER (WHERE status = 'Alpa')::int,
+			COUNT(*) FILTER (WHERE status IN ('Izin', 'Sakit'))::int,
+			COUNT(*)::int
+		FROM absensi
+		GROUP BY santri_id
+	`); err == nil {
+		defer sRows.Close()
+		for sRows.Next() {
+			var sID string
+			var st santriTotalRow
+			if err := sRows.Scan(&sID, &st.TotalHadir, &st.TotalAlpa, &st.TotalIzin, &st.TotalAbsensi); err == nil {
+				santriTotals[sID] = st
+			}
+		}
+	}
+
+	return c.JSON(fiber.Map{
+		"success":               true,
+		"month":                 month,
+		"days":                  days,
+		"classRecap":            classRecaps,
+		"santriAlpaAttention":   alpaList,
+		"guruStats":             guruStats,
+		"santriAttendanceTotals": santriTotals,
+		"generatedAt":           fmt.Sprintf("%s WIB", utils.FormatWIBDateTime(utils.NowWIB())),
 	})
 }
 

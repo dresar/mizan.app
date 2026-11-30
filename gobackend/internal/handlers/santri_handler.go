@@ -33,7 +33,6 @@ func GetSantri(c *fiber.Ctx) error {
 			COALESCE(total_hadir, 0), COALESCE(total_alpa, 0),
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
-			COALESCE(daily_pocket_limit, 25000), COALESCE(pocket_balance, 0),
 			COALESCE(current_health_status, 'Sehat'),
 			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
 		FROM santri
@@ -80,7 +79,7 @@ func GetSantri(c *fiber.Ctx) error {
 			&s.WaliName, &s.WaliPhone, &s.TotalHadir, &s.TotalAlpa,
 			&s.MusyrifID, &s.MusyrifName, &s.MusyrifPhone,
 			&s.RiwayatAlergi, &s.RiwayatPenyakit,
-			&s.DailyPocketLimit, &s.PocketBalance, &s.CurrentHealthStatus,
+			&s.CurrentHealthStatus,
 			&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
 		); err == nil {
 			list = append(list, s)
@@ -217,17 +216,15 @@ func UpdateSantri(c *fiber.Ctx) error {
 			musyrif_phone = COALESCE(NULLIF($12, ''), musyrif_phone),
 			riwayat_alergi = COALESCE(NULLIF($13, ''), riwayat_alergi),
 			riwayat_penyakit = COALESCE(NULLIF($14, ''), riwayat_penyakit),
-			daily_pocket_limit = CASE WHEN $15 > 0 THEN $15 ELSE daily_pocket_limit END,
-			pocket_balance = CASE WHEN $16 >= 0 THEN $16 ELSE pocket_balance END,
-			current_health_status = COALESCE(NULLIF($17, ''), current_health_status),
-			avatar_url = COALESCE(NULLIF($18, ''), avatar_url),
-			nis = COALESCE(NULLIF($19, ''), nis),
-			base_score = CASE WHEN $20 > 0 THEN $20 ELSE base_score END,
+			current_health_status = COALESCE(NULLIF($15, ''), current_health_status),
+			avatar_url = COALESCE(NULLIF($16, ''), avatar_url),
+			nis = COALESCE(NULLIF($17, ''), nis),
+			base_score = CASE WHEN $18 > 0 THEN $18 ELSE base_score END,
 			updated_at = NOW()
-		WHERE id = $21
+		WHERE id = $19
 	`, s.Name, s.Gender, s.Class, s.Asrama, s.Kamar, s.CurrentScore, s.Status, s.WaliName, s.WaliPhone,
 		s.MusyrifID, s.MusyrifName, s.MusyrifPhone, s.RiwayatAlergi, s.RiwayatPenyakit,
-		s.DailyPocketLimit, s.PocketBalance, s.CurrentHealthStatus, s.AvatarURL, s.NIS, s.BaseScore, s.ID)
+		s.CurrentHealthStatus, s.AvatarURL, s.NIS, s.BaseScore, s.ID)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}

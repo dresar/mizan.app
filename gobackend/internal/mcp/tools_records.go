@@ -12,6 +12,7 @@ import (
 
 	"gobackend/internal/database"
 	"gobackend/internal/models"
+	"gobackend/internal/utils"
 )
 
 func (th *ToolHandlers) HandleListAbsensi(ctx context.Context, req *mcp.CallToolRequest, in ListAbsensiInput) (*mcp.CallToolResult, []models.AbsensiRecord, error) {
@@ -56,7 +57,7 @@ func (th *ToolHandlers) HandleListAbsensi(ctx context.Context, req *mcp.CallTool
 		SELECT 
 			id, santri_id, santri_name, santri_class, gender, guru_id,
 			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
-			notes, to_char(created_at, 'HH24:MI WIB')
+			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 		FROM absensi
 		%s
 		ORDER BY created_at DESC
@@ -91,56 +92,102 @@ func (th *ToolHandlers) HandleRecordAbsensi(ctx context.Context, req *mcp.CallTo
 		return nil, nil, fmt.Errorf("database belum terhubung")
 	}
 
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("gagal memulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var santriName, santriClass, santriGender string
-	err := pool.QueryRow(ctx, `
-		SELECT name, class, gender FROM santri WHERE id = $1
-	`, in.SantriID).Scan(&santriName, &santriClass, &santriGender)
+	var curScore float64
+	err = tx.QueryRow(ctx, `
+		SELECT name, class, gender, current_score FROM santri WHERE id = $1 FOR UPDATE
+	`, in.SantriID).Scan(&santriName, &santriClass, &santriGender, &curScore)
 	if err != nil {
 		return nil, nil, fmt.Errorf("santri ID %s tidak ditemukan", in.SantriID)
 	}
 
-	recordID := fmt.Sprintf("abs-%s-%d", in.SantriID, time.Now().UnixNano())
-	guruName := in.GuruName
+	guruName := strings.TrimSpace(in.GuruName)
 	if guruName == "" {
 		guruName = "MCP-Agent"
 	}
-
-	var scoreImpact float64 = 0.0
-	switch strings.ToLower(in.Status) {
-	case "hadir":
-		scoreImpact = 0.1
-	case "alpa":
-		scoreImpact = -0.5
-	case "sakit", "izin":
-		scoreImpact = 0.0
+	waktu := strings.TrimSpace(in.WaktuSholat)
+	if waktu == "" {
+		waktu = "Subuh"
+	}
+	tgl := strings.TrimSpace(in.Date)
+	if tgl == "" {
+		tgl = utils.FormatWIBDate(utils.NowWIB())
 	}
 
-	_, err = pool.Exec(ctx, `
-		INSERT INTO absensi (
-			id, santri_id, santri_name, santri_class, gender,
-			guru_id, guru_name, waktu_sholat, date, status,
-			score_impact, notes, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
-	`, recordID, in.SantriID, santriName, santriClass, santriGender, "mcp-agent", guruName, in.WaktuSholat, in.Date, in.Status, scoreImpact, in.Notes)
+	sm := utils.LoadGeneralSettings(ctx, tx)
+	scoreImpact := utils.AbsensiScoreFromSettings(sm, in.Status)
+	maxScore := utils.MaxScoreFromSettings(sm)
+	newHadir, newAlpa := utils.AbsensiStatusFlags(in.Status)
+
+	var existingID, existingStatus string
+	var existingImpact float64
+	errExist := tx.QueryRow(ctx, `
+		SELECT id, status, COALESCE(score_impact, 0)
+		FROM absensi
+		WHERE santri_id = $1 AND date = $2 AND waktu_sholat = $3
+		ORDER BY created_at DESC LIMIT 1 FOR UPDATE
+	`, in.SantriID, tgl, waktu).Scan(&existingID, &existingStatus, &existingImpact)
+
+	recordID := existingID
+	scoreDelta := scoreImpact
+	hadirDelta, alpaDelta := newHadir, newAlpa
+
+	if errExist == nil && existingID != "" {
+		oldHadir, oldAlpa := utils.AbsensiStatusFlags(existingStatus)
+		scoreDelta = scoreImpact - existingImpact
+		hadirDelta = newHadir - oldHadir
+		alpaDelta = newAlpa - oldAlpa
+		_, err = tx.Exec(ctx, `
+			UPDATE absensi SET
+				guru_id = $1, guru_name = $2, status = $3, score_impact = $4, notes = $5
+			WHERE id = $6
+		`, "mcp-agent", guruName, in.Status, scoreImpact, in.Notes, existingID)
+	} else {
+		recordID = fmt.Sprintf("abs-%s-%d", in.SantriID, time.Now().UnixNano())
+		_, err = tx.Exec(ctx, `
+			INSERT INTO absensi (
+				id, santri_id, santri_name, santri_class, gender,
+				guru_id, guru_name, waktu_sholat, date, status,
+				score_impact, notes, created_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
+		`, recordID, in.SantriID, santriName, santriClass, santriGender, "mcp-agent", guruName, waktu, tgl, in.Status, scoreImpact, in.Notes)
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("gagal menyimpan absensi: %w", err)
 	}
 
-	if strings.ToLower(in.Status) == "hadir" {
-		_, _ = pool.Exec(ctx, `UPDATE santri SET total_hadir = total_hadir + 1 WHERE id = $1`, in.SantriID)
-	} else if strings.ToLower(in.Status) == "alpa" {
-		_, _ = pool.Exec(ctx, `UPDATE santri SET total_alpa = total_alpa + 1, current_score = GREATEST(0, current_score - 0.5) WHERE id = $1`, in.SantriID)
+	newScore := utils.ClampScore(curScore+scoreDelta, maxScore)
+	if _, err := tx.Exec(ctx, `
+		UPDATE santri SET
+			current_score = $1,
+			total_hadir = GREATEST(0, COALESCE(total_hadir, 0) + $2),
+			total_alpa = GREATEST(0, COALESCE(total_alpa, 0) + $3)
+		WHERE id = $4
+	`, newScore, hadirDelta, alpaDelta, in.SantriID); err != nil {
+		return nil, nil, fmt.Errorf("gagal memperbarui skor santri: %w", err)
+	}
+
+	utils.SyncGuruMonitoring(ctx, tx, "mcp-agent", guruName)
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, nil, fmt.Errorf("gagal commit absensi: %w", err)
 	}
 
 	if th.hub != nil {
 		event := map[string]any{
-			"channel": "absensi",
+			"channel": "absensi:sholat",
 			"action":  "created",
 			"data": map[string]any{
 				"id":          recordID,
 				"santriId":    in.SantriID,
 				"santriName":  santriName,
-				"waktuSholat": in.WaktuSholat,
+				"waktuSholat": waktu,
 				"status":      in.Status,
 			},
 			"timestamp": time.Now().Format(time.RFC3339),
@@ -150,11 +197,12 @@ func (th *ToolHandlers) HandleRecordAbsensi(ctx context.Context, req *mcp.CallTo
 	}
 
 	return nil, map[string]any{
-		"success":  true,
-		"recordId": recordID,
-		"santri":   santriName,
-		"sholat":   in.WaktuSholat,
-		"status":   in.Status,
+		"success":     true,
+		"recordId":    recordID,
+		"santri":      santriName,
+		"sholat":      waktu,
+		"status":      in.Status,
+		"scoreImpact": scoreImpact,
 	}, nil
 }
 
@@ -174,19 +222,19 @@ func (th *ToolHandlers) HandleListPenilaian(ctx context.Context, req *mcp.CallTo
 	argIndex := 1
 
 	if in.SantriID != "" {
-		conditions = append(conditions, fmt.Sprintf("santri_id = $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("p.santri_id = $%d", argIndex))
 		args = append(args, in.SantriID)
 		argIndex++
 	}
 
 	if in.Type != "" {
-		conditions = append(conditions, fmt.Sprintf("UPPER(type) = UPPER($%d)", argIndex))
+		conditions = append(conditions, fmt.Sprintf("UPPER(p.type) = UPPER($%d)", argIndex))
 		args = append(args, in.Type)
 		argIndex++
 	}
 
 	if in.CategoryName != "" {
-		conditions = append(conditions, fmt.Sprintf("LOWER(category_name) = LOWER($%d)", argIndex))
+		conditions = append(conditions, fmt.Sprintf("LOWER(p.category) = LOWER($%d)", argIndex))
 		args = append(args, in.CategoryName)
 		argIndex++
 	}
@@ -198,12 +246,14 @@ func (th *ToolHandlers) HandleListPenilaian(ctx context.Context, req *mcp.CallTo
 
 	query := fmt.Sprintf(`
 		SELECT 
-			id, santri_id, santri_name, santri_class, gender,
-			guru_id, guru_name, type, category_name, unsur_name,
-			indicator_text, tingkat, score, notes, created_at, date_key
-		FROM penilaian
+			p.id, p.santri_id, p.santri_name, p.santri_class, COALESCE(s.gender, ''),
+			p.guru_id, p.guru_name, p.type, COALESCE(p.category, ''), p.unsur_name,
+			p.indicator_text, p.tingkat, p.score, p.notes,
+			to_char(p.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), p.date_key
+		FROM penilaian p
+		LEFT JOIN santri s ON s.id = p.santri_id
 		%s
-		ORDER BY created_at DESC
+		ORDER BY p.created_at DESC
 		LIMIT $%d
 	`, whereClause, argIndex)
 	args = append(args, limit)
@@ -235,46 +285,61 @@ func (th *ToolHandlers) HandleRecordPenilaian(ctx context.Context, req *mcp.Call
 		return nil, nil, fmt.Errorf("database belum terhubung")
 	}
 
-	var santriName, santriClass, santriGender string
-	err := pool.QueryRow(ctx, `
-		SELECT name, class, gender FROM santri WHERE id = $1
-	`, in.SantriID).Scan(&santriName, &santriClass, &santriGender)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("gagal memulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var santriName, santriClass, santriGender, santriAsrama string
+	var curScore float64
+	err = tx.QueryRow(ctx, `
+		SELECT name, class, gender, COALESCE(NULLIF(asrama, ''), 'Asrama Kampus Mahato'), current_score
+		FROM santri WHERE id = $1 FOR UPDATE
+	`, in.SantriID).Scan(&santriName, &santriClass, &santriGender, &santriAsrama, &curScore)
 	if err != nil {
 		return nil, nil, fmt.Errorf("santri ID %s tidak ditemukan", in.SantriID)
 	}
 
 	recordID := fmt.Sprintf("pen-%s-%d", in.SantriID, time.Now().UnixNano())
-	guruName := in.GuruName
+	guruName := strings.TrimSpace(in.GuruName)
 	if guruName == "" {
 		guruName = "MCP-Agent"
 	}
 
-	dateKey := time.Now().Format("2006-01-02")
+	dateKey := utils.FormatWIBDate(utils.NowWIB())
 	scoreDelta := in.Score
 	if strings.ToUpper(in.Type) == "SAYYIAH" && scoreDelta > 0 {
 		scoreDelta = -scoreDelta
 	}
 
-	_, err = pool.Exec(ctx, `
+	maxScore := utils.MaxScoreFromSettings(utils.LoadGeneralSettings(ctx, tx))
+	newScore := utils.ClampScore(curScore+scoreDelta, maxScore)
+
+	_, err = tx.Exec(ctx, `
 		INSERT INTO penilaian (
-			id, santri_id, santri_name, santri_class, gender,
-			guru_id, guru_name, type, category_name, unsur_name,
+			id, santri_id, santri_name, santri_class, santri_asrama,
+			guru_id, guru_name, type, category, unsur_name,
 			indicator_text, tingkat, score, notes, created_at, date_key
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), $15)
-	`, recordID, in.SantriID, santriName, santriClass, santriGender, "mcp-agent", guruName, strings.ToUpper(in.Type), in.CategoryName, in.UnsurName, in.IndicatorText, "MCP", scoreDelta, in.Notes, dateKey)
+	`, recordID, in.SantriID, santriName, santriClass, santriAsrama, "mcp-agent", guruName, strings.ToUpper(in.Type), in.CategoryName, in.UnsurName, in.IndicatorText, "MCP", scoreDelta, in.Notes, dateKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("gagal menyimpan penilaian: %w", err)
 	}
 
-	_, _ = pool.Exec(ctx, `
-		UPDATE santri 
-		SET current_score = GREATEST(0, LEAST(100, current_score + $1))
-		WHERE id = $2
-	`, scoreDelta, in.SantriID)
+	if _, err := tx.Exec(ctx, `UPDATE santri SET current_score = $1 WHERE id = $2`, newScore, in.SantriID); err != nil {
+		return nil, nil, fmt.Errorf("gagal memperbarui skor santri: %w", err)
+	}
+
+	utils.SyncGuruMonitoring(ctx, tx, "mcp-agent", guruName)
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, nil, fmt.Errorf("gagal commit penilaian: %w", err)
+	}
 
 	if th.hub != nil {
 		event := map[string]any{
-			"channel": "penilaian",
+			"channel": "penilaian:sikap",
 			"action":  "created",
 			"data": map[string]any{
 				"id":         recordID,
@@ -282,6 +347,7 @@ func (th *ToolHandlers) HandleRecordPenilaian(ctx context.Context, req *mcp.Call
 				"santriName": santriName,
 				"type":       in.Type,
 				"score":      scoreDelta,
+				"newScore":   newScore,
 			},
 			"timestamp": time.Now().Format(time.RFC3339),
 		}
@@ -293,8 +359,10 @@ func (th *ToolHandlers) HandleRecordPenilaian(ctx context.Context, req *mcp.Call
 		"success":  true,
 		"recordId": recordID,
 		"santri":   santriName,
+		"gender":   santriGender,
 		"type":     in.Type,
 		"score":    scoreDelta,
+		"newScore": newScore,
 	}, nil
 }
 
@@ -335,7 +403,9 @@ func (th *ToolHandlers) HandleListFeedback(ctx context.Context, req *mcp.CallToo
 			id, type, category, title, description,
 			COALESCE(page_url, ''), COALESCE(user_id, ''),
 			COALESCE(user_name, ''), COALESCE(user_role, ''),
-			status, COALESCE(admin_notes, ''), created_at, updated_at
+			status, COALESCE(admin_notes, ''),
+			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
+			to_char(updated_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS')
 		FROM feedbacks
 		%s
 		ORDER BY created_at DESC

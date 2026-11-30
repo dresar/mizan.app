@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
 import {
   Role,
   UserProfile,
@@ -30,7 +30,8 @@ import {
   CatatanMusyrif,
   KeaktifanRecord,
   NilaiMateriConfigItem,
-  NilaiMateriRecord
+  NilaiMateriRecord,
+  DEFAULT_NILAI_MATERI_CONFIG
 } from "./mock-data";
 import { formatWIBDate, formatWIBDateTime, getWIBDate, getWIBTime } from "./date-utils";
 import { setGlobalActiveSemester, setGlobalRaporOfficials, setGlobalNilaiMateriList, setGlobalAppSettings } from "./pdf-generator";
@@ -180,6 +181,7 @@ interface MizanContextType {
     items: Array<{ materi: string; subMateri: string; nilai: number; catatan?: string }>;
   }) => Promise<{ success: boolean; message: string }>;
   deleteNilaiMateri: (id: string) => Promise<{ success: boolean; message: string }>;
+  getAuthHeaders: (withJson?: boolean) => Record<string, string>;
 }
 
 const MizanContext = createContext<MizanContextType | undefined>(undefined);
@@ -226,7 +228,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const [sambanganList, setSambanganList] = useState<SambanganRecord[]>([]);
   const [catatanMusyrifList, setCatatanMusyrifList] = useState<CatatanMusyrif[]>([]);
   const [keaktifanList, setKeaktifanList] = useState<KeaktifanRecord[]>([]);
-  const [nilaiMateriConfig, setNilaiMateriConfig] = useState<NilaiMateriConfigItem[]>([]);
+  const [nilaiMateriConfig, setNilaiMateriConfig] = useState<NilaiMateriConfigItem[]>(DEFAULT_NILAI_MATERI_CONFIG);
   const [nilaiMateriList, setNilaiMateriList] = useState<NilaiMateriRecord[]>([]);
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
@@ -387,7 +389,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const getAuthHeaders = (withJson = false): Record<string, string> => {
+  const getAuthHeaders = useCallback((withJson = false): Record<string, string> => {
     const headers: Record<string, string> = {};
     if (withJson) {
       headers["Content-Type"] = "application/json";
@@ -403,7 +405,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
     }
     return headers;
-  };
+  }, []);
 
   const refreshData = async () => {
     try {
@@ -2135,6 +2137,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         updateNilaiMateriConfig,
         saveNilaiMateriBatch,
         deleteNilaiMateri,
+        getAuthHeaders,
         theme,
         resolvedTheme,
         setTheme,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import {
@@ -20,6 +20,7 @@ import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { WaktuSholat } from "@/lib/mock-data";
+import { getWIBDate } from "@/lib/date-utils";
 
 const ALL_PRAYERS: WaktuSholat[] = [
   "Tahajjud",
@@ -32,12 +33,47 @@ const ALL_PRAYERS: WaktuSholat[] = [
 ];
 
 export default function AdminAbsensiRekapPage() {
-  const { absensiList, santriList, classList, showToast } = useMizan();
+  const { absensiList, santriList, classList, showToast, getAuthHeaders } = useMizan();
 
   const [selectedGender, setSelectedGender] = useState<"ALL" | "Putra" | "Putri">("ALL");
-  const [selectedMonth, setSelectedMonth] = useState<string>("2026-11");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getWIBDate().slice(0, 7));
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeView, setActiveView] = useState<"KELAS" | "SANTRI_PERHATIAN">("KELAS");
+  const [serverSummary, setServerSummary] = useState<{
+    classRecap: Array<{
+      classId: string;
+      className: string;
+      gender: "Putra" | "Putri";
+      total: number;
+      hadir: number;
+      alpa: number;
+      izin: number;
+      rate: number;
+      prayerRates: Record<WaktuSholat, number>;
+    }>;
+    santriAlpaAttention: Array<{ santriId: string; name: string; class: string; gender: string; alpaCount: number }>;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/rekap/summary?month=${encodeURIComponent(selectedMonth)}&gender=${encodeURIComponent(selectedGender)}`, {
+      headers: getAuthHeaders(),
+      credentials: "include"
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && Array.isArray(data.classRecap)) {
+          setServerSummary({
+            classRecap: data.classRecap,
+            santriAlpaAttention: Array.isArray(data.santriAlpaAttention) ? data.santriAlpaAttention : []
+          });
+        }
+      })
+      .catch(() => void 0);
+    return () => {
+      active = false;
+    };
+  }, [selectedMonth, selectedGender, getAuthHeaders]);
 
   const filteredAbsensi = useMemo(() => {
     return absensiList.filter((a) => {
@@ -56,6 +92,28 @@ export default function AdminAbsensiRekapPage() {
   }, [classList, selectedGender]);
 
   const classRecap = useMemo(() => {
+    if (serverSummary && serverSummary.classRecap.length > 0) {
+      return serverSummary.classRecap.map((sc) => {
+        const cls = classesToAnalyze.find((c) => c.name.toUpperCase() === sc.className.toUpperCase()) || {
+          id: sc.classId,
+          name: sc.className,
+          gender: sc.gender,
+          waliKelas: "-",
+          guruId: "",
+          studentCount: 0,
+          avgScore: 70
+        };
+        return {
+          class: cls,
+          total: sc.total,
+          hadir: sc.hadir,
+          alpa: sc.alpa,
+          izin: sc.izin,
+          rate: sc.rate,
+          prayerRates: sc.prayerRates
+        };
+      });
+    }
     return classesToAnalyze.map((cls) => {
       const records = filteredAbsensi.filter((a) => a.santriClass === cls.name);
       const total = records.length;
@@ -90,7 +148,7 @@ export default function AdminAbsensiRekapPage() {
         prayerRates
       };
     });
-  }, [classesToAnalyze, filteredAbsensi]);
+  }, [serverSummary, classesToAnalyze, filteredAbsensi]);
 
   const topClasses = useMemo(() => {
     const active = classRecap.filter((c) => c.total > 0);
@@ -98,6 +156,9 @@ export default function AdminAbsensiRekapPage() {
   }, [classRecap]);
 
   const santriAlpaAttention = useMemo(() => {
+    if (serverSummary) {
+      return serverSummary.santriAlpaAttention;
+    }
     const map = new Map<string, { santriId: string; name: string; class: string; gender: string; alpaCount: number }>();
 
     filteredAbsensi
@@ -119,12 +180,12 @@ export default function AdminAbsensiRekapPage() {
 
     const list = Array.from(map.values());
     return list.sort((a, b) => b.alpaCount - a.alpaCount);
-  }, [filteredAbsensi]);
+  }, [serverSummary, filteredAbsensi]);
 
   const overallStats = useMemo(() => {
-    const total = filteredAbsensi.length;
-    const hadir = filteredAbsensi.filter((a) => a.status === "Hadir").length;
-    const alpa = filteredAbsensi.filter((a) => a.status === "Alpa").length;
+    const total = classRecap.reduce((acc, c) => acc + c.total, 0);
+    const hadir = classRecap.reduce((acc, c) => acc + c.hadir, 0);
+    const alpa = classRecap.reduce((acc, c) => acc + c.alpa, 0);
     const rate = total > 0 ? Math.round((hadir / total) * 100) : 0;
     return {
       total,
@@ -133,7 +194,7 @@ export default function AdminAbsensiRekapPage() {
       rate,
       bestClass: topClasses[0]?.class.name || "-"
     };
-  }, [filteredAbsensi, topClasses]);
+  }, [classRecap, topClasses]);
 
   const handleExportExcel = () => {
     const rows = classRecap.map((c) => ({

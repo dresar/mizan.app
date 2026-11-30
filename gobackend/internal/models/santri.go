@@ -22,8 +22,6 @@ type Santri struct {
 	MusyrifPhone        string  `json:"musyrifPhone,omitempty"`
 	RiwayatAlergi       string  `json:"riwayatAlergi,omitempty"`
 	RiwayatPenyakit     string  `json:"riwayatPenyakit,omitempty"`
-	DailyPocketLimit    float64 `json:"dailyPocketLimit,omitempty"`
-	PocketBalance       float64 `json:"pocketBalance,omitempty"`
 	CurrentHealthStatus string  `json:"currentHealthStatus,omitempty"`
 	IzinLockedUntil     string  `json:"izinLockedUntil,omitempty"`
 	IzinLockReason      string  `json:"izinLockReason,omitempty"`

@@ -104,7 +104,7 @@ func (th *ToolHandlers) HandleListSantri(ctx context.Context, req *mcp.CallToolR
 			id, nis, name, gender, class, asrama, kamar, 
 			base_score, current_score, status, avatar,
 			COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
-			COALESCE(total_hadir, 28), COALESCE(total_alpa, 0)
+			COALESCE(total_hadir, 0), COALESCE(total_alpa, 0)
 		FROM santri
 		%s
 		ORDER BY name ASC
@@ -145,7 +145,7 @@ func (th *ToolHandlers) HandleGetSantriDetail(ctx context.Context, req *mcp.Call
 			id, nis, name, gender, class, asrama, kamar, 
 			base_score, current_score, status, avatar,
 			COALESCE(wali_name, ''), COALESCE(wali_phone, ''),
-			COALESCE(total_hadir, 28), COALESCE(total_alpa, 0)
+			COALESCE(total_hadir, 0), COALESCE(total_alpa, 0)
 		FROM santri
 		WHERE id = $1 OR nis = $1
 		LIMIT 1
@@ -160,14 +160,15 @@ func (th *ToolHandlers) HandleGetSantriDetail(ctx context.Context, req *mcp.Call
 
 	penilaianRows, err := pool.Query(ctx, `
 		SELECT 
-			id, santri_id, santri_name, santri_class, gender,
-			guru_id, guru_name, type, category_name, unsur_name,
-			indicator_text, tingkat, score, notes, created_at, date_key
+			id, santri_id, santri_name, santri_class, $2::text,
+			guru_id, guru_name, type, COALESCE(category, ''), unsur_name,
+			indicator_text, tingkat, score, notes,
+			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key
 		FROM penilaian
 		WHERE santri_id = $1
 		ORDER BY created_at DESC
 		LIMIT 100
-	`, s.ID)
+	`, s.ID, s.Gender)
 	var violations []models.PenilaianRecord
 	var achievements []models.PenilaianRecord
 	if err == nil {
@@ -191,8 +192,8 @@ func (th *ToolHandlers) HandleGetSantriDetail(ctx context.Context, req *mcp.Call
 	absenRows, err := pool.Query(ctx, `
 		SELECT 
 			id, santri_id, santri_name, santri_class, gender,
-			guru_id, guru_name, waktu_sholat, date, status, score_impact,
-			notes, created_at
+			guru_id, guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
+			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
 		FROM absensi
 		WHERE santri_id = $1
 		ORDER BY date DESC, created_at DESC

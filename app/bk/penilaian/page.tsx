@@ -30,11 +30,10 @@ import { RoleShell } from "@/components/RoleShell";
 import { Card, CardSub, CardInset } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { FileUploadMock } from "@/components/ui/FileUploadMock";
-import categoriesMasterData from "@/lib/categories-master.json";
 import { generateSantriPdf, previewSantriPdf } from "@/lib/pdf-generator";
 import { formatWIBDate, getWIBTime, getWIBDate } from "@/lib/date-utils";
 import { ShareModal } from "@/components/ShareModal";
-import { Santri } from "@/lib/mock-data";
+import { Santri, INITIAL_CATEGORIES } from "@/lib/mock-data";
 
 interface IndicatorItem {
   id: string;
@@ -89,7 +88,7 @@ export default function PengasuhanPenilaianPage() {
     if (categories && categories.length > 0) {
       return categories as unknown as CategoryItem[];
     }
-    return categoriesMasterData as unknown as CategoryItem[];
+    return INITIAL_CATEGORIES as unknown as CategoryItem[];
   }, [categories]);
 
   const isSuperAdmin = currentUser.role === "SUPER_ADMIN";

@@ -324,6 +324,7 @@ func main() {
 	api.Use(middleware.AuthRequired(cfg.SessionSecret))
 
 	api.Patch("/data", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateGuruStatus)
+	api.Get("/rekap/summary", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.GetRekapSummary)
 	api.Post("/auth/update-password", handlers.UpdatePassword)
 
 	api.Get("/santri", handlers.GetSantri)

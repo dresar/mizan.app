@@ -17,35 +17,7 @@ import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
-import { NilaiMateriConfigItem } from "@/lib/mock-data";
-
-const DEFAULT_MATERI_CONFIG: NilaiMateriConfigItem[] = [
-  {
-    id: "ibadah",
-    name: "Ibadah",
-    subMateri: ["Ibadah Amaliyah", "Ibadah Qouliyah", "Doa-doa", "Juz Amma"]
-  },
-  {
-    id: "bahasa",
-    name: "Bahasa",
-    subMateri: [
-      "Bahasa Arab Percakapan",
-      "Bahasa Arab Tulis",
-      "Bahasa Inggris Percakapan",
-      "Bahasa Inggris Tulis"
-    ]
-  },
-  {
-    id: "pidato",
-    name: "Pidato",
-    subMateri: ["Pidato Bahasa Arab", "Pidato Bahasa Inggris", "Pidato Bahasa Indonesia"]
-  },
-  {
-    id: "kepramukaan",
-    name: "Kepramukaan",
-    subMateri: ["Praktek Kepramukaan", "Ujian Tulis Kepramukaan"]
-  }
-];
+import { NilaiMateriConfigItem, DEFAULT_NILAI_MATERI_CONFIG } from "@/lib/mock-data";
 
 function getPredikat(nilai: number): { label: string; cls: string } {
   if (nilai >= 90) return { label: "Mumtaz", cls: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]" };
@@ -77,7 +49,7 @@ export default function BkNilaiMateriPage() {
   const [scores, setScores] = useState<Record<string, { nilai: string; catatan: string }>>({});
   const [isSavingScores, setIsSavingScores] = useState(false);
 
-  const [draftConfig, setDraftConfig] = useState<NilaiMateriConfigItem[]>(DEFAULT_MATERI_CONFIG);
+  const [draftConfig, setDraftConfig] = useState<NilaiMateriConfigItem[]>(DEFAULT_NILAI_MATERI_CONFIG);
   const [newSubInputs, setNewSubInputs] = useState<Record<string, string>>({});
   const [newMateriName, setNewMateriName] = useState("");
   const [isSavingConfig, setIsSavingConfig] = useState(false);
@@ -91,7 +63,7 @@ export default function BkNilaiMateriPage() {
   }, [settings?.activeSemester]);
 
   const activeConfig = useMemo(() => {
-    return nilaiMateriConfig && nilaiMateriConfig.length > 0 ? nilaiMateriConfig : DEFAULT_MATERI_CONFIG;
+    return nilaiMateriConfig && nilaiMateriConfig.length > 0 ? nilaiMateriConfig : DEFAULT_NILAI_MATERI_CONFIG;
   }, [nilaiMateriConfig]);
 
   useEffect(() => {
@@ -471,7 +443,7 @@ export default function BkNilaiMateriPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setDraftConfig(DEFAULT_MATERI_CONFIG.map((m) => ({ ...m, subMateri: [...m.subMateri] })))}
+                    onClick={() => setDraftConfig(DEFAULT_NILAI_MATERI_CONFIG.map((m) => ({ ...m, subMateri: [...m.subMateri] })))}
                     className="px-3 py-2 rounded-xl bg-[#F1F5F9] text-[#475569] text-xs font-bold hover:bg-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />

@@ -279,67 +279,44 @@ func SaveNilaiMateriBatch(h *hub.Hub) fiber.Handler {
 			}
 			predikat := computeNilaiPredikat(nilai)
 
-			var existingID string
+			newID := fmt.Sprintf("nm-%d-%d", time.Now().UnixNano(), idx)
+			var savedID string
 			err := pool.QueryRow(ctx, `
-				SELECT id FROM nilai_materi_records
-				WHERE santri_id = $1 AND semester = $2 AND materi = $3 AND sub_materi = $4
-				LIMIT 1
-			`, body.SantriID, body.Semester, materi, subMateri).Scan(&existingID)
-
-			if err == nil && existingID != "" {
-				_, err = pool.Exec(ctx, `
-					UPDATE nilai_materi_records
-					SET nilai = $1, predikat = $2, catatan = $3, guru_id = $4, guru_name = $5,
-						santri_name = $6, santri_class = $7, gender = $8, updated_at = NOW()
-					WHERE id = $9
-				`, nilai, predikat, item.Catatan, body.GuruID, body.GuruName,
-					body.SantriName, body.SantriClass, body.Gender, existingID)
-				if err != nil {
-					return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
-				}
-				saved = append(saved, models.NilaiMateriRecord{
-					ID:          existingID,
-					SantriID:    body.SantriID,
-					SantriName:  body.SantriName,
-					SantriClass: body.SantriClass,
-					Gender:      body.Gender,
-					Semester:    body.Semester,
-					Materi:      materi,
-					SubMateri:   subMateri,
-					Nilai:       nilai,
-					Predikat:    predikat,
-					Catatan:     item.Catatan,
-					GuruID:      body.GuruID,
-					GuruName:    body.GuruName,
-				})
-			} else {
-				newID := fmt.Sprintf("nm-%d-%d", time.Now().UnixNano(), idx)
-				_, err = pool.Exec(ctx, `
-					INSERT INTO nilai_materi_records (
-						id, santri_id, santri_name, santri_class, gender, semester,
-						materi, sub_materi, nilai, predikat, catatan, guru_id, guru_name
-					) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-				`, newID, body.SantriID, body.SantriName, body.SantriClass, body.Gender, body.Semester,
-					materi, subMateri, nilai, predikat, item.Catatan, body.GuruID, body.GuruName)
-				if err != nil {
-					return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
-				}
-				saved = append(saved, models.NilaiMateriRecord{
-					ID:          newID,
-					SantriID:    body.SantriID,
-					SantriName:  body.SantriName,
-					SantriClass: body.SantriClass,
-					Gender:      body.Gender,
-					Semester:    body.Semester,
-					Materi:      materi,
-					SubMateri:   subMateri,
-					Nilai:       nilai,
-					Predikat:    predikat,
-					Catatan:     item.Catatan,
-					GuruID:      body.GuruID,
-					GuruName:    body.GuruName,
-				})
+				INSERT INTO nilai_materi_records (
+					id, santri_id, santri_name, santri_class, gender, semester,
+					materi, sub_materi, nilai, predikat, catatan, guru_id, guru_name
+				) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+				ON CONFLICT (santri_id, semester, materi, sub_materi) DO UPDATE SET
+					nilai = EXCLUDED.nilai,
+					predikat = EXCLUDED.predikat,
+					catatan = EXCLUDED.catatan,
+					guru_id = EXCLUDED.guru_id,
+					guru_name = EXCLUDED.guru_name,
+					santri_name = EXCLUDED.santri_name,
+					santri_class = EXCLUDED.santri_class,
+					gender = EXCLUDED.gender,
+					updated_at = NOW()
+				RETURNING id
+			`, newID, body.SantriID, body.SantriName, body.SantriClass, body.Gender, body.Semester,
+				materi, subMateri, nilai, predikat, item.Catatan, body.GuruID, body.GuruName).Scan(&savedID)
+			if err != nil {
+				return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 			}
+			saved = append(saved, models.NilaiMateriRecord{
+				ID:          savedID,
+				SantriID:    body.SantriID,
+				SantriName:  body.SantriName,
+				SantriClass: body.SantriClass,
+				Gender:      body.Gender,
+				Semester:    body.Semester,
+				Materi:      materi,
+				SubMateri:   subMateri,
+				Nilai:       nilai,
+				Predikat:    predikat,
+				Catatan:     item.Catatan,
+				GuruID:      body.GuruID,
+				GuruName:    body.GuruName,
+			})
 		}
 
 		if h != nil {

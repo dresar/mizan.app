@@ -10,6 +10,7 @@ import (
 
 	"gobackend/internal/database"
 	"gobackend/internal/hub"
+	"gobackend/internal/utils"
 )
 
 func NewMizanMCPServer(h *hub.Hub) *mcp.Server {
@@ -138,7 +139,7 @@ func NewMizanMCPServer(h *hub.Hub) *mcp.Server {
 		}
 
 		var totalSantri, totalHadirToday, totalFeedbackNew int
-		today := time.Now().Format("2006-01-02")
+		today := utils.FormatWIBDate(utils.NowWIB())
 		_ = pool.QueryRow(ctx, "SELECT COUNT(*) FROM santri").Scan(&totalSantri)
 		_ = pool.QueryRow(ctx, "SELECT COUNT(*) FROM absensi WHERE date = $1 AND status = 'Hadir'", today).Scan(&totalHadirToday)
 		_ = pool.QueryRow(ctx, "SELECT COUNT(*) FROM feedbacks WHERE status = 'Baru'").Scan(&totalFeedbackNew)
@@ -203,7 +204,7 @@ func NewMizanMCPServer(h *hub.Hub) *mcp.Server {
 			},
 		},
 	}, func(ctx context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		dateStr := time.Now().Format("2006-01-02")
+		dateStr := utils.FormatWIBDate(utils.NowWIB())
 		if req != nil && req.Params != nil && req.Params.Arguments != nil && req.Params.Arguments["date"] != "" {
 			dateStr = req.Params.Arguments["date"]
 		}

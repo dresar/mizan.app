@@ -37,8 +37,6 @@ CREATE TABLE IF NOT EXISTS santri (
     musyrif_phone VARCHAR(32) DEFAULT '',
     riwayat_alergi TEXT DEFAULT '',
     riwayat_penyakit TEXT DEFAULT '',
-    daily_pocket_limit NUMERIC(12,2) DEFAULT 25000,
-    pocket_balance NUMERIC(12,2) DEFAULT 0,
     current_health_status VARCHAR(32) DEFAULT 'Sehat',
     izin_locked_until VARCHAR(64) DEFAULT '',
     izin_lock_reason TEXT DEFAULT '',
@@ -69,10 +67,10 @@ CREATE TABLE IF NOT EXISTS absensi (
     guru_name VARCHAR(128) NOT NULL,
     date VARCHAR(32) NOT NULL,
     status VARCHAR(32) NOT NULL,
-    score_impact NUMERIC(5,2) NOT NULL DEFAULT 0.00,
+    score_impact NUMERIC(6,3) NOT NULL DEFAULT 0.000,
     notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    waktu_sholat VARCHAR(32) DEFAULT 'Subuh'
+    waktu_sholat VARCHAR(32) NOT NULL DEFAULT 'Subuh'
 );
 
 CREATE TABLE IF NOT EXISTS penilaian (
@@ -258,40 +256,6 @@ CREATE TABLE IF NOT EXISTS sambangan_records (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS transaksi_keuangan (
-    id VARCHAR(64) PRIMARY KEY,
-    santri_id VARCHAR(64) NOT NULL,
-    santri_name VARCHAR(128) NOT NULL,
-    gender VARCHAR(16) NOT NULL,
-    kategori VARCHAR(32) NOT NULL,
-    jenis VARCHAR(16) NOT NULL,
-    nominal NUMERIC(12,2) NOT NULL,
-    saldo_terakhir NUMERIC(12,2) NOT NULL DEFAULT 0,
-    deskripsi TEXT NOT NULL,
-    metode_pembayaran VARCHAR(32) DEFAULT 'CASH',
-    referensi_kode VARCHAR(64),
-    petugas_id VARCHAR(64),
-    petugas_nama VARCHAR(128),
-    tanggal VARCHAR(32) NOT NULL,
-    status VARCHAR(32) DEFAULT 'BERHASIL',
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS tagihan_spp (
-    id VARCHAR(64) PRIMARY KEY,
-    santri_id VARCHAR(64) NOT NULL,
-    santri_name VARCHAR(128) NOT NULL,
-    gender VARCHAR(16) NOT NULL,
-    bulan VARCHAR(32) NOT NULL,
-    tahun INTEGER NOT NULL,
-    nominal NUMERIC(12,2) NOT NULL,
-    status VARCHAR(32) DEFAULT 'BELUM_LUNAS',
-    jatuh_tempo VARCHAR(32) NOT NULL,
-    tgl_bayar VARCHAR(32),
-    kuitansi_nomor VARCHAR(64),
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
 CREATE TABLE IF NOT EXISTS catatan_musyrif (
     id VARCHAR(64) PRIMARY KEY,
     santri_id VARCHAR(64) NOT NULL,
@@ -344,59 +308,67 @@ CREATE TABLE IF NOT EXISTS nilai_materi_records (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS audit_logs (
-    id VARCHAR(64) PRIMARY KEY,
-    user_id VARCHAR(64),
-    user_name VARCHAR(128),
-    user_role VARCHAR(32),
-    action VARCHAR(64) NOT NULL,
-    entity_type VARCHAR(64) NOT NULL,
-    entity_id VARCHAR(64),
-    details JSONB DEFAULT '{}'::jsonb,
-    ip_address VARCHAR(64),
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS system_backups (
-    id VARCHAR(64) PRIMARY KEY,
-    filename VARCHAR(255) NOT NULL,
-    file_size BIGINT NOT NULL DEFAULT 0,
-    backup_type VARCHAR(32) DEFAULT 'MANUAL',
-    status VARCHAR(32) DEFAULT 'COMPLETED',
-    created_by VARCHAR(128),
-    notes TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS user_sessions (
-    id VARCHAR(64) PRIMARY KEY,
-    user_id VARCHAR(64) NOT NULL,
-    token_hash VARCHAR(128) NOT NULL UNIQUE,
-    user_agent TEXT,
-    ip_address VARCHAR(64),
-    expires_at TIMESTAMPTZ NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
 ALTER TABLE users ADD COLUMN IF NOT EXISTS santri_id VARCHAR(64) DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE santri ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS musyrif_id VARCHAR(64) DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS musyrif_name VARCHAR(128) DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS musyrif_phone VARCHAR(32) DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS riwayat_alergi TEXT DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS riwayat_penyakit TEXT DEFAULT '';
-ALTER TABLE santri ADD COLUMN IF NOT EXISTS daily_pocket_limit NUMERIC(12,2) DEFAULT 25000;
-ALTER TABLE santri ADD COLUMN IF NOT EXISTS pocket_balance NUMERIC(12,2) DEFAULT 0;
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS current_health_status VARCHAR(32) DEFAULT 'Sehat';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_until VARCHAR(64) DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_lock_reason TEXT DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_by VARCHAR(128) DEFAULT '';
+ALTER TABLE santri ALTER COLUMN total_hadir SET DEFAULT 0;
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';
 ALTER TABLE public_shares ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+ALTER TABLE absensi ALTER COLUMN score_impact TYPE NUMERIC(6,3);
+ALTER TABLE absensi ALTER COLUMN score_impact SET DEFAULT 0.000;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_absensi_santri_date_waktu'
+    ) THEN
+        UPDATE absensi SET waktu_sholat = 'Subuh' WHERE waktu_sholat IS NULL;
+        DELETE FROM absensi a
+        USING (
+            SELECT id,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY santri_id, date, waktu_sholat
+                       ORDER BY created_at DESC, id DESC
+                   ) AS rn
+            FROM absensi
+        ) d
+        WHERE a.id = d.id AND d.rn > 1;
+        ALTER TABLE absensi ADD CONSTRAINT uq_absensi_santri_date_waktu UNIQUE (santri_id, date, waktu_sholat);
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_nilai_materi_santri_semester_sub'
+    ) THEN
+        DELETE FROM nilai_materi_records n
+        USING (
+            SELECT id,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY santri_id, semester, materi, sub_materi
+                       ORDER BY updated_at DESC, created_at DESC, id DESC
+                   ) AS rn
+            FROM nilai_materi_records
+        ) d
+        WHERE n.id = d.id AND d.rn > 1;
+        ALTER TABLE nilai_materi_records ADD CONSTRAINT uq_nilai_materi_santri_semester_sub UNIQUE (santri_id, semester, materi, sub_materi);
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_users_username ON users (username);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
@@ -428,14 +400,5 @@ CREATE INDEX IF NOT EXISTS idx_perizinan_santri_id ON perizinan_records (santri_
 CREATE INDEX IF NOT EXISTS idx_perizinan_status ON perizinan_records (status);
 CREATE INDEX IF NOT EXISTS idx_perizinan_qr_token ON perizinan_records (qr_code_token);
 CREATE INDEX IF NOT EXISTS idx_sambangan_santri_id ON sambangan_records (santri_id);
-CREATE INDEX IF NOT EXISTS idx_transaksi_santri_id ON transaksi_keuangan (santri_id);
-CREATE INDEX IF NOT EXISTS idx_transaksi_tanggal ON transaksi_keuangan (tanggal);
-CREATE INDEX IF NOT EXISTS idx_tagihan_spp_santri_id ON tagihan_spp (santri_id);
-CREATE INDEX IF NOT EXISTS idx_tagihan_spp_status ON tagihan_spp (status);
 CREATE INDEX IF NOT EXISTS idx_catatan_musyrif_santri_id ON catatan_musyrif (santri_id);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs (user_id);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs (action);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at);
-CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions (user_id);
-CREATE INDEX IF NOT EXISTS idx_user_sessions_expires_at ON user_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_nilai_materi_santri_id ON nilai_materi_records (santri_id);

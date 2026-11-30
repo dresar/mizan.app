@@ -18,7 +18,7 @@ import { RoleShell } from "@/components/RoleShell";
 import { Card, CardSub } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { FileUploadMock } from "@/components/ui/FileUploadMock";
-import categoriesMasterData from "@/lib/categories-master.json";
+import { INITIAL_CATEGORIES } from "@/lib/mock-data";
 
 interface IndicatorItem {
   id: string;
@@ -72,7 +72,7 @@ export default function InputPenilaianPage() {
     if (categories && categories.length > 0) {
       return categories as unknown as CategoryItem[];
     }
-    return categoriesMasterData as unknown as CategoryItem[];
+    return INITIAL_CATEGORIES as unknown as CategoryItem[];
   }, [categories]);
 
   const [selectedSantriId, setSelectedSantriId] = useState<string>(accessibleSantriList[0]?.id || "santri-1");

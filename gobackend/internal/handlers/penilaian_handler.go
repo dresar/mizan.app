@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,32 +20,37 @@ import (
 
 func GetPenilaian(c *fiber.Ctx) error {
 	santriID := c.Query("santriId")
+	guruID := c.Query("guruId")
+	defaultLimit := "2000"
+	if santriID != "" {
+		defaultLimit = "5000"
+	}
+	limit, _ := strconv.Atoi(c.Query("limit", defaultLimit))
+	if limit <= 0 || limit > 20000 {
+		limit = 2000
+	}
+	offset, _ := strconv.Atoi(c.Query("offset", "0"))
+	if offset < 0 {
+		offset = 0
+	}
 
 	pool := database.GetPool()
 	if pool == nil {
 		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	sql := `
-		SELECT 
-			id, santri_id, santri_name, santri_class, guru_id,
-			guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
-			tingkat, score, notes, proof_file_name, proof_file_size,
-			COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
-			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
-			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
-			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
-			sanggahan_decision, sanggahan_decision_by, sanggahan_notes
-		FROM penilaian
-		WHERE 1=1
-	`
+	where := " WHERE 1=1"
 	var args []interface{}
 	if santriID != "" {
 		args = append(args, santriID)
-		sql += fmt.Sprintf(" AND santri_id = $%d", len(args))
+		where += fmt.Sprintf(" AND santri_id = $%d", len(args))
+	}
+	if guruID != "" {
+		args = append(args, guruID)
+		where += fmt.Sprintf(" AND guru_id = $%d", len(args))
 	}
 
 	roleVal := c.Locals("role")
@@ -57,9 +63,25 @@ func GetPenilaian(c *fiber.Ctx) error {
 		args = append(args, santriIDFromUser, username)
 		pIdx := len(args) - 1
 		uIdx := len(args)
-		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", pIdx, pIdx, uIdx)
+		where += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", pIdx, pIdx, uIdx)
 	}
-	sql += " ORDER BY created_at DESC LIMIT 300"
+
+	var total int
+	_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM penilaian"+where, args...).Scan(&total)
+
+	args = append(args, limit, offset)
+	sql := `
+		SELECT 
+			id, santri_id, santri_name, santri_class, guru_id,
+			guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
+			tingkat, score, notes, proof_file_name, proof_file_size,
+			COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
+			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
+			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
+			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
+			sanggahan_decision, sanggahan_decision_by, sanggahan_notes
+		FROM penilaian
+	` + where + fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 
 	rows, err := pool.Query(ctx, sql, args...)
 	if err != nil {
@@ -88,21 +110,14 @@ func GetPenilaian(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"success":   true,
 		"penilaian": list,
+		"total":     total,
+		"limit":     limit,
+		"offset":    offset,
 	})
 }
 
 func loadMaxScoreInTx(ctx context.Context, tx pgx.Tx) float64 {
-	maxScore := 100.0
-	var rawSettings []byte
-	if err := tx.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&rawSettings); err == nil {
-		var sm map[string]interface{}
-		if json.Unmarshal(rawSettings, &sm) == nil {
-			if v, ok := sm["maxScore"].(float64); ok && v > 0 {
-				maxScore = v
-			}
-		}
-	}
-	return maxScore
+	return utils.MaxScoreFromSettings(utils.LoadGeneralSettings(ctx, tx))
 }
 
 func CreatePenilaian(h *hub.Hub) fiber.Handler {
@@ -171,6 +186,8 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 		if _, err := tx.Exec(ctx, "UPDATE santri SET current_score = $1 WHERE id = $2", newScore, p.SantriID); err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 		}
+
+		utils.SyncGuruMonitoring(ctx, tx, p.GuruID, p.GuruName)
 
 		if err := tx.Commit(ctx); err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menyimpan penilaian")

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -32,7 +32,7 @@ function cleanGuruName(raw: string): string {
 }
 
 export default function AdminKeaktifanGuruPage() {
-  const { guruList, absensiList, penilaianList, setGuruStatus } = useMizan();
+  const { guruList, absensiList, penilaianList, setGuruStatus, getAuthHeaders } = useMizan();
 
   const [evaluationPeriod, setEvaluationPeriod] = useState<"7_HARI" | "30_HARI">("7_HARI");
   const [searchQuery, setSearchQuery] = useState("");
@@ -44,11 +44,38 @@ export default function AdminKeaktifanGuruPage() {
   const [isPeriodDropdownOpen, setIsPeriodDropdownOpen] = useState(false);
   const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
   const [activeTooltipId, setActiveTooltipId] = useState<string | null>(null);
+  const [serverGuruStats, setServerGuruStats] = useState<Record<string, { sholatCount: number; adabCount: number; totalReports: number }>>({});
 
   const ITEMS_PER_PAGE = 15;
 
   const periodDays = evaluationPeriod === "7_HARI" ? 7 : 30;
   const periodLabel = evaluationPeriod === "7_HARI" ? "7 Hari (Seminggu)" : "30 Hari (Sebulan)";
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/rekap/summary?days=${periodDays}`, {
+      headers: getAuthHeaders(),
+      credentials: "include"
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && Array.isArray(data.guruStats)) {
+          const map: Record<string, { sholatCount: number; adabCount: number; totalReports: number }> = {};
+          data.guruStats.forEach((row: { id: string; sholatCount: number; adabCount: number; totalReports: number }) => {
+            map[row.id] = {
+              sholatCount: row.sholatCount,
+              adabCount: row.adabCount,
+              totalReports: row.totalReports
+            };
+          });
+          setServerGuruStats(map);
+        }
+      })
+      .catch(() => void 0);
+    return () => {
+      active = false;
+    };
+  }, [periodDays, getAuthHeaders]);
 
   const cutoffTime = useMemo(() => {
     return Date.now() - periodDays * 24 * 60 * 60 * 1000;
@@ -56,6 +83,18 @@ export default function AdminKeaktifanGuruPage() {
 
   const guruStatsList = useMemo(() => {
     return guruList.map((g) => {
+      const serverMatch = serverGuruStats[g.id];
+      if (serverMatch) {
+        const isAktif = serverMatch.totalReports > 0;
+        const statusKeaktifan: "Aktif Melapor" | "Belum Melapor" = isAktif ? "Aktif Melapor" : "Belum Melapor";
+        return {
+          ...g,
+          sholatCount: serverMatch.sholatCount,
+          adabCount: serverMatch.adabCount,
+          totalReports: serverMatch.totalReports,
+          statusKeaktifan
+        };
+      }
       const gClean = cleanGuruName(g.name);
 
       const sholatCount = absensiList.filter((a) => {
@@ -94,7 +133,7 @@ export default function AdminKeaktifanGuruPage() {
         statusKeaktifan
       };
     });
-  }, [guruList, absensiList, penilaianList, cutoffTime]);
+  }, [guruList, absensiList, penilaianList, cutoffTime, serverGuruStats]);
 
   const filteredList = useMemo(() => {
     return guruStatsList.filter((g) => {

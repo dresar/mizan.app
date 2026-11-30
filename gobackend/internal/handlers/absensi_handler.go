@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,59 +19,20 @@ import (
 )
 
 func clampScoreWithMax(v float64, maxScore float64) float64 {
-	if maxScore <= 0 {
-		maxScore = 100
-	}
-	if v < 0 {
-		return 0
-	}
-	if v > maxScore {
-		return maxScore
-	}
-	return math.Round(v*1000) / 1000
+	return utils.ClampScore(v, maxScore)
 }
 
 func clampAbsensiScore(v float64) float64 {
-	return clampScoreWithMax(v, 100)
+	return utils.ClampScore(v, 100)
 }
 
 func absensiStatusFlags(status string) (int, int) {
-	switch status {
-	case "Hadir":
-		return 1, 0
-	case "Alpa":
-		return 0, 1
-	default:
-		return 0, 0
-	}
+	return utils.AbsensiStatusFlags(status)
 }
 
 func loadAbsensiScoreByStatus(ctx context.Context, tx pgx.Tx, status string) float64 {
-	scores := map[string]float64{
-		"Hadir": 0.05,
-		"Izin":  0,
-		"Sakit": 0,
-		"Alpa":  -0.05,
-	}
-	var rawSettings []byte
-	if err := tx.QueryRow(ctx, "SELECT value FROM app_settings WHERE key = 'general' LIMIT 1").Scan(&rawSettings); err == nil {
-		var sm map[string]interface{}
-		if json.Unmarshal(rawSettings, &sm) == nil {
-			if v, ok := sm["absenHadirScore"].(float64); ok {
-				scores["Hadir"] = v
-			}
-			if v, ok := sm["absenIzinScore"].(float64); ok {
-				scores["Izin"] = v
-			}
-			if v, ok := sm["absenSakitScore"].(float64); ok {
-				scores["Sakit"] = v
-			}
-			if v, ok := sm["absenAlpaScore"].(float64); ok {
-				scores["Alpa"] = v
-			}
-		}
-	}
-	return scores[status]
+	sm := utils.LoadGeneralSettings(ctx, tx)
+	return utils.AbsensiScoreFromSettings(sm, status)
 }
 
 func applySantriAbsensiDeltaInTx(ctx context.Context, tx pgx.Tx, santriID string, scoreDelta float64, hadirDelta int, alpaDelta int) error {
@@ -82,7 +43,8 @@ func applySantriAbsensiDeltaInTx(ctx context.Context, tx pgx.Tx, santriID string
 		}
 		return err
 	}
-	newScore := clampAbsensiScore(curScore + scoreDelta)
+	maxScore := utils.MaxScoreFromSettings(utils.LoadGeneralSettings(ctx, tx))
+	newScore := clampScoreWithMax(curScore+scoreDelta, maxScore)
 	_, err := tx.Exec(ctx, `
 		UPDATE santri SET
 			current_score = $1,
@@ -114,38 +76,49 @@ func deleteAbsensiInTx(ctx context.Context, tx pgx.Tx, id string) error {
 
 func GetAbsensi(c *fiber.Ctx) error {
 	date := c.Query("date")
+	month := c.Query("month")
 	class := c.Query("class")
 	waktu := c.Query("waktuSholat")
+	guruID := c.Query("guruId")
+	limit, _ := strconv.Atoi(c.Query("limit", "5000"))
+	if limit <= 0 || limit > 50000 {
+		limit = 5000
+	}
+	offset, _ := strconv.Atoi(c.Query("offset", "0"))
+	if offset < 0 {
+		offset = 0
+	}
 
 	pool := database.GetPool()
 	if pool == nil {
 		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	sql := `
-		SELECT 
-			id, santri_id, santri_name, santri_class, gender, guru_id,
-			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
-			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
-		FROM absensi
-		WHERE 1=1
-	`
+	where := " WHERE 1=1"
 	var args []interface{}
 
 	if date != "" {
 		args = append(args, date)
-		sql += fmt.Sprintf(" AND date = $%d", len(args))
+		where += fmt.Sprintf(" AND date = $%d", len(args))
+	}
+	if month != "" {
+		args = append(args, month+"%")
+		where += fmt.Sprintf(" AND date LIKE $%d", len(args))
 	}
 	if class != "" && class != "ALL" {
 		args = append(args, class)
-		sql += fmt.Sprintf(" AND santri_class = $%d", len(args))
+		where += fmt.Sprintf(" AND santri_class = $%d", len(args))
 	}
 	if waktu != "" && waktu != "ALL" {
 		args = append(args, waktu)
-		sql += fmt.Sprintf(" AND waktu_sholat = $%d", len(args))
+		where += fmt.Sprintf(" AND waktu_sholat = $%d", len(args))
+	}
+	if guruID != "" {
+		args = append(args, guruID)
+		where += fmt.Sprintf(" AND guru_id = $%d", len(args))
 	}
 
 	roleVal := c.Locals("role")
@@ -158,10 +131,20 @@ func GetAbsensi(c *fiber.Ctx) error {
 		args = append(args, santriID, username)
 		sIdx := len(args) - 1
 		uIdx := len(args)
-		sql += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", sIdx, sIdx, uIdx)
+		where += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", sIdx, sIdx, uIdx)
 	}
 
-	sql += " ORDER BY created_at DESC LIMIT 2000"
+	var total int
+	_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM absensi"+where, args...).Scan(&total)
+
+	args = append(args, limit, offset)
+	sql := `
+		SELECT 
+			id, santri_id, santri_name, santri_class, gender, guru_id,
+			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
+			notes, to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
+		FROM absensi
+	` + where + fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 
 	rows, err := pool.Query(ctx, sql, args...)
 	if err != nil {
@@ -184,6 +167,9 @@ func GetAbsensi(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"success": true,
 		"absensi": list,
+		"total":   total,
+		"limit":   limit,
+		"offset":  offset,
 	})
 }
 
@@ -214,8 +200,17 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 
 		savedCount := 0
 		nowStr := utils.NowWIB().Format("15:04 WIB")
+		maxScore := utils.MaxScoreFromSettings(utils.LoadGeneralSettings(ctx, tx))
+		syncGuruID := payload.GuruID
+		syncGuruName := payload.GuruName
 
 		for _, rec := range payload.Records {
+			if syncGuruID == "" && rec.GuruID != "" {
+				syncGuruID = rec.GuruID
+			}
+			if syncGuruName == "" && rec.GuruName != "" {
+				syncGuruName = rec.GuruName
+			}
 			var santriName, dbClass, dbGender string
 			var curScore float64
 			errSantri := tx.QueryRow(ctx, "SELECT name, class, gender, current_score FROM santri WHERE id = $1 FOR UPDATE", rec.SantriID).Scan(&santriName, &dbClass, &dbGender, &curScore)
@@ -303,7 +298,7 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 			if opErr == nil {
 				savedCount++
 				if errSantri == nil {
-					newScore := clampAbsensiScore(curScore + scoreDelta)
+					newScore := clampScoreWithMax(curScore+scoreDelta, maxScore)
 					_, _ = tx.Exec(ctx, `
 						UPDATE santri SET
 							current_score = $1,
@@ -313,6 +308,10 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 					`, newScore, hadirDelta, alpaDelta, rec.SantriID)
 				}
 			}
+		}
+
+		if savedCount > 0 {
+			utils.SyncGuruMonitoring(ctx, tx, syncGuruID, syncGuruName)
 		}
 
 		if err := tx.Commit(ctx); err != nil {

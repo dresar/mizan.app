@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -46,12 +46,29 @@ export default function AdminRaporPage() {
     absensiList,
     keaktifanList,
     settings,
-    showToast
+    showToast,
+    getAuthHeaders
   } = useMizan();
 
   const [selectedGender, setSelectedGender] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [downloadingClassId, setDownloadingClassId] = useState<string | null>(null);
+  const [santriAttendanceTotals, setSantriAttendanceTotals] = useState<Record<string, { totalHadir: number; totalAbsensi: number }>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/rekap/summary", { headers: getAuthHeaders(), credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && data.santriAttendanceTotals) {
+          setSantriAttendanceTotals(data.santriAttendanceTotals);
+        }
+      })
+      .catch(() => void 0);
+    return () => {
+      active = false;
+    };
+  }, [getAuthHeaders]);
 
   const enrichedClasses: ClassRaporCardItem[] = useMemo(() => {
     return kelasList.map((clsName) => {
@@ -66,10 +83,21 @@ export default function AdminRaporPage() {
       let totalSholatPercentSum = 0;
       if (students.length > 0) {
         students.forEach((s) => {
+          const srv = santriAttendanceTotals[s.id];
+          if (srv && srv.totalAbsensi > 0) {
+            const rate = (srv.totalHadir / srv.totalAbsensi) * 100;
+            totalSholatPercentSum += Math.min(100, Math.max(0, rate));
+            return;
+          }
           const sAbs = absensiList.filter((a) => a.santriId === s.id);
           const totalHadir = sAbs.filter((a) => a.status === "Hadir").length;
-          const safeHadir = s.totalHadir ?? 28;
-          const rate = sAbs.length > 0 ? (totalHadir / sAbs.length) * 100 : (safeHadir / 28) * 100;
+          const safeHadir = s.totalHadir ?? 0;
+          const totalRecorded = safeHadir + (s.totalAlpa ?? 0);
+          const rate = sAbs.length > 0
+            ? (totalHadir / sAbs.length) * 100
+            : totalRecorded > 0
+            ? (safeHadir / totalRecorded) * 100
+            : 100;
           totalSholatPercentSum += Math.min(100, Math.max(0, rate));
         });
       }
@@ -107,7 +135,7 @@ export default function AdminRaporPage() {
         asrama: defaultGender === "Putra" ? "Asrama Salman Al-Farisi" : "Asrama Khadijah"
       };
     });
-  }, [kelasList, classList, santriList, userList, absensiList]);
+  }, [kelasList, classList, santriList, userList, absensiList, santriAttendanceTotals]);
 
   const filteredClasses = useMemo(() => {
     return enrichedClasses.filter((c) => {

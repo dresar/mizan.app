@@ -91,54 +91,9 @@ func GetPool() *pgxpool.Pool {
 
 func ensureTables(ctx context.Context, pool *pgxpool.Pool) error {
 	if schemaSQL != "" {
-		_, _ = pool.Exec(ctx, schemaSQL)
-	}
-
-	queries := []string{
-		`ALTER TABLE public_shares ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;`,
-		`UPDATE public_shares SET expires_at = NOW() + INTERVAL '30 days' WHERE expires_at IS NULL;`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS musyrif_id VARCHAR(64) DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS musyrif_name VARCHAR(128) DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS musyrif_phone VARCHAR(32) DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS riwayat_alergi TEXT DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS riwayat_penyakit TEXT DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS daily_pocket_limit NUMERIC(12,2) DEFAULT 25000;`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS pocket_balance NUMERIC(12,2) DEFAULT 0;`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS current_health_status VARCHAR(32) DEFAULT 'Sehat';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_until VARCHAR(64) DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_lock_reason TEXT DEFAULT '';`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_by VARCHAR(128) DEFAULT '';`,
-		`ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAULT '';`,
-		`ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';`,
-		`ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::jsonb;`,
-		`ALTER TABLE users ADD COLUMN IF NOT EXISTS santri_id VARCHAR(64) DEFAULT '';`,
-		`ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`,
-		`ALTER TABLE santri ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';`,
-		`ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';`,
-		`ALTER TABLE santri ALTER COLUMN total_hadir SET DEFAULT 0;`,
-		`CREATE TABLE IF NOT EXISTS keaktifan_records (
-			id VARCHAR(64) PRIMARY KEY,
-			santri_id VARCHAR(64) NOT NULL,
-			santri_name VARCHAR(128) NOT NULL,
-			santri_class VARCHAR(32) NOT NULL DEFAULT '',
-			gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
-			nama_kegiatan VARCHAR(255) NOT NULL,
-			kategori VARCHAR(64) NOT NULL DEFAULT 'Ekstrakurikuler',
-			peran VARCHAR(64) NOT NULL DEFAULT 'Peserta',
-			tingkat VARCHAR(64) NOT NULL DEFAULT 'Pondok',
-			tanggal VARCHAR(32) NOT NULL,
-			poin_apresiasi NUMERIC(6,3) DEFAULT 0,
-			catatan TEXT DEFAULT '',
-			pembina_id VARCHAR(64) DEFAULT '',
-			pembina_name VARCHAR(128) DEFAULT '',
-			created_at TIMESTAMPTZ DEFAULT NOW()
-		);`,
-	}
-
-	for _, q := range queries {
-		_, _ = pool.Exec(ctx, q)
+		if _, err := pool.Exec(ctx, schemaSQL); err != nil {
+			return err
+		}
 	}
 	return nil
 }
