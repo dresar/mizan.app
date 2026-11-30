@@ -111,7 +111,7 @@ interface MizanContextType {
   deleteIndikatorItem: (indId: string) => void;
   addCategory: (code: string, name: string) => void;
   addUnsurToCategory: (categoryName: string, unsurName: string) => void;
-  addUser: (userData: any) => Promise<{ success: boolean; message: string }>;
+  addUser: (userData: any) => Promise<{ success: boolean; message: string; id?: string }>;
   updateUser: (id: string, data: any) => Promise<{ success: boolean; message: string }>;
   deleteUser: (id: string) => Promise<{ success: boolean; message: string }>;
   deleteUserBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
@@ -1339,18 +1339,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     showToast(`Unsur ${unsurName} ditambahkan`, "success");
   };
 
-  const addUser = async (userData: any): Promise<{ success: boolean; message: string }> => {
+  const addUser = async (userData: any): Promise<{ success: boolean; message: string; id?: string }> => {
     try {
       const res = await fetch("/api/users", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(userData)
       });
       const data = await res.json();
       if (data.success) {
         await refreshData();
         showToast(data.message, "success");
-        return { success: true, message: data.message };
+        return { success: true, message: data.message, id: data.data?.id };
       }
       showToast(data.message || "Gagal membuat pengguna", "error");
       return { success: false, message: data.message || "Gagal membuat pengguna" };
@@ -1364,7 +1365,8 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/users", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ id, ...data })
       });
       const resData = await res.json();
@@ -1383,7 +1385,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteUser = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/users?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/users?id=${id}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+        credentials: "include"
+      });
       const resData = await res.json();
       if (resData.success) {
         await refreshData();
@@ -1472,7 +1478,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteUserBulk = async (ids: string[]): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/users?ids=${ids.join(",")}`, { method: "DELETE" });
+      const res = await fetch(`/api/users?ids=${ids.join(",")}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+        credentials: "include"
+      });
       const resData = await res.json();
       if (resData.success) {
         await refreshData();

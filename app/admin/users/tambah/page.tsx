@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Building2,
   Shield,
+  ShieldCheck,
   GraduationCap,
   Sparkles
 } from "lucide-react";
@@ -41,7 +42,7 @@ function TambahUserContent() {
     name: "",
     username: "",
     password: "",
-    role: (roleParam === "PENGASUHAN" ? "PENGASUHAN" : roleParam === "SUPER_ADMIN" ? "SUPER_ADMIN" : "GURU") as Role,
+    role: (roleParam === "PENGASUHAN" ? "PENGASUHAN" : roleParam === "SUPER_ADMIN" ? "SUPER_ADMIN" : roleParam === "SATPAM" ? "SATPAM" : "GURU") as Role,
     gender: "Putra" as "Putra" | "Putri",
     assignedClass: safeClasses[0] || "1A"
   });
@@ -79,6 +80,8 @@ function TambahUserContent() {
       roleTitle = "Super Admin Pengasuhan";
     } else if (formData.role === "PENGASUHAN") {
       roleTitle = formData.gender === "Putri" ? "Pengasuhan Santriwati P" : "Pengasuhan Santri L";
+    } else if (formData.role === "SATPAM") {
+      roleTitle = "Petugas Keamanan Gerbang (Satpam)";
     } else {
       roleTitle = formData.gender === "Putri" ? "Pembina Santriwati P" : "Pembina Santri L";
     }
@@ -101,6 +104,7 @@ function TambahUserContent() {
       if (finalAssignedClass) {
         await updateClass(finalAssignedClass, {
           waliKelas: formData.name.trim(),
+          guruId: res.id || "",
           gender: formData.gender
         });
       }
@@ -223,10 +227,11 @@ function TambahUserContent() {
               <label className="block text-xs font-bold text-[#172033] mb-1.5">
                 Peran Pengguna
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { key: "GURU", label: "Guru Kelas", icon: GraduationCap },
                   { key: "PENGASUHAN", label: "Pengasuhan BK", icon: Shield },
+                  { key: "SATPAM", label: "Satpam Gerbang", icon: ShieldCheck },
                   { key: "SUPER_ADMIN", label: "Super Admin", icon: Sparkles }
                 ].map((item) => {
                   const Icon = item.icon;
@@ -359,7 +364,7 @@ function TambahUserContent() {
 
               <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[#E2EBF4]/80 text-[10px] font-bold">
                 <span className="px-2 py-0.5 rounded-full bg-[#1B4D3E]/10 text-[#1B4D3E] border border-[#1B4D3E]/20">
-                  {formData.role === "GURU" ? "Guru Kelas" : formData.role === "PENGASUHAN" ? "Pengasuhan BK" : "Super Admin"}
+                  {formData.role === "GURU" ? "Guru Kelas" : formData.role === "PENGASUHAN" ? "Pengasuhan BK" : formData.role === "SATPAM" ? "Satpam Gerbang" : "Super Admin"}
                 </span>
 
                 <span

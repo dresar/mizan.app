@@ -286,7 +286,7 @@ func main() {
 	api := app.Group("/api")
 
 	api.Post("/auth/login", handlers.Login(cfg))
-	api.Post("/auth/forgot-password", handlers.ForgotPassword)
+	api.Post("/auth/forgot-password", middleware.OptionalAuth(cfg.SessionSecret), handlers.ForgotPassword)
 	api.Post("/auth/logout", handlers.Logout(cfg))
 	api.Get("/auth/logout", handlers.Logout(cfg))
 	api.Get("/auth/me", handlers.GetMe(cfg))

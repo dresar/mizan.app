@@ -295,7 +295,7 @@ export default function SantriProfilPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#172033] truncate">Android</p>
-                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,4 MB)</p>
+                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,7 MB)</p>
                 </div>
               </div>
 

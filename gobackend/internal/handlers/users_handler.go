@@ -26,7 +26,7 @@ func GetUsers(c *fiber.Ctx) error {
 		SELECT 
 			id, username, name, role, COALESCE(role_title, ''), 
 			COALESCE(avatar_initials, ''), COALESCE(avatar_url, ''), 
-			gender, COALESCE(assigned_class, ''), is_active
+			gender, COALESCE(assigned_class, ''), is_active, COALESCE(santri_id, '')
 		FROM users 
 		ORDER BY name ASC
 	`)
@@ -40,7 +40,7 @@ func GetUsers(c *fiber.Ctx) error {
 		var u models.UserProfile
 		if err := rows.Scan(
 			&u.ID, &u.Username, &u.Name, &u.Role, &u.RoleTitle,
-			&u.AvatarInitials, &u.AvatarURL, &u.Gender, &u.AssignedClass, &u.IsActive,
+			&u.AvatarInitials, &u.AvatarURL, &u.Gender, &u.AssignedClass, &u.IsActive, &u.SantriID,
 		); err == nil {
 			list = append(list, u)
 		}
@@ -107,7 +107,7 @@ func UpdateUser(c *fiber.Ctx) error {
 		Role          models.Role `json:"role"`
 		RoleTitle     string      `json:"roleTitle"`
 		Gender        string      `json:"gender"`
-		AssignedClass string      `json:"assignedClass"`
+		AssignedClass *string     `json:"assignedClass"`
 		Password      string      `json:"password"`
 		IsActive      *bool       `json:"isActive"`
 		AvatarURL     string      `json:"avatarUrl"`
@@ -130,7 +130,7 @@ func UpdateUser(c *fiber.Ctx) error {
 			role = COALESCE(NULLIF($2, ''), role),
 			role_title = COALESCE(NULLIF($3, ''), role_title),
 			gender = COALESCE(NULLIF($4, ''), gender),
-			assigned_class = COALESCE(NULLIF($5, ''), assigned_class),
+			assigned_class = COALESCE($5, assigned_class),
 			password = CASE WHEN $6 != '' THEN $6 ELSE password END,
 			is_active = COALESCE($7, is_active),
 			avatar_url = COALESCE(NULLIF($8, ''), avatar_url),

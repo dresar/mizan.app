@@ -26,12 +26,12 @@ import { ShareModal } from "@/components/ShareModal";
 
 export default function GuruProfilPage() {
   const router = useRouter();
-  const { currentUser, penilaianList, absensiList, logoutUser, showToast, refreshData, updateUserAvatar } = useMizan();
+  const { currentUser, penilaianList, absensiList, logoutUser, showToast, refreshData, updateUserAvatar, getAuthHeaders } = useMizan();
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState(currentUser.avatarUrl || "");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [isSavingPassword, setIsSavingPassword] = useState(false);
@@ -60,12 +60,18 @@ export default function GuruProfilPage() {
     try {
       const res = await fetch("/api/auth/update-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: currentUser.id, newPassword })
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({
+          userId: currentUser.id,
+          ...(oldPassword ? { oldPassword } : {}),
+          newPassword
+        })
       });
       const data = await res.json();
       if (data.success) {
         showToast("Kata sandi berhasil diperbarui.", "success");
+        setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
       } else {
@@ -88,47 +94,34 @@ export default function GuruProfilPage() {
 
   const handleUploadAvatar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFile && !avatarUrl) {
+    if (!selectedFile) {
       showToast("Pilih file foto terlebih dahulu.", "error");
       return;
     }
 
     setIsSavingAvatar(true);
     try {
-      if (selectedFile) {
-        const formData = new FormData();
-        formData.append("file", selectedFile);
-        formData.append("userId", currentUser.id);
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      formData.append("userId", currentUser.id);
 
-        const res = await fetch("/api/upload-avatar", {
-          method: "POST",
-          body: formData
-        });
+      const res = await fetch("/api/upload-avatar", {
+        method: "POST",
+        headers: getAuthHeaders(),
+        credentials: "include",
+        body: formData
+      });
 
-        const data = await res.json();
-        if (data.success) {
-          showToast("Foto profil berhasil disimpan.", "success");
-          updateUserAvatar(data.avatarUrl);
-          setSelectedFile(null);
-          setPreviewUrl("");
-          await refreshData();
-        } else {
-          showToast(data.message || "Gagal mengunggah foto.", "error");
-        }
-      } else if (avatarUrl) {
-        const res = await fetch("/api/auth/update-password", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: currentUser.id, avatarUrl })
-        });
-        const data = await res.json();
-        if (data.success) {
-          showToast("Foto profil berhasil diperbarui.", "success");
-          updateUserAvatar(avatarUrl);
-          await refreshData();
-        } else {
-          showToast(data.message || "Gagal memperbarui profil.", "error");
-        }
+      const data = await res.json();
+      const uploadedUrl = data.data?.avatarUrl || data.avatarUrl;
+      if (data.success && uploadedUrl) {
+        showToast("Foto profil berhasil disimpan.", "success");
+        updateUserAvatar(uploadedUrl);
+        setSelectedFile(null);
+        setPreviewUrl("");
+        await refreshData();
+      } else {
+        showToast(data.message || "Gagal mengunggah foto.", "error");
       }
     } catch {
       showToast("Kendala koneksi ke server.", "error");
@@ -273,7 +266,7 @@ export default function GuruProfilPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#172033] truncate">Android</p>
-                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,4 MB)</p>
+                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,7 MB)</p>
                 </div>
               </div>
 
@@ -325,6 +318,19 @@ export default function GuruProfilPage() {
           </div>
 
           <form onSubmit={handleUpdatePassword} className="space-y-3 pt-1">
+            <div>
+              <label className="block text-[11px] font-bold text-[#475569] mb-1">
+                Kata Sandi Lama (Opsional)
+              </label>
+              <input
+                type="password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="Isi jika ingin verifikasi sandi saat ini"
+                className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
@@ -413,7 +419,7 @@ export default function GuruProfilPage() {
 
             <button
               type="submit"
-              disabled={isSavingAvatar || (!selectedFile && !avatarUrl)}
+              disabled={isSavingAvatar || !selectedFile}
               className="py-2.5 px-5 rounded-2xl bg-[#1B4D3E] text-white font-bold text-xs flex items-center justify-center gap-2 hover:bg-[#153e32] transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSavingAvatar ? (

@@ -11,8 +11,6 @@ import {
   ArrowLeft,
   Check,
   X,
-  Save,
-  Loader2,
   Smartphone,
   Apple,
   List,
@@ -26,10 +24,9 @@ import { Card, CardSub } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { DeleteModal } from "@/components/ui/DeleteModal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Role } from "@/lib/mock-data";
 
 export default function AdminUsersPage() {
-  const { userList, kelasList, addUser, updateUser, deleteUser, deleteUserBulk, showToast } = useMizan();
+  const { userList, updateUser, deleteUser, deleteUserBulk, showToast } = useMizan();
 
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [searchQuery, setSearchQuery] = useState("");
@@ -46,20 +43,8 @@ export default function AdminUsersPage() {
     ids: []
   });
 
-  const [isAddingUser, setIsAddingUser] = useState(false);
   const [editingPasswordUserId, setEditingPasswordUserId] = useState<string | null>(null);
   const [newPasswordVal, setNewPasswordVal] = useState("");
-
-  const [formData, setFormData] = useState({
-    name: "",
-    username: "",
-    password: "",
-    role: "GURU" as Role,
-    gender: "Putra" as "Putra" | "Putri",
-    assignedClass: "1A"
-  });
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const totalTeachersPutra = userList.filter((u) => u.role === "GURU" && u.gender === "Putra").length;
   const totalTeachersPutri = userList.filter((u) => u.role === "GURU" && u.gender === "Putri").length;
@@ -90,43 +75,6 @@ export default function AdminUsersPage() {
     const start = (safePage - 1) * PAGE_SIZE;
     return filteredUsers.slice(start, start + PAGE_SIZE);
   }, [filteredUsers, safePage]);
-
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name.trim() || !formData.username.trim() || !formData.password.trim()) {
-      showToast("Nama, username, dan password wajib diisi.", "error");
-      return;
-    }
-
-    setIsSubmitting(true);
-    let roleTitle = "Pembina Santri Putra";
-    if (formData.role === "SUPER_ADMIN") {
-      roleTitle = "Super Admin Pengasuhan";
-    } else if (formData.role === "PENGASUHAN") {
-      roleTitle = formData.gender === "Putri" ? "Pengasuhan Santriwati Putri" : "Pengasuhan Santri Putra";
-    } else {
-      roleTitle = formData.gender === "Putri" ? "Pembina Santriwati Putri" : "Pembina Santri Putra";
-    }
-
-    const res = await addUser({
-      ...formData,
-      roleTitle,
-      username: formData.username.trim().toLowerCase()
-    });
-
-    setIsSubmitting(false);
-    if (res.success) {
-      setIsAddingUser(false);
-      setFormData({
-        name: "",
-        username: "",
-        password: "",
-        role: "GURU",
-        gender: "Putra",
-        assignedClass: kelasList[0] || "1A"
-      });
-    }
-  };
 
   const handleSavePassword = async (userId: string) => {
     if (!newPasswordVal || newPasswordVal.length < 4) {
@@ -261,149 +209,6 @@ export default function AdminUsersPage() {
           </CardSub>
         </div>
 
-        {isAddingUser && (
-          <Card className="p-4 sm:p-5 space-y-4 bg-white border border-[#1B4D3E]/30 shadow-md">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
-              <div className="flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-[#1B4D3E]" />
-                <h2 className="text-xs sm:text-sm font-bold text-[#172033] uppercase tracking-wider">
-                  Formulir Buat Akun Pengguna Baru
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddingUser(false)}
-                className="text-[#94A3B8] hover:text-[#172033]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateUser} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                    Nama Lengkap & Gelar
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Contoh: Ustadz Zulkifli, S.Pd.I"
-                    className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                    Username (Terkunci permanen setelah dibuat)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.username}
-                    onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })}
-                    placeholder="Contoh: ustadz_zul"
-                    className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl font-mono focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                    Kata Sandi Awal
-                  </label>
-                  <input
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="Minimal 4 karakter"
-                    className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                    Peran Pengguna
-                  </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as Role })}
-                    className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
-                  >
-                    <option value="GURU">Guru / Pembina Asrama</option>
-                    <option value="PENGASUHAN">Bagian Pengasuhan & BK (Presensi Sholat)</option>
-                    <option value="SATPAM">Petugas Keamanan Gerbang (Satpam)</option>
-                    <option value="SUPER_ADMIN">Super Admin Pengasuhan</option>
-                  </select>
-                </div>
-
-                {formData.role === "GURU" && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                        Kategori Pembina
-                      </label>
-                      <select
-                        value={formData.gender}
-                        onChange={(e) => setFormData({ ...formData, gender: e.target.value as "Putra" | "Putri" })}
-                        className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
-                      >
-                        <option value="Putra">L (Laki-laki)</option>
-                        <option value="Putri">P (Perempuan)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                        Kelas Binaan Utama
-                      </label>
-                      <select
-                        value={formData.assignedClass}
-                        onChange={(e) => setFormData({ ...formData, assignedClass: e.target.value })}
-                        className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
-                      >
-                        <option value="">Bebas Tugas (Lepas Kelas)</option>
-                        {(kelasList && kelasList.length > 0 ? kelasList : ["1A", "1B", "1C", "1D", "2A", "2B", "2C", "2D", "3A", "3B", "3C", "3D", "4A", "4B", "5A", "6A"]).map((cls) => (
-                          <option key={cls} value={cls}>{cls}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddingUser(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6]"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold flex items-center gap-1.5 hover:bg-[#153e32] disabled:opacity-60"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Simpan</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </Card>
-        )}
-
         <Card className="p-4 sm:p-5 space-y-3 bg-white">
           <div className="flex items-center justify-between pb-1 border-b border-[#E2E8F0]">
             <div className="flex items-center gap-2">
@@ -425,7 +230,7 @@ export default function AdminUsersPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#172033] truncate">Android</p>
-                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,4 MB)</p>
+                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,7 MB)</p>
                 </div>
               </div>
 

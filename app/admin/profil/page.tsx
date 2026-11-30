@@ -20,7 +20,8 @@ import {
   RotateCcw,
   Smartphone,
   Apple,
-  Download
+  Download,
+  Lock
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -29,12 +30,13 @@ import { Avatar } from "@/components/ui/Avatar";
 
 export default function AdminProfilPage() {
   const router = useRouter();
-  const { currentUser, logoutUser, showToast, refreshData, updateUserAvatar, updateUser } = useMizan();
+  const { currentUser, logoutUser, showToast, refreshData, updateUserAvatar, updateUser, getAuthHeaders } = useMizan();
 
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [gender, setGender] = useState<"Putra" | "Putri">("Putra");
 
+  const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -78,13 +80,16 @@ export default function AdminProfilPage() {
 
       const res = await fetch("/api/upload-avatar", {
         method: "POST",
+        headers: getAuthHeaders(),
+        credentials: "include",
         body: formData
       });
 
       const data = await res.json();
-      if (data.success && data.avatarUrl) {
+      const uploadedUrl = data.data?.avatarUrl || data.avatarUrl;
+      if (data.success && uploadedUrl) {
         showToast("Foto profil admin berhasil diperbarui.", "success");
-        updateUserAvatar(data.avatarUrl);
+        updateUserAvatar(uploadedUrl);
         setSelectedFile(null);
         setPreviewUrl("");
         await refreshData();
@@ -103,7 +108,7 @@ export default function AdminProfilPage() {
       gender === "Putri" ? "/default-avatar-ustadzah.jpg" : "/default-avatar-ustadz.jpg";
     setIsSavingAvatar(true);
     try {
-      const res = await updateUser(currentUser.id, { avatar_url: defaultUrl });
+      const res = await updateUser(currentUser.id, { avatarUrl: defaultUrl });
       if (res.success) {
         updateUserAvatar(defaultUrl);
         setSelectedFile(null);
@@ -126,7 +131,6 @@ export default function AdminProfilPage() {
     try {
       const res = await updateUser(currentUser.id, {
         name: name.trim(),
-        username: username.trim(),
         gender
       });
 
@@ -154,12 +158,18 @@ export default function AdminProfilPage() {
     try {
       const res = await fetch("/api/auth/update-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: currentUser.id, newPassword })
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({
+          userId: currentUser.id,
+          ...(oldPassword ? { oldPassword } : {}),
+          newPassword
+        })
       });
       const data = await res.json();
       if (data.success) {
         showToast("Kata sandi admin berhasil diperbarui.", "success");
+        setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
       } else {
@@ -354,17 +364,23 @@ export default function AdminProfilPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                  Username Akun
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-[#475569]">
+                    Username Akun
+                  </label>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#94A3B8]">
+                    <Lock className="w-3 h-3" /> Terkunci
+                  </span>
+                </div>
                 <div className="relative flex items-center">
                   <span className="absolute left-3 text-xs font-bold text-[#94A3B8]">@</span>
                   <input
                     type="text"
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    readOnly
+                    disabled
                     placeholder="admin"
-                    className="w-full pl-7 pr-3.5 py-2.5 text-xs bg-[#FAF7EE] border border-[#E2EBF4] rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none font-mono font-bold text-[#1B4D3E]"
+                    className="w-full pl-7 pr-3.5 py-2.5 text-xs bg-[#EEF2F6] border border-[#E2EBF4] rounded-xl font-mono font-bold text-[#64748B] cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -432,6 +448,19 @@ export default function AdminProfilPage() {
             </div>
 
             <form onSubmit={handleUpdatePassword} className="space-y-3.5">
+              <div>
+                <label className="block text-[11px] font-bold text-[#475569] mb-1">
+                  Kata Sandi Lama (Opsional)
+                </label>
+                <input
+                  type="password"
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  placeholder="Isi jika ingin verifikasi sandi saat ini"
+                  className="w-full px-3 py-2.5 text-xs bg-[#FAF7EE] border border-[#E2EBF4] rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
+                />
+              </div>
+
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
                   Kata Sandi Baru

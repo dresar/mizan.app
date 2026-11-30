@@ -183,14 +183,34 @@ func GetMe(cfg *config.Config) fiber.Handler {
 		defer cancel()
 
 		var profile models.UserProfile
-		if strings.HasPrefix(payload.UserID, "ortu-") {
-			nis := payload.Username
+		err = pool.QueryRow(ctx, `
+			SELECT 
+				id, username, name, role, COALESCE(role_title, ''), 
+				COALESCE(avatar_initials, ''), COALESCE(avatar_url, ''), 
+				gender, COALESCE(assigned_class, ''), is_active, COALESCE(santri_id, '')
+			FROM users 
+			WHERE id = $1 AND is_active = true
+			LIMIT 1
+		`, payload.UserID).Scan(
+			&profile.ID, &profile.Username, &profile.Name, &profile.Role,
+			&profile.RoleTitle, &profile.AvatarInitials, &profile.AvatarURL,
+			&profile.Gender, &profile.AssignedClass, &profile.IsActive, &profile.SantriID,
+		)
+		if err == nil {
+			if profile.Role == models.RoleOrtu && profile.SantriID == "" && strings.HasPrefix(profile.ID, "ortu-") {
+				profile.SantriID = strings.TrimPrefix(profile.ID, "ortu-")
+			}
+			return c.JSON(fiber.Map{"authenticated": true, "user": profile})
+		}
+
+		if errors.Is(err, pgx.ErrNoRows) && strings.HasPrefix(payload.UserID, "ortu-") {
+			santriID := strings.TrimPrefix(payload.UserID, "ortu-")
 			var santri models.Santri
-			err := pool.QueryRow(ctx, `
-				SELECT id, nis, name, gender, class, COALESCE(wali_name, '')
-				FROM santri WHERE LOWER(nis) = LOWER($1) LIMIT 1
-			`, nis).Scan(&santri.ID, &santri.NIS, &santri.Name, &santri.Gender, &santri.Class, &santri.WaliName)
-			if err == nil {
+			errS := pool.QueryRow(ctx, `
+				SELECT id, nis, name, gender, class, COALESCE(wali_name, ''), COALESCE(avatar_url, '')
+				FROM santri WHERE id = $1 OR LOWER(nis) = LOWER($2) LIMIT 1
+			`, santriID, payload.Username).Scan(&santri.ID, &santri.NIS, &santri.Name, &santri.Gender, &santri.Class, &santri.WaliName, &santri.AvatarURL)
+			if errS == nil {
 				waliName := santri.WaliName
 				if waliName == "" {
 					waliName = "Wali " + santri.Name
@@ -202,6 +222,7 @@ func GetMe(cfg *config.Config) fiber.Handler {
 					Role:           models.RoleOrtu,
 					RoleTitle:      "Wali Santri (" + santri.Name + ")",
 					AvatarInitials: "WS",
+					AvatarURL:      santri.AvatarURL,
 					Gender:         santri.Gender,
 					AssignedClass:  santri.Class,
 					IsActive:       true,
@@ -211,24 +232,7 @@ func GetMe(cfg *config.Config) fiber.Handler {
 			}
 		}
 
-		err = pool.QueryRow(ctx, `
-			SELECT 
-				id, username, name, role, COALESCE(role_title, ''), 
-				COALESCE(avatar_initials, ''), COALESCE(avatar_url, ''), 
-				gender, COALESCE(assigned_class, ''), is_active
-			FROM users 
-			WHERE id = $1 AND is_active = true
-			LIMIT 1
-		`, payload.UserID).Scan(
-			&profile.ID, &profile.Username, &profile.Name, &profile.Role,
-			&profile.RoleTitle, &profile.AvatarInitials, &profile.AvatarURL,
-			&profile.Gender, &profile.AssignedClass, &profile.IsActive,
-		)
-		if err != nil {
-			return c.JSON(fiber.Map{"authenticated": false, "user": nil})
-		}
-
-		return c.JSON(fiber.Map{"authenticated": true, "user": profile})
+		return c.JSON(fiber.Map{"authenticated": false, "user": nil})
 	}
 }
 
@@ -238,8 +242,20 @@ func UpdatePassword(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusBadRequest, "Permintaan tidak valid")
 	}
 
+	callerID, _ := c.Locals("user_id").(string)
+	callerRole, _ := c.Locals("role").(models.Role)
+	if callerID == "" || callerRole == "" {
+		return utils.SendError(c, fiber.StatusUnauthorized, "Sesi login tidak valid")
+	}
+	if callerRole != models.RoleSuperAdmin && callerID != req.UserID {
+		return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah kata sandi pengguna lain")
+	}
+
 	if req.UserID == "" || req.NewPassword == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "ID Pengguna dan kata sandi baru dibutuhkan")
+	}
+	if len(req.NewPassword) < 4 {
+		return utils.SendError(c, fiber.StatusBadRequest, "Kata sandi minimal 4 karakter")
 	}
 
 	pool := database.GetPool()
@@ -249,6 +265,22 @@ func UpdatePassword(c *fiber.Ctx) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
+	if req.OldPassword != "" {
+		var currentPassword string
+		errPwd := pool.QueryRow(ctx, `SELECT password FROM users WHERE id = $1 LIMIT 1`, req.UserID).Scan(&currentPassword)
+		if errPwd == nil {
+			if currentPassword != req.OldPassword {
+				return utils.SendError(c, fiber.StatusUnauthorized, "Kata sandi lama tidak sesuai")
+			}
+		} else if errors.Is(errPwd, pgx.ErrNoRows) && strings.HasPrefix(req.UserID, "ortu-") {
+			if req.OldPassword != "RDS1234" && req.OldPassword != "RDS123" && req.OldPassword != "password123" {
+				return utils.SendError(c, fiber.StatusUnauthorized, "Kata sandi lama tidak sesuai")
+			}
+		} else {
+			return utils.SendError(c, fiber.StatusNotFound, "Pengguna tidak ditemukan")
+		}
+	}
 
 	res, err := pool.Exec(ctx, `
 		UPDATE users 
@@ -359,6 +391,20 @@ func ForgotPassword(c *fiber.Ctx) error {
 		return utils.SendSuccess(c, fiber.Map{"username": nis}, "Kata sandi berhasil direset")
 	}
 
+	callerRole, _ := c.Locals("role").(models.Role)
+	if callerRole != models.RoleSuperAdmin {
+		var currentPwd string
+		errUser := pool.QueryRow(ctx, `
+			SELECT password FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1
+		`, username).Scan(&currentPwd)
+		if errUser != nil {
+			return utils.SendError(c, fiber.StatusNotFound, "Akun atau NIS tidak ditemukan")
+		}
+		if verif == "" || verif != currentPwd {
+			return utils.SendError(c, fiber.StatusForbidden, "Reset sandi akun pengelola memerlukan otoritas Admin atau verifikasi sandi saat ini")
+		}
+	}
+
 	res, err := pool.Exec(ctx, `
 		UPDATE users SET password = $1, updated_at = NOW()
 		WHERE LOWER(username) = LOWER($2)
@@ -380,6 +426,16 @@ func UpdateOrtuProfile(c *fiber.Ctx) error {
 	}
 	if err := c.BodyParser(&req); err != nil || req.SantriID == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "ID Santri wajib diisi")
+	}
+
+	if callerRole, ok := c.Locals("role").(models.Role); ok && callerRole != "" {
+		callerID, _ := c.Locals("user_id").(string)
+		if callerRole == models.RoleOrtu && callerID != "ortu-"+req.SantriID {
+			return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah profil wali santri lain")
+		}
+		if callerRole != models.RoleOrtu && callerRole != models.RoleSuperAdmin && callerRole != models.RolePengasuhan {
+			return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah profil wali")
+		}
 	}
 
 	pool := database.GetPool()

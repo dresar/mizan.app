@@ -23,8 +23,9 @@ import { Avatar } from "@/components/ui/Avatar";
 
 export default function PengasuhanProfilPage() {
   const router = useRouter();
-  const { currentUser, logoutUser, showToast, refreshData, updateUserAvatar } = useMizan();
+  const { currentUser, logoutUser, showToast, refreshData, updateUserAvatar, getAuthHeaders } = useMizan();
 
+  const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -47,12 +48,18 @@ export default function PengasuhanProfilPage() {
     try {
       const res = await fetch("/api/auth/update-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: currentUser.id, newPassword })
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({
+          userId: currentUser.id,
+          ...(oldPassword ? { oldPassword } : {}),
+          newPassword
+        })
       });
       const data = await res.json();
       if (data.success) {
         showToast("Kata sandi berhasil diperbarui.", "success");
+        setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
       } else {
@@ -88,13 +95,16 @@ export default function PengasuhanProfilPage() {
 
       const res = await fetch("/api/upload-avatar", {
         method: "POST",
+        headers: getAuthHeaders(),
+        credentials: "include",
         body: formData
       });
 
       const data = await res.json();
-      if (data.success) {
+      const uploadedUrl = data.data?.avatarUrl || data.avatarUrl;
+      if (data.success && uploadedUrl) {
         showToast("Foto profil berhasil disimpan.", "success");
-        updateUserAvatar(data.avatarUrl);
+        updateUserAvatar(uploadedUrl);
         setSelectedFile(null);
         setPreviewUrl("");
         await refreshData();
@@ -197,7 +207,7 @@ export default function PengasuhanProfilPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#172033] truncate">Android</p>
-                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,4 MB)</p>
+                  <p className="text-[10px] text-[#64748B] truncate">.apk (2,7 MB)</p>
                 </div>
               </div>
 
@@ -305,6 +315,19 @@ export default function PengasuhanProfilPage() {
           </div>
 
           <form onSubmit={handleUpdatePassword} className="space-y-3 pt-1">
+            <div>
+              <label className="block text-[11px] font-bold text-[#475569] mb-1">
+                Kata Sandi Lama (Opsional)
+              </label>
+              <input
+                type="password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="Isi jika ingin verifikasi sandi saat ini"
+                className="w-full px-3 py-2 text-xs bg-[#EEF2F6] border border-transparent rounded-xl focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">

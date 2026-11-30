@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"gobackend/config"
+	"gobackend/internal/models"
 )
 
 func TestClampAbsensiScore(t *testing.T) {
@@ -240,5 +241,78 @@ func TestCreateSambanganPastDateValidation(t *testing.T) {
 	}
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Fatalf("expected 400 for past tanggalSambang, got %d", resp.StatusCode)
+	}
+}
+
+func TestUpdatePasswordAuthorization(t *testing.T) {
+	app := fiber.New()
+	app.Post("/update-password", func(c *fiber.Ctx) error {
+		if uid := c.Get("X-Test-User"); uid != "" {
+			c.Locals("user_id", uid)
+		}
+		if role := c.Get("X-Test-Role"); role != "" {
+			c.Locals("role", models.Role(role))
+		}
+		return c.Next()
+	}, UpdatePassword)
+
+	cases := []struct {
+		name     string
+		uid      string
+		role     string
+		payload  string
+		wantCode int
+	}{
+		{"unauthenticated rejected", "", "", `{"userId":"guru-1","newPassword":"1234"}`, fiber.StatusUnauthorized},
+		{"other user forbidden for guru", "guru-1", "GURU", `{"userId":"admin-1","newPassword":"1234"}`, fiber.StatusForbidden},
+		{"short password rejected", "guru-1", "GURU", `{"userId":"guru-1","newPassword":"12"}`, fiber.StatusBadRequest},
+		{"super admin allowed to reach db check", "admin-1", "SUPER_ADMIN", `{"userId":"guru-1","newPassword":"1234"}`, fiber.StatusServiceUnavailable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/update-password", strings.NewReader(tc.payload))
+			req.Header.Set("Content-Type", "application/json")
+			if tc.uid != "" {
+				req.Header.Set("X-Test-User", tc.uid)
+			}
+			if tc.role != "" {
+				req.Header.Set("X-Test-Role", tc.role)
+			}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tc.wantCode {
+				t.Fatalf("got status %d, want %d", resp.StatusCode, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestUploadAvatarOwnershipGuard(t *testing.T) {
+	app := fiber.New()
+	cfg := &config.Config{StaticWebDir: t.TempDir()}
+	app.Post("/upload-avatar", func(c *fiber.Ctx) error {
+		c.Locals("user_id", "guru-1")
+		c.Locals("role", models.RoleGuru)
+		return c.Next()
+	}, UploadAvatar(cfg))
+
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	_ = w.WriteField("userId", "admin-1")
+	part, _ := w.CreateFormFile("file", "avatar.png")
+	_, _ = part.Write([]byte("png"))
+	_ = w.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/upload-avatar", &body)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("expected 403 when guru uploads avatar for admin, got %d", resp.StatusCode)
 	}
 }

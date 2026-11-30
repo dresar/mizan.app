@@ -12,6 +12,7 @@ import (
 
 	"gobackend/config"
 	"gobackend/internal/database"
+	"gobackend/internal/models"
 	"gobackend/internal/utils"
 )
 
@@ -46,6 +47,22 @@ func UploadAvatar(cfg *config.Config) fiber.Handler {
 
 		userId := c.FormValue("userId")
 		santriId := c.FormValue("santriId")
+
+		if callerRole, ok := c.Locals("role").(models.Role); ok && callerRole != "" {
+			callerID, _ := c.Locals("user_id").(string)
+			if santriId != "" {
+				allowedStaff := callerRole == models.RoleSuperAdmin || callerRole == models.RolePengasuhan || callerRole == models.RoleGuru
+				allowedOrtu := callerRole == models.RoleOrtu && callerID == "ortu-"+santriId
+				if !allowedStaff && !allowedOrtu {
+					return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah foto santri ini")
+				}
+			} else if userId != "" && userId != "anonymous" && userId != "app-logo" {
+				if callerRole != models.RoleSuperAdmin && callerID != userId {
+					return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah foto pengguna lain")
+				}
+			}
+		}
+
 		prefix := userId
 		if santriId != "" {
 			prefix = santriId
