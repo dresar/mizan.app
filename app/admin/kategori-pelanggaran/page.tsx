@@ -2,19 +2,22 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Folder,
   Layers,
   Search,
   ChevronRight,
   Sparkles,
-  Sliders,
   List,
-  LayoutGrid
+  LayoutGrid,
+  Edit2,
+  Trash2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
+import { DeleteModal } from "@/components/ui/DeleteModal";
 import { INITIAL_CATEGORIES } from "@/lib/mock-data";
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string; lightBg: string }> = {
@@ -26,9 +29,27 @@ const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string
 };
 
 export default function AdminKategoriPelanggaranPage() {
-  const { categories } = useMizan();
+  const router = useRouter();
+  const { categories, deleteCategory } = useMizan();
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [deleteModalState, setDeleteModalState] = useState<{
+    isOpen: boolean;
+    code?: string;
+    name?: string;
+    isLoading?: boolean;
+  }>({ isOpen: false });
+
+  const handleConfirmDelete = async () => {
+    if (!deleteModalState.code) return;
+    setDeleteModalState((prev) => ({ ...prev, isLoading: true }));
+    try {
+      await deleteCategory(deleteModalState.code);
+      setDeleteModalState({ isOpen: false });
+    } finally {
+      setDeleteModalState((prev) => ({ ...prev, isLoading: false }));
+    }
+  };
 
   const effectiveCategories = useMemo(() => {
     return categories && categories.length > 0 ? categories : INITIAL_CATEGORIES;
@@ -228,7 +249,7 @@ export default function AdminKategoriPelanggaranPage() {
                     <th className="py-3 px-3.5 text-center">Hasanah</th>
                     <th className="py-3 px-3.5 text-center">Sayyi&apos;ah</th>
                     <th className="py-3 px-3.5">Contoh Unsur</th>
-                    <th className="py-3 px-3.5 text-center w-24">Aksi</th>
+                    <th className="py-3 px-3.5 text-center w-40">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2EBF4]">
@@ -266,12 +287,29 @@ export default function AdminKategoriPelanggaranPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-3.5 text-center">
-                        <Link
-                          href={`/admin/kategori-pelanggaran/${cat.code}`}
-                          className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-[#1B4D3E] text-white hover:bg-[#153e32] text-xs font-bold transition-colors"
-                        >
-                          Detail
-                        </Link>
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <Link
+                            href={`/admin/kategori-pelanggaran/${cat.code}`}
+                            className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-[#1B4D3E] text-white hover:bg-[#153e32] text-xs font-bold transition-colors"
+                          >
+                            Detail
+                          </Link>
+                          <Link
+                            href={`/admin/kategori-pelanggaran/kategori?editCode=${encodeURIComponent(cat.code)}`}
+                            className="p-1.5 rounded-xl bg-[#EEF2F6] text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                            title="Edit Kategori"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteModalState({ isOpen: true, code: cat.code, name: cat.name })}
+                            className="p-1.5 rounded-xl bg-red-50 text-red-500 hover:text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+                            title="Hapus Kategori"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -289,10 +327,10 @@ export default function AdminKategoriPelanggaranPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             {filteredCategories.map((cat) => (
-              <Link
+              <div
                 key={cat.code}
-                href={`/admin/kategori-pelanggaran/${cat.code}`}
-                className="group p-5 rounded-2xl bg-white border border-[#E2EBF4] hover:border-[#1B4D3E] hover:shadow-md transition-all flex flex-col justify-between"
+                onClick={() => router.push(`/admin/kategori-pelanggaran/${cat.code}`)}
+                className="group cursor-pointer p-5 rounded-2xl bg-white border border-[#E2EBF4] hover:border-[#1B4D3E] hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#F1F5F9]">
@@ -365,13 +403,35 @@ export default function AdminKategoriPelanggaranPage() {
                 </div>
 
                 <div className="pt-4 mt-3 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-bold text-[#1B4D3E]">
-                  <span>Kelola Unsur & Indikator</span>
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <Link
+                      href={`/admin/kategori-pelanggaran/kategori?editCode=${encodeURIComponent(cat.code)}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2F6] text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors text-[11px] font-bold"
+                      title="Edit Kategori"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      <span>Edit</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteModalState({ isOpen: true, code: cat.code, name: cat.name });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors text-[11px] font-bold cursor-pointer"
+                      title="Hapus Kategori"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
                   <span className="inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                     <span>Detail</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
-              </Link>
+              </div>
             ))}
 
             {filteredCategories.length === 0 && (
@@ -382,6 +442,19 @@ export default function AdminKategoriPelanggaranPage() {
           </div>
         )}
       </div>
+
+      <DeleteModal
+        isOpen={deleteModalState.isOpen}
+        onClose={() => setDeleteModalState({ isOpen: false })}
+        onConfirm={handleConfirmDelete}
+        title="Hapus Kategori"
+        message={
+          deleteModalState.name
+            ? `Hapus kategori "${deleteModalState.name}" (${deleteModalState.code}) beserta seluruh unsur dan indikatornya?`
+            : undefined
+        }
+        isLoading={deleteModalState.isLoading}
+      />
     </RoleShell>
   );
 }

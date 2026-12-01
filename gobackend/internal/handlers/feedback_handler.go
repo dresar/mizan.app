@@ -187,11 +187,13 @@ func CreateFeedback(h *hub.Hub) fiber.Handler {
 
 func UpdateFeedbackStatus(c *fiber.Ctx) error {
 	var req struct {
-		ID         string                `json:"id"`
-		Status     models.FeedbackStatus `json:"status"`
-		AdminNotes string                `json:"adminNotes"`
+		ID           string                `json:"id"`
+		Status       models.FeedbackStatus `json:"status"`
+		AdminNotes   *string               `json:"adminNotes"`
+		AIAnalysis   json.RawMessage       `json:"aiAnalysis"`
+		CustomPrompt *string               `json:"customPrompt"`
 	}
-	if err := c.BodyParser(&req); err != nil || req.ID == "" {
+	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "ID feedback dibutuhkan")
 	}
 
@@ -203,13 +205,21 @@ func UpdateFeedbackStatus(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	var rawAI []byte
+	trimmedAI := strings.TrimSpace(string(req.AIAnalysis))
+	if trimmedAI != "" && trimmedAI != "null" {
+		rawAI = req.AIAnalysis
+	}
+
 	_, err := pool.Exec(ctx, `
 		UPDATE feedbacks SET
 			status = COALESCE(NULLIF($1, ''), status),
-			admin_notes = COALESCE(NULLIF($2, ''), admin_notes),
+			admin_notes = COALESCE($2, admin_notes),
+			ai_analysis = COALESCE($3::jsonb, ai_analysis),
+			custom_prompt = COALESCE($4, custom_prompt),
 			updated_at = NOW()
-		WHERE id = $3
-	`, req.Status, req.AdminNotes, req.ID)
+		WHERE id = $5
+	`, req.Status, req.AdminNotes, rawAI, req.CustomPrompt, req.ID)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}

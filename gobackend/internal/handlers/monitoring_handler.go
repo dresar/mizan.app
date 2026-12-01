@@ -143,7 +143,7 @@ func CreateTahfidz(h *hub.Hub) fiber.Handler {
 			t.ID = randomToken("thf")
 		}
 		if t.Date == "" {
-			t.Date = time.Now().Format("2006-01-02")
+			t.Date = utils.NowWIB().Format("2006-01-02")
 		}
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -174,6 +174,72 @@ func CreateTahfidz(h *hub.Hub) fiber.Handler {
 		}
 
 		return utils.SendSuccess(c, t, "Setoran tahfidz berhasil dicatat")
+	}
+}
+
+func UpdateTahfidz(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			ID            string   `json:"id"`
+			SurahName     *string  `json:"surahName"`
+			AyatStart     *int     `json:"ayatStart"`
+			AyatEnd       *int     `json:"ayatEnd"`
+			Halaman       *float64 `json:"halaman"`
+			Juz           *int     `json:"juz"`
+			Predikat      *string  `json:"predikat"`
+			TargetJuz     *int     `json:"targetJuz"`
+			RealisasiJuz  *float64 `json:"realisasiJuz"`
+			CatatanUstadz *string  `json:"catatanUstadz"`
+			UstadzID      *string  `json:"ustadzId"`
+			UstadzName    *string  `json:"ustadzName"`
+			Date          *string  `json:"date"`
+		}
+		if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID tahfidz dibutuhkan")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := pool.Exec(ctx, `
+			UPDATE tahfidz_records SET
+				surah_name = COALESCE($1, surah_name),
+				ayat_start = COALESCE($2, ayat_start),
+				ayat_end = COALESCE($3, ayat_end),
+				halaman = COALESCE($4, halaman),
+				juz = COALESCE($5, juz),
+				predikat = COALESCE($6, predikat),
+				target_juz = COALESCE($7, target_juz),
+				realisasi_juz = COALESCE($8, realisasi_juz),
+				catatan_ustadz = COALESCE($9, catatan_ustadz),
+				ustadz_id = COALESCE($10, ustadz_id),
+				ustadz_name = COALESCE($11, ustadz_name),
+				date = COALESCE($12, date)
+			WHERE id = $13
+		`, req.SurahName, req.AyatStart, req.AyatEnd, req.Halaman, req.Juz, req.Predikat,
+			req.TargetJuz, req.RealisasiJuz, req.CatatanUstadz, req.UstadzID, req.UstadzName, req.Date, req.ID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if res.RowsAffected() == 0 {
+			return utils.SendError(c, fiber.StatusNotFound, "Catatan tahfidz tidak ditemukan")
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "tahfidz",
+				"action":  "updated",
+				"data":    req,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, req, "Catatan tahfidz berhasil diperbarui")
 	}
 }
 
@@ -293,6 +359,28 @@ func GetKesehatan(c *fiber.Ctx) error {
 	})
 }
 
+func syncSantriHealthStatus(ctx context.Context, q utils.DBQuerier, santriID string) {
+	if strings.TrimSpace(santriID) == "" {
+		return
+	}
+	var latestStatus string
+	err := q.QueryRow(ctx, `
+		SELECT COALESCE(status_rawat, '')
+		FROM kesehatan_records
+		WHERE santri_id = $1
+		ORDER BY tanggal DESC, created_at DESC
+		LIMIT 1
+	`, santriID).Scan(&latestStatus)
+	nextStatus := "Sehat"
+	if err == nil {
+		trimmed := strings.TrimSpace(latestStatus)
+		if trimmed != "" && !strings.EqualFold(trimmed, "Sembuh") && !strings.EqualFold(trimmed, "Sehat") {
+			nextStatus = trimmed
+		}
+	}
+	_, _ = q.Exec(ctx, "UPDATE santri SET current_health_status = $1, updated_at = NOW() WHERE id = $2", nextStatus, santriID)
+}
+
 func CreateKesehatan(h *hub.Hub) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var k models.KesehatanRecord
@@ -313,7 +401,7 @@ func CreateKesehatan(h *hub.Hub) fiber.Handler {
 			k.ID = randomToken("med")
 		}
 		if k.Tanggal == "" {
-			k.Tanggal = time.Now().Format("2006-01-02")
+			k.Tanggal = utils.NowWIB().Format("2006-01-02")
 		}
 		if k.StatusRawat == "" {
 			k.StatusRawat = "Rawat Jalan"
@@ -335,9 +423,7 @@ func CreateKesehatan(h *hub.Hub) fiber.Handler {
 			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 		}
 
-		_, _ = pool.Exec(ctx, `
-			UPDATE santri SET current_health_status = $1 WHERE id = $2
-		`, k.StatusRawat, k.SantriID)
+		syncSantriHealthStatus(ctx, pool, k.SantriID)
 
 		if h != nil {
 			payload, _ := json.Marshal(fiber.Map{
@@ -349,6 +435,62 @@ func CreateKesehatan(h *hub.Hub) fiber.Handler {
 		}
 
 		return utils.SendSuccess(c, k, "Catatan poskestren berhasil disimpan")
+	}
+}
+
+func UpdateKesehatan(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			ID           string  `json:"id"`
+			Tanggal      *string `json:"tanggal"`
+			Keluhan      *string `json:"keluhan"`
+			Diagnosa     *string `json:"diagnosa"`
+			TindakanObat *string `json:"tindakanObat"`
+			StatusRawat  *string `json:"statusRawat"`
+			PetugasNama  *string `json:"petugasNama"`
+			Catatan      *string `json:"catatan"`
+		}
+		if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID Rekam Medis dibutuhkan")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		var santriID string
+		err := pool.QueryRow(ctx, `
+			UPDATE kesehatan_records SET
+				tanggal = COALESCE($1, tanggal),
+				keluhan = COALESCE($2, keluhan),
+				diagnosa = COALESCE($3, diagnosa),
+				tindakan_obat = COALESCE($4, tindakan_obat),
+				status_rawat = COALESCE($5, status_rawat),
+				petugas_nama = COALESCE($6, petugas_nama),
+				catatan = COALESCE($7, catatan)
+			WHERE id = $8
+			RETURNING santri_id
+		`, req.Tanggal, req.Keluhan, req.Diagnosa, req.TindakanObat, req.StatusRawat, req.PetugasNama, req.Catatan, req.ID).Scan(&santriID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusNotFound, "Catatan poskestren tidak ditemukan")
+		}
+
+		syncSantriHealthStatus(ctx, pool, santriID)
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "kesehatan",
+				"action":  "updated",
+				"data":    req,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, req, "Catatan poskestren berhasil diperbarui")
 	}
 }
 
@@ -366,10 +508,15 @@ func DeleteKesehatan(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	var santriID string
+	_ = pool.QueryRow(ctx, "SELECT santri_id FROM kesehatan_records WHERE id = $1 LIMIT 1", id).Scan(&santriID)
+
 	_, err := pool.Exec(ctx, "DELETE FROM kesehatan_records WHERE id = $1", id)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}
+
+	syncSantriHealthStatus(ctx, pool, santriID)
 
 	return utils.SendSuccess(c, nil, "Catatan poskestren berhasil dihapus")
 }
@@ -496,13 +643,21 @@ func CreatePerizinan(h *hub.Hub) fiber.Handler {
 			}
 		}
 
-		var santriGender, santriLockedUntil, santriLockReason string
+		var santriName, santriClass, santriGender, santriLockedUntil, santriLockReason string
 		errSantri := pool.QueryRow(ctx, `
-			SELECT COALESCE(gender, ''), COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, '')
+			SELECT COALESCE(name, ''), COALESCE(class, ''), COALESCE(gender, ''), COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, '')
 			FROM santri WHERE id = $1 LIMIT 1
-		`, p.SantriID).Scan(&santriGender, &santriLockedUntil, &santriLockReason)
-		if errSantri == nil && p.Gender == "" {
-			p.Gender = santriGender
+		`, p.SantriID).Scan(&santriName, &santriClass, &santriGender, &santriLockedUntil, &santriLockReason)
+		if errSantri == nil {
+			if p.SantriName == "" {
+				p.SantriName = santriName
+			}
+			if p.SantriClass == "" {
+				p.SantriClass = santriClass
+			}
+			if p.Gender == "" {
+				p.Gender = santriGender
+			}
 		}
 		targetGender := p.Gender
 		if targetGender == "" {
@@ -703,7 +858,7 @@ func VerifyPerizinanQR(h *hub.Hub) fiber.Handler {
 			if strings.ToUpper(p.Status) != "DISETUJUI" {
 				return utils.SendError(c, fiber.StatusBadRequest, fmt.Sprintf("Izin belum disetujui (Status: %s)", p.Status))
 			}
-			nowStr := time.Now().Format("2006-01-02 15:04")
+			nowStr := utils.NowWIB().Format("2006-01-02 15:04")
 			_, _ = pool.Exec(ctx, `
 				UPDATE perizinan_records SET
 					waktu_keluar_riil = NOW(),
@@ -715,7 +870,7 @@ func VerifyPerizinanQR(h *hub.Hub) fiber.Handler {
 			p.WaktuKeluarRiil = &nowStr
 			p.PetugasGerbang = officerName
 		} else if req.Action == "KEMBALI" {
-			nowStr := time.Now().Format("2006-01-02 15:04")
+			nowStr := utils.NowWIB().Format("2006-01-02 15:04")
 			_, _ = pool.Exec(ctx, `
 				UPDATE perizinan_records SET
 					waktu_kembali_riil = NOW(),
@@ -895,6 +1050,24 @@ func CreateSambangan(h *hub.Hub) fiber.Handler {
 			s.JumlahPengunjung = 2
 		}
 
+		if s.SantriName == "" || s.Gender == "" || s.WaliName == "" {
+			var dbName, dbGender, dbWali string
+			if errS := pool.QueryRow(ctx, `
+				SELECT COALESCE(name, ''), COALESCE(gender, ''), COALESCE(wali_name, '')
+				FROM santri WHERE id = $1 LIMIT 1
+			`, s.SantriID).Scan(&dbName, &dbGender, &dbWali); errS == nil {
+				if s.SantriName == "" {
+					s.SantriName = dbName
+				}
+				if s.Gender == "" {
+					s.Gender = dbGender
+				}
+				if s.WaliName == "" {
+					s.WaliName = dbWali
+				}
+			}
+		}
+
 		_, err := pool.Exec(ctx, `
 			INSERT INTO sambangan_records (
 				id, santri_id, santri_name, gender, wali_name,
@@ -958,6 +1131,62 @@ func ApproveSambangan(h *hub.Hub) fiber.Handler {
 		}
 
 		return utils.SendSuccess(c, fiber.Map{"id": req.ID, "status": req.Status}, "Status jadwal mudif / kunjungan berhasil diperbarui")
+	}
+}
+
+func UpdateSambangan(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			ID               string  `json:"id"`
+			WaliName         *string `json:"waliName"`
+			TanggalSambang   *string `json:"tanggalSambang"`
+			SesiWaktu        *string `json:"sesiWaktu"`
+			JumlahPengunjung *int    `json:"jumlahPengunjung"`
+			Status           *string `json:"status"`
+			Catatan          *string `json:"catatan"`
+		}
+		if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID jadwal mudif / kunjungan dibutuhkan")
+		}
+		if req.Status != nil && strings.TrimSpace(*req.Status) != "" && *req.Status != "MENUNGGU" && !isValidSambanganStatus(*req.Status) {
+			return utils.SendError(c, fiber.StatusBadRequest, "Status mudif / kunjungan tidak valid")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := pool.Exec(ctx, `
+			UPDATE sambangan_records SET
+				wali_name = COALESCE($1, wali_name),
+				tanggal_sambang = COALESCE($2, tanggal_sambang),
+				sesi_waktu = COALESCE($3, sesi_waktu),
+				jumlah_pengunjung = COALESCE($4, jumlah_pengunjung),
+				status = COALESCE($5, status),
+				catatan = COALESCE($6, catatan)
+			WHERE id = $7
+		`, req.WaliName, req.TanggalSambang, req.SesiWaktu, req.JumlahPengunjung, req.Status, req.Catatan, req.ID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if res.RowsAffected() == 0 {
+			return utils.SendError(c, fiber.StatusNotFound, "Jadwal mudif / kunjungan tidak ditemukan")
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "sambangan",
+				"action":  "updated",
+				"data":    req,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, req, "Jadwal mudif / kunjungan berhasil diperbarui")
 	}
 }
 
@@ -1075,6 +1304,96 @@ func CreateCatatanMusyrif(h *hub.Hub) fiber.Handler {
 	}
 }
 
+func UpdateCatatanMusyrif(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			ID                   string  `json:"id"`
+			Periode              *string `json:"periode"`
+			AdabSosialSkor       *string `json:"adabSosialSkor"`
+			KemandirianSkor      *string `json:"kemandirianSkor"`
+			KebersihanKamarSkor  *string `json:"kebersihanKamarSkor"`
+			CatatanPerkembangan  *string `json:"catatanPerkembangan"`
+			RekomendasiUntukWali *string `json:"rekomendasiUntukWali"`
+		}
+		if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID catatan musyrif dibutuhkan")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := pool.Exec(ctx, `
+			UPDATE catatan_musyrif SET
+				periode = COALESCE($1, periode),
+				adab_sosial_skor = COALESCE($2, adab_sosial_skor),
+				kemandirian_skor = COALESCE($3, kemandirian_skor),
+				kebersihan_kamar_skor = COALESCE($4, kebersihan_kamar_skor),
+				catatan_perkembangan = COALESCE($5, catatan_perkembangan),
+				rekomendasi_untuk_wali = COALESCE($6, rekomendasi_untuk_wali)
+			WHERE id = $7
+		`, req.Periode, req.AdabSosialSkor, req.KemandirianSkor, req.KebersihanKamarSkor,
+			req.CatatanPerkembangan, req.RekomendasiUntukWali, req.ID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if res.RowsAffected() == 0 {
+			return utils.SendError(c, fiber.StatusNotFound, "Catatan musyrif tidak ditemukan")
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "catatan_musyrif",
+				"action":  "updated",
+				"data":    req,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, req, "Catatan ulasan musyrif berhasil diperbarui")
+	}
+}
+
+func DeleteCatatanMusyrif(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id := strings.TrimSpace(c.Params("id"))
+		if id == "" {
+			id = strings.TrimSpace(c.Query("id"))
+		}
+		if id == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID catatan musyrif dibutuhkan")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err := pool.Exec(ctx, "DELETE FROM catatan_musyrif WHERE id = $1", id)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "catatan_musyrif",
+				"action":  "deleted",
+				"data":    fiber.Map{"id": id},
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, nil, "Catatan ulasan musyrif berhasil dihapus")
+	}
+}
+
 func DeletePerizinan(c *fiber.Ctx) error {
 	id := c.Query("id")
 	if id == "" {
@@ -1100,13 +1419,13 @@ func DeletePerizinan(c *fiber.Ctx) error {
 func UpdatePerizinan(h *hub.Hub) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var req struct {
-			ID            string `json:"id"`
-			JenisIzin     string `json:"jenisIzin"`
-			Alasan        string `json:"alasan"`
-			TglKeluar     string `json:"tglKeluar"`
-			TglKembali    string `json:"tglKembali"`
-			Status        string `json:"status"`
-			BuktiSuratURL string `json:"buktiSuratUrl"`
+			ID            string  `json:"id"`
+			JenisIzin     string  `json:"jenisIzin"`
+			Alasan        string  `json:"alasan"`
+			TglKeluar     string  `json:"tglKeluar"`
+			TglKembali    string  `json:"tglKembali"`
+			Status        string  `json:"status"`
+			BuktiSuratURL *string `json:"buktiSuratUrl"`
 		}
 		if err := c.BodyParser(&req); err != nil || req.ID == "" {
 			return utils.SendError(c, fiber.StatusBadRequest, "Data perizinan tidak valid")
@@ -1127,7 +1446,7 @@ func UpdatePerizinan(h *hub.Hub) fiber.Handler {
 				tgl_keluar = COALESCE(NULLIF($3, ''), tgl_keluar),
 				tgl_kembali = COALESCE(NULLIF($4, ''), tgl_kembali),
 				status = COALESCE(NULLIF($5, ''), status),
-				bukti_surat_url = COALESCE(NULLIF($6, ''), bukti_surat_url)
+				bukti_surat_url = COALESCE($6, bukti_surat_url)
 			WHERE id = $7
 		`, req.JenisIzin, req.Alasan, req.TglKeluar, req.TglKembali, req.Status, req.BuktiSuratURL, req.ID)
 		if err != nil {
@@ -1317,6 +1636,61 @@ func CreateKeaktifan(h *hub.Hub) fiber.Handler {
 		}
 
 		return utils.SendSuccess(c, k, "Catatan keaktifan santri berhasil disimpan")
+	}
+}
+
+func UpdateKeaktifan(h *hub.Hub) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			ID            string   `json:"id"`
+			NamaKegiatan  *string  `json:"namaKegiatan"`
+			Kategori      *string  `json:"kategori"`
+			Peran         *string  `json:"peran"`
+			Tingkat       *string  `json:"tingkat"`
+			Tanggal       *string  `json:"tanggal"`
+			PoinApresiasi *float64 `json:"poinApresiasi"`
+			Catatan       *string  `json:"catatan"`
+		}
+		if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			return utils.SendError(c, fiber.StatusBadRequest, "ID keaktifan dibutuhkan")
+		}
+
+		pool := database.GetPool()
+		if pool == nil {
+			return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := pool.Exec(ctx, `
+			UPDATE keaktifan_records SET
+				nama_kegiatan = COALESCE($1, nama_kegiatan),
+				kategori = COALESCE($2, kategori),
+				peran = COALESCE($3, peran),
+				tingkat = COALESCE($4, tingkat),
+				tanggal = COALESCE($5, tanggal),
+				poin_apresiasi = COALESCE($6, poin_apresiasi),
+				catatan = COALESCE($7, catatan)
+			WHERE id = $8
+		`, req.NamaKegiatan, req.Kategori, req.Peran, req.Tingkat, req.Tanggal, req.PoinApresiasi, req.Catatan, req.ID)
+		if err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if res.RowsAffected() == 0 {
+			return utils.SendError(c, fiber.StatusNotFound, "Data keaktifan tidak ditemukan")
+		}
+
+		if h != nil {
+			payload, _ := json.Marshal(fiber.Map{
+				"channel": "keaktifan",
+				"action":  "updated",
+				"data":    req,
+			})
+			h.BroadcastMessage(payload)
+		}
+
+		return utils.SendSuccess(c, req, "Data keaktifan berhasil diperbarui")
 	}
 }
 

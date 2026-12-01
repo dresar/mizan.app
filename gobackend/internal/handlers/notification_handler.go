@@ -106,7 +106,7 @@ func CreateNotification(h *hub.Hub) fiber.Handler {
 		if req.TargetRole == "" {
 			req.TargetRole = "ALL"
 		}
-		nowStr := time.Now().Format("2006-01-02 15:04:05")
+		nowStr := utils.NowWIB().Format("2006-01-02 15:04:05")
 		req.CreatedAt = nowStr
 		req.UpdatedAt = nowStr
 
@@ -232,7 +232,7 @@ func UpdateNotification(c *fiber.Ctx) error {
 			if v, exists := body["isActive"]; exists && v != nil {
 				memNotifs[i].IsActive = v == true
 			}
-			memNotifs[i].UpdatedAt = time.Now().Format("2006-01-02 15:04:05")
+			memNotifs[i].UpdatedAt = utils.NowWIB().Format("2006-01-02 15:04:05")
 			break
 		}
 	}

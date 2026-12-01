@@ -69,17 +69,15 @@ func LoadConfig() *Config {
 	}
 
 	sumopodKey := os.Getenv("SUMOPOD_API_KEY")
-	if sumopodKey == "" {
-		sumopodKey = "sk-4itm0rxnVD9ng2dyPI3x3A"
-	}
-
 	bynaraKey := os.Getenv("BYNARA_API_KEY")
-	if bynaraKey == "" {
-		bynaraKey = "sk-nry-0KAezWyaGVZKiUSPmcBpT44F84a7jocNlZCCY7bLn9g"
+
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = os.Getenv("NEON_DATABASE_URL")
 	}
 
 	return &Config{
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		DatabaseURL:   dbURL,
 		Port:          port,
 		SessionSecret: secret,
 		SumopodKey:    sumopodKey,

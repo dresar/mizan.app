@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   HeartPulse,
   Search,
   Calendar,
   Filter,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -206,14 +208,23 @@ export default function AdminKesehatanPage() {
 
                 <div className="pt-2 border-t border-[#E2EBF4] flex items-center justify-between text-[10px] text-[#64748B]">
                   <span>Petugas: {r.petugasNama}</span>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteConfirmId(r.id)}
-                    className="w-7 h-7 rounded-lg text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Hapus"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <Link
+                      href={`/bk/kesehatan/catat?id=${encodeURIComponent(r.id)}`}
+                      className="w-7 h-7 rounded-lg text-[#94A3B8] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] flex items-center justify-center transition-colors"
+                      title="Edit"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirmId(r.id)}
+                      className="w-7 h-7 rounded-lg text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
+                      title="Hapus"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))

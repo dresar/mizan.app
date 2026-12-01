@@ -52,11 +52,15 @@ export function RoleShell({ children }: RoleShellProps) {
         }
       }
     } else if (pathname.startsWith("/bk")) {
-      if (pathname.startsWith("/bk/keaktifan")) {
+      if (pathname.startsWith("/bk/keaktifan") || pathname.startsWith("/bk/catatan-musyrif")) {
         if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN" && activeRole !== "GURU") {
           router.replace("/login");
         }
-      } else if (pathname === "/bk/nilai-materi") {
+      } else if (
+        pathname === "/bk/nilai-materi" ||
+        pathname.startsWith("/bk/tahfidz/tambah") ||
+        pathname.startsWith("/bk/kesehatan/catat")
+      ) {
         if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN") {
           router.replace("/login");
         }
@@ -176,8 +180,15 @@ export function RoleShell({ children }: RoleShellProps) {
       return activeRole === "SUPER_ADMIN";
     }
     if (pathname.startsWith("/bk")) {
-      if (pathname.startsWith("/bk/keaktifan")) {
+      if (pathname.startsWith("/bk/keaktifan") || pathname.startsWith("/bk/catatan-musyrif")) {
         return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN" || activeRole === "GURU";
+      }
+      if (
+        pathname === "/bk/nilai-materi" ||
+        pathname.startsWith("/bk/tahfidz/tambah") ||
+        pathname.startsWith("/bk/kesehatan/catat")
+      ) {
+        return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN";
       }
       return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN";
     }

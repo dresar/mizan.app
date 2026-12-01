@@ -8,11 +8,13 @@ import {
   Search,
   Award,
   Calendar,
-  Trash2
+  Trash2,
+  Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Avatar } from "@/components/ui/Avatar";
+import { DeleteModal } from "@/components/ui/DeleteModal";
 
 const KATEGORI_LIST = [
   "Ekstrakurikuler",
@@ -29,6 +31,8 @@ export default function PengasuhanKeaktifanPage() {
   const { keaktifanList, deleteKeaktifan, currentUser, activeRole } = useMizan();
   const [searchQuery, setSearchQuery] = useState("");
   const [kategoriFilter, setKategoriFilter] = useState("ALL");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const userGender = currentUser?.gender;
 
@@ -159,14 +163,23 @@ export default function PengasuhanKeaktifanPage() {
                   </div>
 
                   {(activeRole === "SUPER_ADMIN" || activeRole === "PENGASUHAN") && (
-                    <button
-                      type="button"
-                      onClick={() => deleteKeaktifan(item.id)}
-                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
-                      title="Hapus catatan"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Link
+                        href={`/bk/keaktifan/tambah?id=${encodeURIComponent(item.id)}`}
+                        className="p-1.5 rounded-lg text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                        title="Edit catatan"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget({ id: item.id, name: `${item.santriName} (${item.namaKegiatan})` })}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="Hapus catatan"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -174,6 +187,21 @@ export default function PengasuhanKeaktifanPage() {
           )}
         </div>
       </div>
+
+      <DeleteModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setIsDeleting(true);
+          await deleteKeaktifan(deleteTarget.id);
+          setIsDeleting(false);
+          setDeleteTarget(null);
+        }}
+        title="Hapus Catatan Keaktifan"
+        message={deleteTarget ? `Yakin ingin menghapus catatan keaktifan ${deleteTarget.name}?` : undefined}
+        isLoading={isDeleting}
+      />
     </RoleShell>
   );
 }

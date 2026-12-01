@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import Link from "next/link";
 import {
   BookOpen,
   Search,
@@ -15,7 +16,8 @@ import {
   ChevronDown,
   MoreVertical,
   User,
-  Sparkles
+  Sparkles,
+  Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -434,7 +436,7 @@ export default function AdminTahfidzPage() {
                   <tbody className="divide-y divide-[#E2EBF4]">
                     {paginatedTahfidz.map((t, idx) => {
                       const rowNumber = (currentPage - 1) * PAGE_SIZE + idx + 1;
-                      const avatarUrl = santriAvatarMap.get(t.santriId) || santriAvatarMap.get(t.santriName.toLowerCase()) || (t.gender === "Putri" ? "/default-avatar-santriwati.jpg" : "/default-avatar-santri.jpg");
+                      const avatarUrl = santriAvatarMap.get(t.santriId) || santriAvatarMap.get(t.santriName.toLowerCase()) || (t.gender === "Putri" ? "/default-avatar-ustadzah.jpg" : "/default-avatar-ustadz.jpg");
 
                       return (
                         <tr key={t.id} className="hover:bg-[#FAF7EE]/60 transition-colors group">
@@ -462,7 +464,7 @@ export default function AdminTahfidzPage() {
                                     alt={t.santriName}
                                     className="w-full h-full object-cover"
                                     onError={(e) => {
-                                      e.currentTarget.src = t.gender === "Putri" ? "/default-avatar-santriwati.jpg" : "/default-avatar-santri.jpg";
+                                      e.currentTarget.src = t.gender === "Putri" ? "/default-avatar-ustadzah.jpg" : "/default-avatar-ustadz.jpg";
                                     }}
                                   />
                                 </div>
@@ -535,6 +537,14 @@ export default function AdminTahfidzPage() {
                                 </button>
                                 {activeActionMenuId === t.id && (
                                   <div className="absolute right-0 top-full mt-1 w-36 rounded-xl bg-white shadow-xl border border-[#E2EBF4] z-50 p-1 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                                    <Link
+                                      href={`/bk/tahfidz/tambah?id=${encodeURIComponent(t.id)}`}
+                                      onClick={() => setActiveActionMenuId(null)}
+                                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#172033] hover:bg-[#FAF7EE] flex items-center gap-1.5 transition-colors"
+                                    >
+                                      <Edit2 className="w-3.5 h-3.5 text-[#1B4D3E]" />
+                                      <span>Edit</span>
+                                    </Link>
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -568,7 +578,7 @@ export default function AdminTahfidzPage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
               {paginatedTahfidz.map((t) => {
-                const avatarUrl = santriAvatarMap.get(t.santriId) || santriAvatarMap.get(t.santriName.toLowerCase()) || (t.gender === "Putri" ? "/default-avatar-santriwati.jpg" : "/default-avatar-santri.jpg");
+                const avatarUrl = santriAvatarMap.get(t.santriId) || santriAvatarMap.get(t.santriName.toLowerCase()) || (t.gender === "Putri" ? "/default-avatar-ustadzah.jpg" : "/default-avatar-ustadz.jpg");
 
                 return (
                   <div
@@ -593,7 +603,7 @@ export default function AdminTahfidzPage() {
                         src={avatarUrl}
                         alt={t.santriName}
                         onError={(e) => {
-                          e.currentTarget.src = t.gender === "Putri" ? "/default-avatar-santriwati.jpg" : "/default-avatar-santri.jpg";
+                          e.currentTarget.src = t.gender === "Putri" ? "/default-avatar-ustadzah.jpg" : "/default-avatar-ustadz.jpg";
                         }}
                         className="w-full h-full object-cover object-top group-hover:scale-108 transition-transform duration-700 ease-out"
                       />
@@ -641,14 +651,23 @@ export default function AdminTahfidzPage() {
                           {t.predikat}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDeleteSingle(t.id)}
-                          className="p-1 rounded-lg text-[#94A3B8] hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                          title="Hapus Catatan"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <Link
+                            href={`/bk/tahfidz/tambah?id=${encodeURIComponent(t.id)}`}
+                            className="p-1 rounded-lg text-[#94A3B8] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                            title="Edit Catatan"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDeleteSingle(t.id)}
+                            className="p-1 rounded-lg text-[#94A3B8] hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                            title="Hapus Catatan"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>

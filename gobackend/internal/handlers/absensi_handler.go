@@ -36,22 +36,26 @@ func loadAbsensiScoreByStatus(ctx context.Context, tx pgx.Tx, status string) flo
 }
 
 func applySantriAbsensiDeltaInTx(ctx context.Context, tx pgx.Tx, santriID string, scoreDelta float64, hadirDelta int, alpaDelta int) error {
-	var curScore float64
-	if err := tx.QueryRow(ctx, "SELECT current_score FROM santri WHERE id = $1 FOR UPDATE", santriID).Scan(&curScore); err != nil {
+	var curScore, baseScore float64
+	if err := tx.QueryRow(ctx, "SELECT current_score, base_score FROM santri WHERE id = $1 FOR UPDATE", santriID).Scan(&curScore, &baseScore); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return err
 	}
-	maxScore := utils.MaxScoreFromSettings(utils.LoadGeneralSettings(ctx, tx))
+	sm := loadSettingsMap(ctx, tx)
+	maxScore := maxScoreFromMap(sm)
 	newScore := clampScoreWithMax(curScore+scoreDelta, maxScore)
+	newStatus := computeSantriStatus(sm, newScore, baseScore)
 	_, err := tx.Exec(ctx, `
 		UPDATE santri SET
 			current_score = $1,
 			total_hadir = GREATEST(0, COALESCE(total_hadir, 0) + $2),
-			total_alpa = GREATEST(0, COALESCE(total_alpa, 0) + $3)
-		WHERE id = $4
-	`, newScore, hadirDelta, alpaDelta, santriID)
+			total_alpa = GREATEST(0, COALESCE(total_alpa, 0) + $3),
+			status = $4,
+			updated_at = NOW()
+		WHERE id = $5
+	`, newScore, hadirDelta, alpaDelta, newStatus, santriID)
 	return err
 }
 
@@ -200,7 +204,10 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 
 		savedCount := 0
 		nowStr := utils.NowWIB().Format("15:04 WIB")
-		maxScore := utils.MaxScoreFromSettings(utils.LoadGeneralSettings(ctx, tx))
+		sm := loadSettingsMap(ctx, tx)
+		maxScore := maxScoreFromMap(sm)
+		bonusHadir := settingFloatAny(sm, []string{"absenHadirScore", "bonusHadir"}, 0.05)
+		penaltyAlpa := settingFloatAny(sm, []string{"absenAlpaScore", "penaltyAlpa"}, -0.05)
 		syncGuruID := payload.GuruID
 		syncGuruName := payload.GuruName
 
@@ -212,8 +219,8 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 				syncGuruName = rec.GuruName
 			}
 			var santriName, dbClass, dbGender string
-			var curScore float64
-			errSantri := tx.QueryRow(ctx, "SELECT name, class, gender, current_score FROM santri WHERE id = $1 FOR UPDATE", rec.SantriID).Scan(&santriName, &dbClass, &dbGender, &curScore)
+			var curScore, baseScore float64
+			errSantri := tx.QueryRow(ctx, "SELECT name, class, gender, current_score, base_score FROM santri WHERE id = $1 FOR UPDATE", rec.SantriID).Scan(&santriName, &dbClass, &dbGender, &curScore, &baseScore)
 			if santriName == "" {
 				santriName = rec.SantriName
 			}
@@ -257,6 +264,16 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 				tgl = utils.NowWIB().Format("2006-01-02")
 			}
 
+			impact := rec.ScoreImpact
+			if impact == 0 {
+				trimmedStatus := strings.TrimSpace(rec.Status)
+				if strings.EqualFold(trimmedStatus, "Hadir") {
+					impact = bonusHadir
+				} else if strings.EqualFold(trimmedStatus, "Alpa") {
+					impact = penaltyAlpa
+				}
+			}
+
 			var existingID, existingStatus string
 			var existingImpact float64
 			errExist := tx.QueryRow(ctx, `
@@ -266,55 +283,60 @@ func CreateAbsensi(h *hub.Hub) fiber.Handler {
 				ORDER BY created_at DESC LIMIT 1 FOR UPDATE
 			`, rec.SantriID, tgl, waktu).Scan(&existingID, &existingStatus, &existingImpact)
 
-			var opErr error
-			scoreDelta := rec.ScoreImpact
+			scoreDelta := impact
 			newHadir, newAlpa := absensiStatusFlags(rec.Status)
 			hadirDelta, alpaDelta := newHadir, newAlpa
 
 			if errExist == nil && existingID != "" {
 				oldHadir, oldAlpa := absensiStatusFlags(existingStatus)
-				scoreDelta = rec.ScoreImpact - existingImpact
+				scoreDelta = impact - existingImpact
 				hadirDelta = newHadir - oldHadir
 				alpaDelta = newAlpa - oldAlpa
-				proofURL := strings.TrimSpace(payload.ProofURL)
-				if proofURL == "" {
-					proofURL = strings.TrimSpace(rec.ProofURL)
-				}
-				_, opErr = tx.Exec(ctx, `
-					UPDATE absensi SET
-						guru_id = $1, guru_name = $2, status = $3, score_impact = $4, notes = $5,
-						proof_url = COALESCE(NULLIF($6, ''), proof_url)
-					WHERE id = $7
-				`, gID, gName, rec.Status, rec.ScoreImpact, rec.Notes, proofURL, existingID)
-			} else {
-				id := fmt.Sprintf("abs-%d-%s", time.Now().UnixNano(), rec.SantriID)
-				proofURL := strings.TrimSpace(payload.ProofURL)
-				if proofURL == "" {
-					proofURL = strings.TrimSpace(rec.ProofURL)
-				}
-				_, opErr = tx.Exec(ctx, `
-					INSERT INTO absensi (
-						id, santri_id, santri_name, santri_class, gender,
-						guru_id, guru_name, waktu_sholat, date, status,
-						score_impact, notes, proof_url, created_at
-					) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW())
-					ON CONFLICT (id) DO NOTHING
-				`, id, rec.SantriID, santriName, sClass, sGender,
-					gID, gName, waktu, tgl,
-					rec.Status, rec.ScoreImpact, rec.Notes, proofURL)
 			}
+
+			id := existingID
+			if id == "" {
+				id = fmt.Sprintf("abs-%d-%s", time.Now().UnixNano(), rec.SantriID)
+			}
+			proofURL := strings.TrimSpace(payload.ProofURL)
+			if proofURL == "" {
+				proofURL = strings.TrimSpace(rec.ProofURL)
+			}
+
+			_, opErr := tx.Exec(ctx, `
+				INSERT INTO absensi (
+					id, santri_id, santri_name, santri_class, gender,
+					guru_id, guru_name, waktu_sholat, date, status,
+					score_impact, notes, proof_url, created_at
+				) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW())
+				ON CONFLICT (santri_id, date, waktu_sholat) DO UPDATE SET
+					santri_name = EXCLUDED.santri_name,
+					santri_class = EXCLUDED.santri_class,
+					gender = EXCLUDED.gender,
+					guru_id = EXCLUDED.guru_id,
+					guru_name = EXCLUDED.guru_name,
+					status = EXCLUDED.status,
+					score_impact = EXCLUDED.score_impact,
+					notes = EXCLUDED.notes,
+					proof_url = COALESCE(NULLIF(EXCLUDED.proof_url, ''), absensi.proof_url)
+			`, id, rec.SantriID, santriName, sClass, sGender,
+				gID, gName, waktu, tgl,
+				rec.Status, impact, rec.Notes, proofURL)
 
 			if opErr == nil {
 				savedCount++
 				if errSantri == nil {
 					newScore := clampScoreWithMax(curScore+scoreDelta, maxScore)
+					newStatus := computeSantriStatus(sm, newScore, baseScore)
 					_, _ = tx.Exec(ctx, `
 						UPDATE santri SET
 							current_score = $1,
 							total_hadir = GREATEST(0, COALESCE(total_hadir, 0) + $2),
-							total_alpa = GREATEST(0, COALESCE(total_alpa, 0) + $3)
-						WHERE id = $4
-					`, newScore, hadirDelta, alpaDelta, rec.SantriID)
+							total_alpa = GREATEST(0, COALESCE(total_alpa, 0) + $3),
+							status = $4,
+							updated_at = NOW()
+						WHERE id = $5
+					`, newScore, hadirDelta, alpaDelta, newStatus, rec.SantriID)
 				}
 			}
 		}

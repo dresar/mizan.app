@@ -358,3 +358,137 @@ func TestUpdateAbsensiProofValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateOrtuProfileAuthorization(t *testing.T) {
+	app := fiber.New()
+	app.Patch("/ortu/profile", func(c *fiber.Ctx) error {
+		if uid := c.Get("X-Test-User"); uid != "" {
+			c.Locals("user_id", uid)
+		}
+		if role := c.Get("X-Test-Role"); role != "" {
+			c.Locals("role", models.Role(role))
+		}
+		return c.Next()
+	}, UpdateOrtuProfile)
+
+	cases := []struct {
+		name     string
+		uid      string
+		role     string
+		payload  string
+		wantCode int
+	}{
+		{"missing santriId", "", "", `{"waliName":"Ibu Budi"}`, fiber.StatusBadRequest},
+		{"ortu other santri forbidden", "ortu-s1", "ORTU", `{"santriId":"s2","waliPhone":"0812"}`, fiber.StatusForbidden},
+		{"guru role forbidden", "guru-1", "GURU", `{"santriId":"s1","waliPhone":"0812"}`, fiber.StatusForbidden},
+		{"unauthenticated hits db guard", "", "", `{"santriId":"s1","verification":"5A"}`, fiber.StatusServiceUnavailable},
+		{"ortu own santri hits db guard", "ortu-s1", "ORTU", `{"santriId":"s1","waliPhone":"0812"}`, fiber.StatusServiceUnavailable},
+		{"pengasuhan hits db guard", "bk-1", "PENGASUHAN", `{"santriId":"s1","waliPhone":"0812"}`, fiber.StatusServiceUnavailable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPatch, "/ortu/profile", strings.NewReader(tc.payload))
+			req.Header.Set("Content-Type", "application/json")
+			if tc.uid != "" {
+				req.Header.Set("X-Test-User", tc.uid)
+			}
+			if tc.role != "" {
+				req.Header.Set("X-Test-Role", tc.role)
+			}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tc.wantCode {
+				t.Fatalf("%s: got %d, want %d", tc.name, resp.StatusCode, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestUpdateCategoryAndUnsurValidation(t *testing.T) {
+	app := fiber.New()
+	app.Put("/categories", UpdateCategory)
+	app.Delete("/categories/:code", DeleteCategory)
+	app.Put("/categories/unsur", UpdateUnsur)
+	app.Delete("/categories/unsur/:id", DeleteUnsur)
+
+	cases := []struct {
+		name     string
+		method   string
+		path     string
+		payload  string
+		wantCode int
+	}{
+		{"category missing name", http.MethodPut, "/categories", `{"oldCode":"A","code":"A"}`, fiber.StatusBadRequest},
+		{"category missing code", http.MethodPut, "/categories", `{"name":"Ibadah"}`, fiber.StatusBadRequest},
+		{"category valid hits db guard", http.MethodPut, "/categories", `{"oldCode":"A","code":"A1","name":"Ibadah Baru"}`, fiber.StatusServiceUnavailable},
+		{"category delete hits db guard", http.MethodDelete, "/categories/A1", ``, fiber.StatusServiceUnavailable},
+		{"unsur missing id", http.MethodPut, "/categories/unsur", `{"name":"Sholat"}`, fiber.StatusBadRequest},
+		{"unsur missing name", http.MethodPut, "/categories/unsur", `{"id":"U-1"}`, fiber.StatusBadRequest},
+		{"unsur valid hits db guard", http.MethodPut, "/categories/unsur", `{"id":"U-1","categoryName":"Ibadah","name":"Sholat Jamaah","type":"HASANAH"}`, fiber.StatusServiceUnavailable},
+		{"unsur delete hits db guard", http.MethodDelete, "/categories/unsur/U-1", ``, fiber.StatusServiceUnavailable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var req *http.Request
+			if tc.payload != "" {
+				req = httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.payload))
+				req.Header.Set("Content-Type", "application/json")
+			} else {
+				req = httptest.NewRequest(tc.method, tc.path, nil)
+			}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tc.wantCode {
+				t.Fatalf("%s: got %d, want %d", tc.name, resp.StatusCode, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestUpdatePenilaianValidation(t *testing.T) {
+	app := fiber.New()
+	app.Put("/penilaian", func(c *fiber.Ctx) error {
+		if role := c.Get("X-Test-Role"); role != "" {
+			c.Locals("role", models.Role(role))
+		}
+		return c.Next()
+	}, UpdatePenilaian(nil))
+
+	cases := []struct {
+		name     string
+		role     string
+		payload  string
+		wantCode int
+	}{
+		{"missing id", "GURU", `{"action":"edit","score":-0.1}`, fiber.StatusBadRequest},
+		{"invalid action", "GURU", `{"id":"pen-1","action":"unknown"}`, fiber.StatusBadRequest},
+		{"edit forbidden for ortu", "ORTU", `{"id":"pen-1","action":"edit","notes":"ubah"}`, fiber.StatusForbidden},
+		{"edit missing fields for guru", "GURU", `{"id":"pen-1","action":"edit"}`, fiber.StatusBadRequest},
+		{"edit explicit hits db guard", "GURU", `{"id":"pen-1","action":"edit","score":-0.1}`, fiber.StatusServiceUnavailable},
+		{"edit implicit action hits db guard", "SUPER_ADMIN", `{"id":"pen-1","notes":"catatan baru","dueProcessStatus":"DIBATALKAN"}`, fiber.StatusServiceUnavailable},
+		{"resolve sanggahan forbidden for guru", "GURU", `{"id":"pen-1","action":"resolve_sanggahan","decision":"TERIMA"}`, fiber.StatusForbidden},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPut, "/penilaian", strings.NewReader(tc.payload))
+			req.Header.Set("Content-Type", "application/json")
+			if tc.role != "" {
+				req.Header.Set("X-Test-Role", tc.role)
+			}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tc.wantCode {
+				t.Fatalf("%s: got %d, want %d", tc.name, resp.StatusCode, tc.wantCode)
+			}
+		})
+	}
+}

@@ -2,10 +2,13 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 
 	"gobackend/internal/database"
 	"gobackend/internal/models"
@@ -119,13 +122,134 @@ func CreateCategory(c *fiber.Ctx) error {
 	return utils.SendSuccess(c, fiber.Map{"id": id}, "Kategori berhasil dibuat")
 }
 
+func UpdateCategory(c *fiber.Ctx) error {
+	var req struct {
+		OldCode string `json:"oldCode"`
+		Code    string `json:"code"`
+		Name    string `json:"name"`
+	}
+	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.Name) == "" || (strings.TrimSpace(req.OldCode) == "" && strings.TrimSpace(req.Code) == "") {
+		return utils.SendError(c, fiber.StatusBadRequest, "Kode dan nama kategori wajib diisi")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
+	lookup := strings.TrimSpace(req.OldCode)
+	if lookup == "" {
+		lookup = strings.TrimSpace(req.Code)
+	}
+	var catID, oldCode, oldName string
+	err = tx.QueryRow(ctx, `
+		SELECT id, code, name FROM categories
+		WHERE LOWER(code) = LOWER($1) OR LOWER(name) = LOWER($1)
+		LIMIT 1 FOR UPDATE
+	`, lookup).Scan(&catID, &oldCode, &oldName)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.SendError(c, fiber.StatusNotFound, "Kategori tidak ditemukan")
+		}
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	newCode := strings.TrimSpace(req.Code)
+	if newCode == "" {
+		newCode = oldCode
+	}
+	newName := strings.TrimSpace(req.Name)
+
+	if _, err := tx.Exec(ctx, "UPDATE categories SET code = $1, name = $2 WHERE id = $3", newCode, newName, catID); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	if newName != oldName {
+		if _, err := tx.Exec(ctx, "UPDATE unsurs SET category_name = $1 WHERE category_name = $2", newName, oldName); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if _, err := tx.Exec(ctx, "UPDATE penilaian SET category = $1 WHERE category = $2", newName, oldName); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memperbarui kategori")
+	}
+
+	return utils.SendSuccess(c, fiber.Map{"id": catID, "code": newCode, "name": newName}, "Kategori berhasil diperbarui")
+}
+
+func DeleteCategory(c *fiber.Ctx) error {
+	code := strings.TrimSpace(c.Params("code"))
+	if code == "" {
+		code = strings.TrimSpace(c.Query("code"))
+	}
+	if code == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "Kode kategori wajib diisi")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
+	var catName string
+	err = tx.QueryRow(ctx, `
+		SELECT name FROM categories
+		WHERE LOWER(code) = LOWER($1) OR LOWER(name) = LOWER($1)
+		LIMIT 1 FOR UPDATE
+	`, code).Scan(&catName)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.SendError(c, fiber.StatusNotFound, "Kategori tidak ditemukan")
+		}
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	if _, err := tx.Exec(ctx, "DELETE FROM indicators WHERE unsur_id IN (SELECT id FROM unsurs WHERE category_name = $1)", catName); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM unsurs WHERE category_name = $1", catName); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM categories WHERE LOWER(code) = LOWER($1) OR LOWER(name) = LOWER($1)", code); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menghapus kategori")
+	}
+
+	return utils.SendSuccess(c, fiber.Map{"code": code}, "Kategori berhasil dihapus")
+}
+
 func CreateUnsur(c *fiber.Ctx) error {
 	var req struct {
+		ID           string `json:"id"`
 		CategoryName string `json:"categoryName"`
 		Name         string `json:"name"`
 		Type         string `json:"type"`
 	}
-	if err := c.BodyParser(&req); err != nil || req.Name == "" || req.CategoryName == "" {
+	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.CategoryName) == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "Data unsur tidak lengkap")
 	}
 
@@ -137,17 +261,134 @@ func CreateUnsur(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	id := fmt.Sprintf("unsur-%d", time.Now().UnixNano())
-	if req.Type == "" {
-		req.Type = "HASANAH"
+	id := strings.TrimSpace(req.ID)
+	if id == "" {
+		id = fmt.Sprintf("U-CUSTOM-%d", time.Now().UnixMilli())
 	}
+	uType := strings.TrimSpace(req.Type)
+	if uType == "" {
+		uType = "HASANAH"
+	}
+	catName := strings.TrimSpace(req.CategoryName)
+	uName := strings.TrimSpace(req.Name)
 
-	_, err := pool.Exec(ctx, "INSERT INTO unsurs (id, category_name, name, type) VALUES ($1,$2,$3,$4)", id, req.CategoryName, req.Name, req.Type)
+	_, err := pool.Exec(ctx, "INSERT INTO unsurs (id, category_name, name, type) VALUES ($1,$2,$3,$4)", id, catName, uName, uType)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}
 
-	return utils.SendSuccess(c, fiber.Map{"id": id}, "Unsur berhasil ditambahkan")
+	return utils.SendSuccess(c, fiber.Map{
+		"id":           id,
+		"categoryName": catName,
+		"name":         uName,
+		"type":         uType,
+	}, "Unsur berhasil ditambahkan")
+}
+
+func UpdateUnsur(c *fiber.Ctx) error {
+	var req struct {
+		ID           string `json:"id"`
+		CategoryName string `json:"categoryName"`
+		Name         string `json:"name"`
+		Type         string `json:"type"`
+	}
+	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.ID) == "" || strings.TrimSpace(req.Name) == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "ID dan nama unsur wajib diisi")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
+	var oldCat, oldName, oldType string
+	err = tx.QueryRow(ctx, `
+		SELECT category_name, name, COALESCE(type, 'HASANAH')
+		FROM unsurs WHERE id = $1 FOR UPDATE
+	`, strings.TrimSpace(req.ID)).Scan(&oldCat, &oldName, &oldType)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.SendError(c, fiber.StatusNotFound, "Unsur tidak ditemukan")
+		}
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	newCat := strings.TrimSpace(req.CategoryName)
+	if newCat == "" {
+		newCat = oldCat
+	}
+	newName := strings.TrimSpace(req.Name)
+	newType := strings.TrimSpace(req.Type)
+	if newType == "" {
+		newType = oldType
+	}
+
+	if _, err := tx.Exec(ctx, "UPDATE unsurs SET category_name = $1, name = $2, type = $3 WHERE id = $4", newCat, newName, newType, strings.TrimSpace(req.ID)); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	if newName != oldName {
+		if _, err := tx.Exec(ctx, "UPDATE penilaian SET unsur_name = $1 WHERE unsur_name = $2", newName, oldName); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memperbarui unsur")
+	}
+
+	return utils.SendSuccess(c, fiber.Map{
+		"id":           strings.TrimSpace(req.ID),
+		"categoryName": newCat,
+		"name":         newName,
+		"type":         newType,
+	}, "Unsur berhasil diperbarui")
+}
+
+func DeleteUnsur(c *fiber.Ctx) error {
+	id := strings.TrimSpace(c.Params("id"))
+	if id == "" {
+		id = strings.TrimSpace(c.Query("id"))
+	}
+	if id == "" {
+		return utils.SendError(c, fiber.StatusBadRequest, "ID unsur wajib diisi")
+	}
+
+	pool := database.GetPool()
+	if pool == nil {
+		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, "DELETE FROM indicators WHERE unsur_id = $1", id); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM unsurs WHERE id = $1", id); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menghapus unsur")
+	}
+
+	return utils.SendSuccess(c, fiber.Map{"id": id}, "Unsur berhasil dihapus")
 }
 
 func CreateIndicator(c *fiber.Ctx) error {

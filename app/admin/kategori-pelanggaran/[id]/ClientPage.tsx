@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Layers,
@@ -20,6 +20,7 @@ import { DeleteModal } from "@/components/ui/DeleteModal";
 import { Tingkat, IndikatorType } from "@/lib/mock-data";
 
 function CategoryDetailContent() {
+  const router = useRouter();
   const params = useParams();
   const pathname = usePathname();
   const urlId = useMemo(() => {
@@ -31,13 +32,19 @@ function CategoryDetailContent() {
   const rawId = urlId || (params?.id as string) || "";
   const categoryId = decodeURIComponent(rawId);
 
-  const { categories, deleteIndikatorItem, showToast } = useMizan();
+  const { categories, deleteIndikatorItem, deleteCategory, deleteUnsur, showToast } = useMizan();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"ALL" | IndikatorType>("ALL");
   const [tingkatFilter, setTingkatFilter] = useState<"ALL" | Tingkat>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
-  const [deleteModalState, setDeleteModalState] = useState<{ isOpen: boolean; indId?: string; indText?: string }>({ isOpen: false });
+  const [deleteModalState, setDeleteModalState] = useState<{
+    isOpen: boolean;
+    targetType?: "indicator" | "unsur" | "category";
+    targetId?: string;
+    targetLabel?: string;
+    isLoading?: boolean;
+  }>({ isOpen: false });
   const UNSURS_PER_PAGE = 10;
 
   const effectiveCategories = useMemo(() => {
@@ -114,14 +121,35 @@ function CategoryDetailContent() {
   const paginatedUnsurs = filteredUnsurs.slice(startIndex, startIndex + UNSURS_PER_PAGE);
 
   const handleDeleteIndicator = (indId: string, indText: string) => {
-    setDeleteModalState({ isOpen: true, indId, indText });
+    setDeleteModalState({
+      isOpen: true,
+      targetType: "indicator",
+      targetId: indId,
+      targetLabel: indText
+    });
   };
 
-  const handleConfirmDeleteIndicator = () => {
-    if (!deleteModalState.indId) return;
-    deleteIndikatorItem(deleteModalState.indId);
-    showToast("Indikator berhasil dihapus");
-    setDeleteModalState({ isOpen: false });
+  const handleConfirmDelete = async () => {
+    if (!deleteModalState.targetId || !deleteModalState.targetType) return;
+    setDeleteModalState((prev) => ({ ...prev, isLoading: true }));
+    try {
+      if (deleteModalState.targetType === "indicator") {
+        deleteIndikatorItem(deleteModalState.targetId);
+        showToast("Indikator berhasil dihapus");
+        setDeleteModalState({ isOpen: false });
+      } else if (deleteModalState.targetType === "unsur") {
+        await deleteUnsur(deleteModalState.targetId);
+        setDeleteModalState({ isOpen: false });
+      } else if (deleteModalState.targetType === "category") {
+        const res = await deleteCategory(deleteModalState.targetId);
+        setDeleteModalState({ isOpen: false });
+        if (res.success) {
+          router.push("/admin/kategori-pelanggaran");
+        }
+      }
+    } finally {
+      setDeleteModalState((prev) => ({ ...prev, isLoading: false }));
+    }
   };
 
   const formatScore = (score: number) => {
@@ -177,6 +205,30 @@ function CategoryDetailContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href={`/admin/kategori-pelanggaran/kategori?editCode=${encodeURIComponent(currentCategory.code)}`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-colors shadow-2xs"
+          >
+            <Edit2 className="w-3.5 h-3.5 text-[#1B4D3E]" />
+            <span>Edit Kategori</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() =>
+              setDeleteModalState({
+                isOpen: true,
+                targetType: "category",
+                targetId: currentCategory.code,
+                targetLabel: currentCategory.name
+              })
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold hover:bg-red-100 transition-colors shadow-2xs cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Hapus Kategori</span>
+          </button>
+
           <Link
             href={`/admin/kategori-pelanggaran/unsur?kategori=${encodeURIComponent(currentCategory?.name || "")}`}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white border border-[#E2EBF4] text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-colors shadow-2xs"
@@ -304,7 +356,29 @@ function CategoryDetailContent() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+                <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                  <Link
+                    href={`/admin/kategori-pelanggaran/unsur?kategori=${encodeURIComponent(currentCategory.name)}&editId=${encodeURIComponent(unsur.id)}`}
+                    className="p-1.5 rounded-xl bg-[#EEF2F6] text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                    title="Edit Unsur"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeleteModalState({
+                        isOpen: true,
+                        targetType: "unsur",
+                        targetId: unsur.id,
+                        targetLabel: unsur.name
+                      })
+                    }
+                    className="p-1.5 rounded-xl bg-red-50 text-red-500 hover:text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+                    title="Hapus Unsur"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                   <Link
                     href={`/admin/kategori-pelanggaran/indikator?kategori=${encodeURIComponent(currentCategory?.name || "")}&unsurId=${encodeURIComponent(unsur.id)}`}
                     className="px-2.5 py-1 text-[11px] font-bold rounded-xl bg-[#EEF2F6] text-[#172033] hover:bg-[#E2E8F0] transition-colors inline-flex items-center gap-1"
@@ -422,9 +496,24 @@ function CategoryDetailContent() {
     <DeleteModal
       isOpen={deleteModalState.isOpen}
       onClose={() => setDeleteModalState({ isOpen: false })}
-      onConfirm={handleConfirmDeleteIndicator}
-      title="Hapus Indikator"
-      message={deleteModalState.indText ? `Hapus indikator "${deleteModalState.indText}"?` : undefined}
+      onConfirm={handleConfirmDelete}
+      title={
+        deleteModalState.targetType === "category"
+          ? "Hapus Kategori"
+          : deleteModalState.targetType === "unsur"
+          ? "Hapus Unsur"
+          : "Hapus Indikator"
+      }
+      message={
+        deleteModalState.targetLabel
+          ? deleteModalState.targetType === "category"
+            ? `Hapus kategori "${deleteModalState.targetLabel}" beserta seluruh unsur dan indikatornya?`
+            : deleteModalState.targetType === "unsur"
+            ? `Hapus unsur "${deleteModalState.targetLabel}" beserta seluruh indikatornya?`
+            : `Hapus indikator "${deleteModalState.targetLabel}"?`
+          : undefined
+      }
+      isLoading={deleteModalState.isLoading}
     />
   </RoleShell>
 );

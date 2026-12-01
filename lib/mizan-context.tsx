@@ -9,6 +9,7 @@ import {
   Kategori,
   Unsur,
   Indikator,
+  IndikatorType,
   PenilaianRecord,
   AbsensiRecord,
   AppSettings,
@@ -17,6 +18,7 @@ import {
   StatusAbsensi,
   DEFAULT_SETTINGS,
   getSantriDisciplineStatus,
+  AIAnalysisResult,
   FeedbackRecord,
   FeedbackStatus,
   FeedbackType,
@@ -86,6 +88,7 @@ interface MizanContextType {
   setGuruStatus: (guruId: string, status: StatusGuru) => void;
   penilaianList: PenilaianRecord[];
   addPenilaian: (record: Omit<PenilaianRecord, "id" | "createdAt" | "dateKey"> & { createdAt?: string; dateKey?: string }) => void;
+  updatePenilaian: (id: string, payload: Partial<PenilaianRecord>) => Promise<{ success: boolean; message: string }>;
   deletePenilaian: (id: string) => void;
   deletePenilaianBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
   submitSanggahan: (penilaianId: string, reason: string) => Promise<{ success: boolean; message: string }>;
@@ -110,7 +113,11 @@ interface MizanContextType {
   updateIndikatorItem: (indId: string, updated: Partial<Indikator>) => void;
   deleteIndikatorItem: (indId: string) => void;
   addCategory: (code: string, name: string) => void;
-  addUnsurToCategory: (categoryName: string, unsurName: string) => void;
+  updateCategory: (oldCode: string, code: string, name: string) => Promise<{ success: boolean; message: string }>;
+  deleteCategory: (code: string) => Promise<{ success: boolean; message: string }>;
+  addUnsurToCategory: (categoryName: string, unsurName: string, type?: IndikatorType) => Promise<{ success: boolean; message: string }>;
+  updateUnsur: (id: string, categoryName: string, name: string, type?: IndikatorType) => Promise<{ success: boolean; message: string }>;
+  deleteUnsur: (id: string) => Promise<{ success: boolean; message: string }>;
   addUser: (userData: Partial<UserProfile> & { password?: string }) => Promise<{ success: boolean; message: string; id?: string }>;
   updateUser: (id: string, data: Partial<UserProfile> & { password?: string }) => Promise<{ success: boolean; message: string }>;
   deleteUser: (id: string) => Promise<{ success: boolean; message: string }>;
@@ -121,7 +128,7 @@ interface MizanContextType {
   setIsMobileNavOpen: (open: boolean) => void;
   feedbackList: FeedbackRecord[];
   addFeedback: (data: Omit<FeedbackRecord, "id" | "createdAt" | "status">) => Promise<{ success: boolean; data?: FeedbackRecord; message: string }>;
-  updateFeedbackStatus: (id: string, status: FeedbackStatus, adminNotes?: string) => Promise<{ success: boolean; message: string }>;
+  updateFeedbackStatus: (id: string, status: FeedbackStatus, adminNotes?: string, aiAnalysis?: AIAnalysisResult, customPrompt?: string) => Promise<{ success: boolean; message: string }>;
   deleteFeedback: (id: string) => Promise<{ success: boolean; message: string }>;
   isFeedbackModalOpen: boolean;
   setIsFeedbackModalOpen: (open: boolean) => void;
@@ -137,10 +144,12 @@ interface MizanContextType {
   markAllNotificationsAsRead: () => void;
   tahfidzList: TahfidzRecord[];
   addTahfidz: (data: Omit<TahfidzRecord, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
+  updateTahfidz: (id: string, payload: Partial<TahfidzRecord>) => Promise<{ success: boolean; message: string }>;
   deleteTahfidz: (id: string) => Promise<{ success: boolean; message: string }>;
   deleteTahfidzBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
   kesehatanList: KesehatanRecord[];
   addKesehatan: (data: Omit<KesehatanRecord, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
+  updateKesehatan: (id: string, payload: Partial<KesehatanRecord>) => Promise<{ success: boolean; message: string }>;
   deleteKesehatan: (id: string) => Promise<{ success: boolean; message: string }>;
   perizinanList: PerizinanRecord[];
   addPerizinan: (data: Omit<PerizinanRecord, "id" | "createdAt" | "qrCodeToken" | "status"> & { bypassLock?: boolean }) => Promise<{ success: boolean; message: string }>;
@@ -162,12 +171,16 @@ interface MizanContextType {
   verifyGatePass: (token: string, action: "KELUAR" | "KEMBALI") => Promise<{ success: boolean; data?: PerizinanRecord; message: string }>;
   sambanganList: SambanganRecord[];
   addSambangan: (data: Omit<SambanganRecord, "id" | "createdAt" | "status">) => Promise<{ success: boolean; message: string }>;
+  updateSambangan: (id: string, payload: Partial<SambanganRecord>) => Promise<{ success: boolean; message: string }>;
   approveSambangan: (id: string, status: "TERKONFIRMASI" | "DITOLAK" | "SELESAI" | "BATAL") => Promise<{ success: boolean; message: string }>;
   deleteSambangan: (id: string) => Promise<{ success: boolean; message: string }>;
   catatanMusyrifList: CatatanMusyrif[];
   addCatatanMusyrif: (data: Omit<CatatanMusyrif, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
+  updateCatatanMusyrif: (id: string, payload: Partial<CatatanMusyrif>) => Promise<{ success: boolean; message: string }>;
+  deleteCatatanMusyrif: (id: string) => Promise<{ success: boolean; message: string }>;
   keaktifanList: KeaktifanRecord[];
   addKeaktifan: (data: Omit<KeaktifanRecord, "id" | "createdAt">) => Promise<{ success: boolean; message: string }>;
+  updateKeaktifan: (id: string, payload: Partial<KeaktifanRecord>) => Promise<{ success: boolean; message: string }>;
   deleteKeaktifan: (id: string) => Promise<{ success: boolean; message: string }>;
   nilaiMateriConfig: NilaiMateriConfigItem[];
   nilaiMateriList: NilaiMateriRecord[];
@@ -695,6 +708,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       fetch("/api/auth/logout", {
         method: "POST",
+        headers: getAuthHeaders(false),
         credentials: "include"
       }).catch(() => void 0);
     } catch {
@@ -775,14 +789,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         headers: getAuthHeaders(true),
         body: JSON.stringify({ id: penilaianId, action: "sanggah", reason })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast("Sanggahan berhasil diajukan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal mengajukan sanggahan", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal mengajukan sanggahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch {
       showToast("Terjadi kendala jaringan", "error");
       return { success: false, message: "Kendala jaringan" };
@@ -797,14 +812,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         headers: getAuthHeaders(true),
         body: JSON.stringify({ id: penilaianId, action: "resolve_sanggahan", decision, staffName: staffName || currentUser.name, notes })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(decision === "TERIMA" ? "Sanggahan diterima, poin dipulihkan" : "Sanggahan ditolak, sanksi disahkan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memproses sanggahan", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memproses sanggahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch {
       showToast("Terjadi kendala jaringan", "error");
       return { success: false, message: "Kendala jaringan" };
@@ -847,17 +863,54 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
     fetch("/api/penilaian", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(true),
+      credentials: "include",
       body: JSON.stringify({
         ...record,
         createdAt: isoString,
         dateKey
       })
     })
-      .then(() => refreshData())
-      .catch(() => void 0);
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast("Catatan penilaian berhasil disimpan", "success");
+        } else {
+          showToast(data.message || "Gagal menyimpan penilaian", "error");
+        }
+        await refreshData();
+      })
+      .catch(async () => {
+        showToast("Gagal menyimpan penilaian ke server", "error");
+        await refreshData();
+      });
+  };
 
-    showToast("Catatan penilaian berhasil disimpan", "success");
+  const updatePenilaian = async (
+    id: string,
+    payload: Partial<PenilaianRecord>
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/penilaian", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ ...payload, action: "edit", id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || "Penilaian berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Penilaian berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui penilaian";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    }
   };
 
   const deletePenilaian = (id: string) => {
@@ -867,24 +920,42 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     setPenilaianList((prev) => prev.filter((p) => p.id !== id));
     updateSantriScoreLocally(item.santriId, -item.score);
 
-    fetch(`/api/penilaian?id=${id}`, {
-      method: "DELETE"
-    }).catch(() => void 0);
-
-    showToast("Penilaian dihapus", "info");
+    fetch(`/api/penilaian?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(false),
+      credentials: "include"
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast("Penilaian dihapus", "info");
+        } else {
+          showToast(data.message || "Gagal menghapus penilaian", "error");
+        }
+        await refreshData();
+      })
+      .catch(async () => {
+        showToast("Gagal menghapus penilaian", "error");
+        await refreshData();
+      });
   };
 
   const deletePenilaianBulk = async (ids: string[]): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/penilaian?ids=${ids.join(",")}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/penilaian?ids=${encodeURIComponent(ids.join(","))}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "info");
-        return { success: true, message: data.message };
+        showToast(data.message || "Penilaian dihapus", "info");
+        return { success: true, message: data.message || "Penilaian dihapus" };
       }
-      showToast(data.message || "Gagal menghapus penilaian", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus penilaian";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -925,10 +996,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       credentials: "include",
       body: JSON.stringify({ records, ...(proofUrl ? { proofUrl } : {}) })
     })
-      .then(() => refreshData())
-      .catch(() => void 0);
-
-    showToast(`Absensi ${records.length} santri disimpan`, "success");
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast(`Absensi ${records.length} santri disimpan`, "success");
+        } else {
+          showToast(data.message || "Gagal menyimpan absensi", "error");
+        }
+        await refreshData();
+      })
+      .catch(async () => {
+        showToast("Gagal menyimpan absensi ke server", "error");
+        await refreshData();
+      });
   };
 
   const updateAbsensi = async (id: string, status: StatusAbsensi, notes?: string): Promise<{ success: boolean; message: string }> => {
@@ -939,14 +1019,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         credentials: "include",
         body: JSON.stringify({ id, status, notes })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
         showToast("Status absensi diperbarui", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memperbarui absensi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memperbarui absensi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -956,15 +1037,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteAbsensi = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/absensi?id=${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/absensi?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
         showToast("Data absensi dihapus", "info");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus absensi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus absensi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -974,15 +1060,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteAbsensiBulk = async (ids: string[]): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/absensi?ids=${ids.join(",")}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/absensi?ids=${encodeURIComponent(ids.join(","))}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
         showToast(data.message || "Data absensi dihapus", "info");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus absensi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus absensi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -994,17 +1085,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/santri", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(santriData)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "success");
+        showToast(data.message || "Santri berhasil ditambahkan", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menambah santri", "error");
-      return { success: false, message: data.message || "Gagal menambah santri" };
+      const errMsg = data.message || "Gagal menambah santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1016,17 +1109,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/santri", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(batch)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "success");
+        showToast(data.message || "Data santri berhasil diimpor", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal mengimpor data santri", "error");
-      return { success: false, message: data.message || "Gagal mengimpor data santri" };
+      const errMsg = data.message || "Gagal mengimpor data santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1038,17 +1133,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/santri", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ id, ...santriData })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "success");
+        showToast(data.message || "Data santri diperbarui", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memperbarui santri", "error");
-      return { success: false, message: data.message || "Gagal memperbarui santri" };
+      const errMsg = data.message || "Gagal memperbarui santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1058,15 +1155,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteSantri = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/santri?id=${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/santri?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "info");
+        showToast(data.message || "Santri berhasil dihapus", "info");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus santri", "error");
-      return { success: false, message: data.message || "Gagal menghapus santri" };
+      const errMsg = data.message || "Gagal menghapus santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1076,15 +1178,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteSantriBulk = async (ids: string[]): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/santri?ids=${ids.join(",")}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/santri?ids=${encodeURIComponent(ids.join(","))}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "info");
+        showToast(data.message || "Santri berhasil dihapus", "info");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus santri", "error");
-      return { success: false, message: data.message || "Gagal menghapus santri" };
+      const errMsg = data.message || "Gagal menghapus santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1107,20 +1214,26 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       showToast("Kelas sudah ada", "error");
       return { success: false, message: "Kelas sudah ada." };
     }
-    setKelasList((prev) => [...prev, clean]);
 
     try {
       const res = await fetch("/api/classes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ name: clean, gender, waliKelas, guruId, pendampingWali, pendampingId, asistenWali })
       });
-      const data = await res.json();
-      await refreshData();
-      showToast(`Kelas ${clean} berhasil ditambahkan`, "success");
-      return { success: true, message: data.message || `Kelas ${clean} berhasil ditambahkan.` };
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(`Kelas ${clean} berhasil ditambahkan`, "success");
+        return { success: true, message: data.message || `Kelas ${clean} berhasil ditambahkan.` };
+      }
+      const errMsg = data.message || "Gagal menambahkan kelas";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(msg, "error");
       return { success: false, message: msg };
     }
   };
@@ -1140,17 +1253,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/classes", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ name, ...data })
       });
-      const resData = await res.json();
-      if (resData.success) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success) {
         await refreshData();
-        showToast(resData.message, "success");
+        showToast(resData.message || "Kelas berhasil diperbarui", "success");
         return { success: true, message: resData.message };
       }
-      showToast(resData.message || "Gagal memperbarui kelas", "error");
-      return { success: false, message: resData.message || "Gagal memperbarui kelas" };
+      const errMsg = resData.message || "Gagal memperbarui kelas";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1159,30 +1274,51 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeClass = (className: string) => {
+    const prevKelas = kelasList;
+    const prevClasses = classList;
     setKelasList((prev) => prev.filter((c) => c !== className));
     setClassList((prev) => prev.filter((c) => c.name !== className));
 
-    fetch(`/api/classes?name=${className}`, {
-      method: "DELETE"
-    }).then(() => refreshData()).catch(() => void 0);
-
-    showToast(`Kelas ${className} dihapus`, "info");
+    fetch(`/api/classes?name=${encodeURIComponent(className)}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(false),
+      credentials: "include"
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast(`Kelas ${className} dihapus`, "info");
+          await refreshData();
+        } else {
+          setKelasList(prevKelas);
+          setClassList(prevClasses);
+          showToast(data.message || "Gagal menghapus kelas", "error");
+        }
+      })
+      .catch(() => {
+        setKelasList(prevKelas);
+        setClassList(prevClasses);
+        showToast("Gagal menghapus kelas", "error");
+      });
   };
 
   const removeClassBulk = async (classNames: string[]): Promise<{ success: boolean; message: string }> => {
-    setKelasList((prev) => prev.filter((c) => !classNames.includes(c)));
-    setClassList((prev) => prev.filter((c) => !classNames.includes(c.name)));
-
     try {
       const res = await fetch("/api/classes", {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ names: classNames })
       });
-      const data = await res.json();
-      await refreshData();
-      showToast(data.message || `${classNames.length} kelas dihapus`, "info");
-      return { success: true, message: data.message || "Berhasil dihapus" };
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || `${classNames.length} kelas dihapus`, "info");
+        return { success: true, message: data.message || "Berhasil dihapus" };
+      }
+      const errMsg = data.message || "Gagal menghapus kelas";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menghapus kelas";
       showToast(msg, "error");
@@ -1191,18 +1327,32 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setGuruStatus = (guruId: string, status: StatusGuru) => {
+    const prevGuru = guruList;
     setGuruList((prev) => prev.map((g) => (g.id === guruId ? { ...g, status } : g)));
     fetch("/api/data", {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(true),
+      credentials: "include",
       body: JSON.stringify({ id: guruId, status })
-    }).catch(() => void 0);
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          setGuruList(prevGuru);
+          showToast(data.message || "Gagal memperbarui status guru", "error");
+        }
+      })
+      .catch(() => {
+        setGuruList(prevGuru);
+        showToast("Gagal memperbarui status guru", "error");
+      });
   };
 
   const updateSettings = async (
     newSettings: Partial<AppSettings>,
     options?: { applyToSantri?: boolean; applyToIndicators?: boolean }
   ): Promise<{ success: boolean; message: string }> => {
+    const prevSettings = settings;
     const merged = { ...settings, ...newSettings };
     setSettings(merged);
 
@@ -1217,17 +1367,21 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
           applyToIndicators: options?.applyToIndicators || false
         })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
         showToast("Pengaturan berhasil disimpan", "success");
-        return { success: true, message: data.message };
+        return { success: true, message: data.message || "Pengaturan berhasil disimpan" };
       }
-      showToast(data.message || "Gagal menyimpan pengaturan", "error");
-      return { success: false, message: data.message };
-    } catch {
-      showToast("Pengaturan disimpan", "success");
-      return { success: true, message: "Pengaturan disimpan" };
+      setSettings(prevSettings);
+      const errMsg = data.message || "Gagal menyimpan pengaturan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      setSettings(prevSettings);
+      const errMsg = err instanceof Error ? err.message : "Gagal menyimpan pengaturan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     }
   };
 
@@ -1247,6 +1401,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const addIndikatorToUnsur = (unsurId: string, ind: Omit<Indikator, "id">) => {
     const id = "ind-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7);
     const newIndikator: Indikator = { ...ind, id };
+    const prevCategories = categories;
     setCategories((prev) => {
       const next = prev.map((cat) => ({
         ...cat,
@@ -1263,15 +1418,29 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
     fetch("/api/categories/indicator", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(true),
       credentials: "include",
       body: JSON.stringify({ id, unsurId, ...ind })
-    }).catch(() => void 0);
-
-    showToast("Indikator ditambahkan", "success");
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast("Indikator ditambahkan", "success");
+        } else {
+          setCategories(prevCategories);
+          saveOfflineCategories(prevCategories);
+          showToast(data.message || "Gagal menambahkan indikator", "error");
+        }
+      })
+      .catch(() => {
+        setCategories(prevCategories);
+        saveOfflineCategories(prevCategories);
+        showToast("Gagal menambahkan indikator", "error");
+      });
   };
 
   const updateIndikatorItem = (indId: string, updated: Partial<Indikator>) => {
+    const prevCategories = categories;
     setCategories((prev) => {
       const next = prev.map((cat) => ({
         ...cat,
@@ -1288,15 +1457,29 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
     fetch("/api/categories/indicator", {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(true),
       credentials: "include",
       body: JSON.stringify({ id: indId, ...updated })
-    }).catch(() => void 0);
-
-    showToast("Indikator diperbarui", "success");
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast("Indikator diperbarui", "success");
+        } else {
+          setCategories(prevCategories);
+          saveOfflineCategories(prevCategories);
+          showToast(data.message || "Gagal memperbarui indikator", "error");
+        }
+      })
+      .catch(() => {
+        setCategories(prevCategories);
+        saveOfflineCategories(prevCategories);
+        showToast("Gagal memperbarui indikator", "error");
+      });
   };
 
   const deleteIndikatorItem = (indId: string) => {
+    const prevCategories = categories;
     setCategories((prev) => {
       const next = prev.map((cat) => ({
         ...cat,
@@ -1311,13 +1494,28 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
     fetch(`/api/categories/indicator/${encodeURIComponent(indId)}`, {
       method: "DELETE",
+      headers: getAuthHeaders(false),
       credentials: "include"
-    }).catch(() => void 0);
-
-    showToast("Indikator dihapus", "info");
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast("Indikator dihapus", "info");
+        } else {
+          setCategories(prevCategories);
+          saveOfflineCategories(prevCategories);
+          showToast(data.message || "Gagal menghapus indikator", "error");
+        }
+      })
+      .catch(() => {
+        setCategories(prevCategories);
+        saveOfflineCategories(prevCategories);
+        showToast("Gagal menghapus indikator", "error");
+      });
   };
 
   const addCategory = (code: string, name: string) => {
+    const prevCategories = categories;
     const newCat: Kategori = {
       code,
       name,
@@ -1330,20 +1528,92 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     });
     fetch("/api/categories", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(true),
       credentials: "include",
       body: JSON.stringify({ code, name })
-    }).catch(() => void 0);
-    showToast(`Kategori ${name} ditambahkan`, "success");
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast(`Kategori ${name} ditambahkan`, "success");
+          await refreshData();
+        } else {
+          setCategories(prevCategories);
+          saveOfflineCategories(prevCategories);
+          showToast(data.message || "Gagal menambahkan kategori", "error");
+        }
+      })
+      .catch(() => {
+        setCategories(prevCategories);
+        saveOfflineCategories(prevCategories);
+        showToast("Gagal menambahkan kategori", "error");
+      });
   };
 
-  const addUnsurToCategory = (categoryName: string, unsurName: string) => {
+  const updateCategory = async (
+    oldCode: string,
+    code: string,
+    name: string
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/categories", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ oldCode, code, name })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || "Kategori berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Kategori berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui kategori";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    }
+  };
+
+  const deleteCategory = async (code: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch(`/api/categories/${encodeURIComponent(code)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || "Kategori berhasil dihapus", "info");
+        return { success: true, message: data.message || "Kategori berhasil dihapus" };
+      }
+      const errMsg = data.message || "Gagal menghapus kategori";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    }
+  };
+
+  const addUnsurToCategory = async (
+    categoryName: string,
+    unsurName: string,
+    type: IndikatorType = "HASANAH"
+  ): Promise<{ success: boolean; message: string }> => {
     const id = "unsur-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7);
     const newUnsur: Unsur = {
       id,
       name: unsurName,
+      type,
       indicators: []
     };
+    const prevCategories = categories;
     setCategories((prev) => {
       const next = prev.map((cat) =>
         cat.name === categoryName
@@ -1354,14 +1624,97 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
 
-    fetch("/api/categories/unsur", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ categoryName, name: unsurName, type: "HASANAH" })
-    }).catch(() => void 0);
+    try {
+      const res = await fetch("/api/categories/unsur", {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ id: newUnsur.id, categoryName, name: unsurName, type })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const serverId = data.data?.id || newUnsur.id;
+        if (serverId !== newUnsur.id) {
+          setCategories((prev) => {
+            const next = prev.map((cat) =>
+              cat.name === categoryName
+                ? {
+                    ...cat,
+                    unsurs: cat.unsurs.map((u) => (u.id === newUnsur.id ? { ...u, id: serverId } : u))
+                  }
+                : cat
+            );
+            saveOfflineCategories(next);
+            return next;
+          });
+        }
+        showToast(`Unsur ${unsurName} ditambahkan`, "success");
+        return { success: true, message: data.message || `Unsur ${unsurName} ditambahkan` };
+      }
+      setCategories(prevCategories);
+      saveOfflineCategories(prevCategories);
+      const errMsg = data.message || "Gagal menambahkan unsur";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      setCategories(prevCategories);
+      saveOfflineCategories(prevCategories);
+      const errMsg = err instanceof Error ? err.message : "Terjadi kendala jaringan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    }
+  };
 
-    showToast(`Unsur ${unsurName} ditambahkan`, "success");
+  const updateUnsur = async (
+    id: string,
+    categoryName: string,
+    name: string,
+    type?: IndikatorType
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/categories/unsur", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ id, categoryName, name, ...(type ? { type } : {}) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || "Unsur berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Unsur berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui unsur";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    }
+  };
+
+  const deleteUnsur = async (id: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch(`/api/categories/unsur/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || "Unsur berhasil dihapus", "info");
+        return { success: true, message: data.message || "Unsur berhasil dihapus" };
+      }
+      const errMsg = data.message || "Gagal menghapus unsur";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    }
   };
 
   const addUser = async (userData: Partial<UserProfile> & { password?: string }): Promise<{ success: boolean; message: string; id?: string }> => {
@@ -1372,14 +1725,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         credentials: "include",
         body: JSON.stringify(userData)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
-        showToast(data.message, "success");
+        showToast(data.message || "Pengguna berhasil dibuat", "success");
         return { success: true, message: data.message, id: data.data?.id };
       }
-      showToast(data.message || "Gagal membuat pengguna", "error");
-      return { success: false, message: data.message || "Gagal membuat pengguna" };
+      const errMsg = data.message || "Gagal membuat pengguna";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1395,14 +1749,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         credentials: "include",
         body: JSON.stringify({ id, ...data })
       });
-      const resData = await res.json();
-      if (resData.success) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success) {
         await refreshData();
-        showToast(resData.message, "success");
+        showToast(resData.message || "Pengguna berhasil diperbarui", "success");
         return { success: true, message: resData.message };
       }
-      showToast(resData.message || "Gagal memperbarui pengguna", "error");
-      return { success: false, message: resData.message || "Gagal memperbarui pengguna" };
+      const errMsg = resData.message || "Gagal memperbarui pengguna";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1412,19 +1767,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteUser = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/users?id=${id}`, {
+      const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
-        headers: getAuthHeaders(),
+        headers: getAuthHeaders(false),
         credentials: "include"
       });
-      const resData = await res.json();
-      if (resData.success) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success) {
         await refreshData();
-        showToast(resData.message, "info");
+        showToast(resData.message || "Pengguna dihapus", "info");
         return { success: true, message: resData.message };
       }
-      showToast(resData.message || "Gagal menghapus pengguna", "error");
-      return { success: false, message: resData.message || "Gagal menghapus pengguna" };
+      const errMsg = resData.message || "Gagal menghapus pengguna";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1436,89 +1792,114 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/feedback", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
         credentials: "include",
         body: JSON.stringify(data)
       });
-      const resData = await res.json();
-      if (resData.success && resData.data) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success && resData.data) {
         setFeedbackList((prev) => [resData.data, ...prev]);
-        showToast("Terkirim", "success");
-        return { success: true, data: resData.data, message: "Terkirim" };
+        showToast(resData.message || "Terkirim", "success");
+        return { success: true, data: resData.data, message: resData.message || "Terkirim" };
       }
-    } catch {
-      void 0;
+      const errMsg = resData.message || "Gagal mengirim masukan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kendala jaringan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     }
-    const newFb: FeedbackRecord = {
-      ...data,
-      id: "fb-" + Date.now().toString(36),
-      status: "Baru",
-      createdAt: formatWIBDateTime(new Date())
-    };
-    setFeedbackList((prev) => [newFb, ...prev]);
-    showToast("Terkirim", "success");
-    return { success: true, data: newFb, message: "Terkirim" };
   };
 
-  const updateFeedbackStatus = async (id: string, status: FeedbackStatus, adminNotes?: string): Promise<{ success: boolean; message: string }> => {
+  const updateFeedbackStatus = async (
+    id: string,
+    status: FeedbackStatus,
+    adminNotes?: string,
+    aiAnalysis?: AIAnalysisResult,
+    customPrompt?: string
+  ): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch("/api/feedback", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status, adminNotes })
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({
+          id,
+          status,
+          ...(adminNotes !== undefined ? { adminNotes } : {}),
+          ...(aiAnalysis !== undefined ? { aiAnalysis } : {}),
+          ...(customPrompt !== undefined ? { customPrompt } : {})
+        })
       });
-      const resData = await res.json();
-      if (resData.success) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success) {
         setFeedbackList((prev) =>
-          prev.map((f) => (f.id === id ? { ...f, status, adminNotes, updatedAt: formatWIBDateTime(new Date()) } : f))
+          prev.map((f) =>
+            f.id === id
+              ? {
+                  ...f,
+                  status: status || f.status,
+                  ...(adminNotes !== undefined ? { adminNotes } : {}),
+                  ...(aiAnalysis !== undefined ? { aiAnalysis } : {}),
+                  ...(customPrompt !== undefined ? { customPrompt } : {}),
+                  updatedAt: formatWIBDateTime(new Date())
+                }
+              : f
+          )
         );
-        showToast("Diperbarui", "success");
-        return { success: true, message: "Diperbarui" };
+        showToast(resData.message || "Diperbarui", "success");
+        return { success: true, message: resData.message || "Diperbarui" };
       }
-    } catch {
-      void 0;
+      const errMsg = resData.message || "Gagal memperbarui feedback";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kendala jaringan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     }
-    setFeedbackList((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, status, adminNotes, updatedAt: formatWIBDateTime(new Date()) } : f))
-    );
-    showToast("Diperbarui", "success");
-    return { success: true, message: "Diperbarui" };
   };
 
   const deleteFeedback = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch(`/api/feedback?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
       });
-      const resData = await res.json();
-      if (resData.success) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success) {
         setFeedbackList((prev) => prev.filter((f) => f.id !== id));
-        showToast("Dihapus", "success");
-        return { success: true, message: "Dihapus" };
+        showToast(resData.message || "Dihapus", "success");
+        return { success: true, message: resData.message || "Dihapus" };
       }
-    } catch {
-      void 0;
+      const errMsg = resData.message || "Gagal menghapus feedback";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Terjadi kendala jaringan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     }
-    setFeedbackList((prev) => prev.filter((f) => f.id !== id));
-    showToast("Dihapus", "success");
-    return { success: true, message: "Dihapus" };
   };
 
   const deleteUserBulk = async (ids: string[]): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/users?ids=${ids.join(",")}`, {
+      const res = await fetch(`/api/users?ids=${encodeURIComponent(ids.join(","))}`, {
         method: "DELETE",
-        headers: getAuthHeaders(),
+        headers: getAuthHeaders(false),
         credentials: "include"
       });
-      const resData = await res.json();
-      if (resData.success) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success) {
         await refreshData();
-        showToast(resData.message, "info");
+        showToast(resData.message || "Pengguna dihapus", "info");
         return { success: true, message: resData.message };
       }
-      showToast(resData.message || "Gagal menghapus pengguna", "error");
-      return { success: false, message: resData.message || "Gagal menghapus pengguna" };
+      const errMsg = resData.message || "Gagal menghapus pengguna";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
       showToast(msg, "error");
@@ -1553,11 +1934,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/notifications", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(item)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         if (data.data) {
           setNotificationList((prev) => [data.data, ...prev.filter((n) => n.id !== data.data.id)]);
         } else {
@@ -1566,8 +1948,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         showToast(data.message || "Notifikasi berhasil ditambahkan", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menambah notifikasi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menambah notifikasi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1579,19 +1962,21 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/notifications", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ id, ...updates })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setNotificationList((prev) =>
           prev.map((n) => (n.id === id ? { ...n, ...updates } : n))
         );
         showToast(data.message || "Notifikasi berhasil diperbarui", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memperbarui notifikasi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memperbarui notifikasi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1602,16 +1987,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const deleteNotification = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setNotificationList((prev) => prev.filter((n) => n.id !== id));
         showToast(data.message || "Notifikasi dihapus", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus notifikasi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus notifikasi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1628,17 +2016,44 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/tahfidz", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Setoran tahfidz berhasil disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal mencatat tahfidz", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal mencatat tahfidz";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
+    }
+  };
+
+  const updateTahfidz = async (id: string, payload: Partial<TahfidzRecord>): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/tahfidz", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ ...payload, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setTahfidzList((prev) => prev.map((item) => (item.id === id ? { ...item, ...payload } : item)));
+        await refreshData();
+        showToast(data.message || "Catatan tahfidz berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Catatan tahfidz berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui catatan tahfidz";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1648,27 +2063,43 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteTahfidz = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/monitoring/tahfidz?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/monitoring/tahfidz?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setTahfidzList((prev) => prev.filter((t) => t.id !== id));
         showToast("Catatan tahfidz dihapus", "success");
-        return { success: true, message: data.message };
+        return { success: true, message: data.message || "Catatan tahfidz dihapus" };
       }
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus catatan tahfidz";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Terjadi kesalahan";
+      showToast(msg, "error");
       return { success: false, message: msg };
     }
   };
 
   const deleteTahfidzBulk = async (ids: string[]): Promise<{ success: boolean; message: string }> => {
-    setTahfidzList((prev) => prev.filter((t) => !ids.includes(t.id)));
     try {
-      const res = await fetch(`/api/monitoring/tahfidz?ids=${encodeURIComponent(ids.join(","))}`, { method: "DELETE" });
-      const data = await res.json();
-      showToast(data.message || `${ids.length} catatan tahfidz dihapus`, "info");
-      return { success: true, message: data.message || "Dihapus" };
+      const res = await fetch(`/api/monitoring/tahfidz?ids=${encodeURIComponent(ids.join(","))}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setTahfidzList((prev) => prev.filter((t) => !ids.includes(t.id)));
+        showToast(data.message || `${ids.length} catatan tahfidz dihapus`, "info");
+        return { success: true, message: data.message || "Dihapus" };
+      }
+      const errMsg = data.message || "Gagal menghapus catatan tahfidz";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Gagal menghapus";
       showToast(msg, "error");
@@ -1680,17 +2111,43 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/kesehatan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Rekam poskestren berhasil disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal mencatat poskestren", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal mencatat poskestren";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
+    }
+  };
+
+  const updateKesehatan = async (id: string, payload: Partial<KesehatanRecord>): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/kesehatan", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ ...payload, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        await refreshData();
+        showToast(data.message || "Catatan poskestren berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Catatan poskestren berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui catatan poskestren";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1700,16 +2157,24 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteKesehatan = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await fetch(`/api/monitoring/kesehatan?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch(`/api/monitoring/kesehatan?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setKesehatanList((prev) => prev.filter((k) => k.id !== id));
+        await refreshData();
         showToast("Catatan poskestren dihapus", "success");
-        return { success: true, message: data.message };
+        return { success: true, message: data.message || "Catatan poskestren dihapus" };
       }
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus catatan poskestren";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Terjadi kesalahan";
+      showToast(msg, "error");
       return { success: false, message: msg };
     }
   };
@@ -1718,17 +2183,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/perizinan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Izin berhasil diajukan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal mengajukan izin", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal mengajukan izin";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1746,11 +2213,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/perizinan/settings", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setSettings((prev) => ({
           ...prev,
           izinGlobalLockActive: payload.izinGlobalLockActive,
@@ -1763,8 +2231,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         showToast(data.message || "Pengaturan izin diperbarui", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menyimpan pengaturan izin", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menyimpan pengaturan izin";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1780,17 +2249,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/perizinan/santri-lock", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await refreshData();
         showToast(data.message || "Status kunci izin santri diperbarui", "success");
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memperbarui kunci izin santri", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memperbarui kunci izin santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1802,17 +2273,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/perizinan", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Perizinan berhasil diperbarui", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memperbarui perizinan", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memperbarui perizinan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1823,16 +2296,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const deletePerizinan = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch(`/api/monitoring/perizinan?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Perizinan berhasil dihapus", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus perizinan", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus perizinan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1848,14 +2324,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         headers: getAuthHeaders(true),
         body: JSON.stringify({ id, status })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Status izin diperbarui", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memproses izin", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memproses izin";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1871,14 +2348,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         headers: getAuthHeaders(true),
         body: JSON.stringify({ token, action })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Verifikasi gerbang berhasil", "success");
         await refreshData();
         return { success: true, data: data.data, message: data.message };
       }
-      showToast(data.message || "Verifikasi gerbang gagal", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Verifikasi gerbang gagal";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1894,14 +2372,40 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         headers: getAuthHeaders(true),
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Jadwal mudif / kunjungan berhasil disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menjadwalkan mudif / kunjungan", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menjadwalkan mudif / kunjungan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
+    }
+  };
+
+  const updateSambangan = async (id: string, payload: Partial<SambanganRecord>): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/sambangan", {
+        method: "PUT",
+        credentials: "include",
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({ ...payload, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setSambanganList((prev) => prev.map((item) => (item.id === id ? { ...item, ...payload } : item)));
+        await refreshData();
+        showToast(data.message || "Jadwal mudif / kunjungan berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Jadwal mudif / kunjungan berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui jadwal mudif";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1920,14 +2424,15 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         headers: getAuthHeaders(true),
         body: JSON.stringify({ id, status })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Status mudif / kunjungan diperbarui", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal memperbarui status mudif", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal memperbarui status mudif";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1940,16 +2445,17 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(`/api/monitoring/sambangan?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
         credentials: "include",
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(false)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Jadwal mudif / kunjungan berhasil dihapus", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus jadwal mudif", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus jadwal mudif";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1961,17 +2467,68 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/catatan-musyrif", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Catatan musyrif disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menyimpan ulasan musyrif", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menyimpan ulasan musyrif";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
+    }
+  };
+
+  const updateCatatanMusyrif = async (id: string, payload: Partial<CatatanMusyrif>): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/catatan-musyrif", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ ...payload, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setCatatanMusyrifList((prev) => prev.map((item) => (item.id === id ? { ...item, ...payload } : item)));
+        await refreshData();
+        showToast(data.message || "Catatan ulasan musyrif berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Catatan ulasan musyrif berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui catatan musyrif";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
+    }
+  };
+
+  const deleteCatatanMusyrif = async (id: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch(`/api/monitoring/catatan-musyrif?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setCatatanMusyrifList((prev) => prev.filter((item) => item.id !== id));
+        await refreshData();
+        showToast(data.message || "Catatan ulasan musyrif berhasil dihapus", "info");
+        return { success: true, message: data.message || "Catatan ulasan musyrif berhasil dihapus" };
+      }
+      const errMsg = data.message || "Gagal menghapus catatan musyrif";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -1983,17 +2540,44 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/keaktifan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Keaktifan santri disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menyimpan keaktifan santri", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menyimpan keaktifan santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
+      showToast(msg, "error");
+      return { success: false, message: msg };
+    }
+  };
+
+  const updateKeaktifan = async (id: string, payload: Partial<KeaktifanRecord>): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await fetch("/api/monitoring/keaktifan", {
+        method: "PUT",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({ ...payload, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setKeaktifanList((prev) => prev.map((item) => (item.id === id ? { ...item, ...payload } : item)));
+        await refreshData();
+        showToast(data.message || "Data keaktifan berhasil diperbarui", "success");
+        return { success: true, message: data.message || "Data keaktifan berhasil diperbarui" };
+      }
+      const errMsg = data.message || "Gagal memperbarui keaktifan santri";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -2004,16 +2588,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const deleteKeaktifan = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch(`/api/monitoring/keaktifan?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Catatan keaktifan dihapus", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus keaktifan", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus keaktifan";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -2025,18 +2612,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/nilai-materi/config", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ config })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setNilaiMateriConfig(config);
         showToast(data.message || "Struktur materi disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menyimpan struktur materi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menyimpan struktur materi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -2055,21 +2644,23 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/monitoring/nilai-materi/batch", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           ...payload,
           guruId: currentUser.id,
           guruName: currentUser.name
         })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Nilai materi santri disimpan", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menyimpan nilai materi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menyimpan nilai materi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -2080,16 +2671,19 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const deleteNilaiMateri = async (id: string): Promise<{ success: boolean; message: string }> => {
     try {
       const res = await fetch(`/api/monitoring/nilai-materi?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: getAuthHeaders(false),
+        credentials: "include"
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         showToast(data.message || "Nilai materi dihapus", "success");
         await refreshData();
         return { success: true, message: data.message };
       }
-      showToast(data.message || "Gagal menghapus nilai materi", "error");
-      return { success: false, message: data.message };
+      const errMsg = data.message || "Gagal menghapus nilai materi";
+      showToast(errMsg, "error");
+      return { success: false, message: errMsg };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
@@ -2122,6 +2716,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         setGuruStatus,
         penilaianList,
         addPenilaian,
+        updatePenilaian,
         deletePenilaian,
         deletePenilaianBulk,
         submitSanggahan,
@@ -2146,7 +2741,11 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         updateIndikatorItem,
         deleteIndikatorItem,
         addCategory,
+        updateCategory,
+        deleteCategory,
         addUnsurToCategory,
+        updateUnsur,
+        deleteUnsur,
         addUser,
         updateUser,
         deleteUser,
@@ -2173,10 +2772,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         markAllNotificationsAsRead,
         tahfidzList,
         addTahfidz,
+        updateTahfidz,
         deleteTahfidz,
         deleteTahfidzBulk,
         kesehatanList,
         addKesehatan,
+        updateKesehatan,
         deleteKesehatan,
         perizinanList,
         addPerizinan,
@@ -2188,12 +2789,16 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         verifyGatePass,
         sambanganList,
         addSambangan,
+        updateSambangan,
         approveSambangan,
         deleteSambangan,
         catatanMusyrifList,
         addCatatanMusyrif,
+        updateCatatanMusyrif,
+        deleteCatatanMusyrif,
         keaktifanList,
         addKeaktifan,
+        updateKeaktifan,
         deleteKeaktifan,
         nilaiMateriConfig,
         nilaiMateriList,

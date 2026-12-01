@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Sparkles, Save, Loader2 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -41,10 +41,15 @@ const TINGKAT_LIST = [
   "Nasional"
 ];
 
-export default function BkKeaktifanTambahPage() {
+function BkKeaktifanTambahContent() {
   const router = useRouter();
-  const { accessibleSantriList, addKeaktifan, currentUser } = useMizan();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("id");
+  const { accessibleSantriList, keaktifanList, addKeaktifan, updateKeaktifan, currentUser } = useMizan();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const initializedIdRef = useRef<string | null>(null);
+
+  const editingRecord = editId ? keaktifanList.find((k) => k.id === editId) : undefined;
 
   const [form, setForm] = useState({
     santriId: "",
@@ -57,9 +62,45 @@ export default function BkKeaktifanTambahPage() {
     catatan: ""
   });
 
+  useEffect(() => {
+    if (editId && editingRecord && initializedIdRef.current !== editId) {
+      initializedIdRef.current = editId;
+      setForm({
+        santriId: editingRecord.santriId,
+        namaKegiatan: editingRecord.namaKegiatan,
+        kategori: editingRecord.kategori || "Ekstrakurikuler",
+        peran: editingRecord.peran || "Peserta Aktif",
+        tingkat: editingRecord.tingkat || "Pesantren",
+        tanggal: editingRecord.tanggal || getWIBDate(),
+        poinApresiasi: editingRecord.poinApresiasi ?? 0,
+        catatan: editingRecord.catatan || ""
+      });
+    }
+  }, [editId, editingRecord]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.santriId || !form.namaKegiatan.trim()) return;
+    if (!form.namaKegiatan.trim()) return;
+
+    if (editId) {
+      setIsSubmitting(true);
+      const res = await updateKeaktifan(editId, {
+        namaKegiatan: form.namaKegiatan.trim(),
+        kategori: form.kategori,
+        peran: form.peran,
+        tingkat: form.tingkat,
+        tanggal: form.tanggal,
+        poinApresiasi: Number(form.poinApresiasi) || 0,
+        catatan: form.catatan.trim()
+      });
+      setIsSubmitting(false);
+      if (res.success) {
+        router.push("/bk/keaktifan");
+      }
+      return;
+    }
+
+    if (!form.santriId) return;
     const santri = accessibleSantriList.find((s) => s.id === form.santriId);
     if (!santri) return;
 
@@ -105,7 +146,7 @@ export default function BkKeaktifanTambahPage() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-[#172033]">
-                Input Keaktifan & Kegiatan Santri
+                {editId ? "Edit Keaktifan & Kegiatan Santri" : "Input Keaktifan & Kegiatan Santri"}
               </h1>
               <p className="text-xs text-[#64748B]">
                 Rekam partisipasi kegiatan santri untuk Rapor Mental dan Orang Tua
@@ -117,6 +158,7 @@ export default function BkKeaktifanTambahPage() {
             <div>
               <label className="block text-[11px] font-bold text-[#475569] mb-1">Santri *</label>
               <SantriSelect
+                disabled={Boolean(editId)}
                 santriList={accessibleSantriList}
                 value={form.santriId}
                 onChange={(val) => setForm((p) => ({ ...p, santriId: val }))}
@@ -226,16 +268,24 @@ export default function BkKeaktifanTambahPage() {
               </Link>
               <button
                 type="submit"
-                disabled={isSubmitting || !form.santriId || !form.namaKegiatan.trim()}
+                disabled={isSubmitting || (!editId && !form.santriId) || !form.namaKegiatan.trim()}
                 className="btn-primary px-6 py-2.5 text-xs font-bold rounded-xl disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                <span>Simpan</span>
+                <span>{editId ? "Simpan Perubahan" : "Simpan"}</span>
               </button>
             </div>
           </form>
         </div>
       </div>
     </RoleShell>
+  );
+}
+
+export default function BkKeaktifanTambahPage() {
+  return (
+    <Suspense fallback={null}>
+      <BkKeaktifanTambahContent />
+    </Suspense>
   );
 }

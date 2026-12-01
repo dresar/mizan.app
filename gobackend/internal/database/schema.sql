@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS absensi (
     guru_name VARCHAR(128) NOT NULL,
     date VARCHAR(32) NOT NULL,
     status VARCHAR(32) NOT NULL,
-    score_impact NUMERIC(6,3) NOT NULL DEFAULT 0.000,
+    score_impact NUMERIC(8,3) NOT NULL DEFAULT 0.000,
     notes TEXT,
     proof_url TEXT DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS penilaian (
     unsur_name VARCHAR(128) NOT NULL,
     indicator_text TEXT NOT NULL,
     tingkat VARCHAR(32) DEFAULT 'Sedang',
-    score NUMERIC(6,3) NOT NULL,
+    score NUMERIC(7,3) NOT NULL,
     notes TEXT DEFAULT '',
     proof_file_name VARCHAR(255),
     proof_file_size INTEGER,
@@ -330,7 +330,7 @@ ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::js
 ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';
 ALTER TABLE absensi ADD COLUMN IF NOT EXISTS proof_url TEXT DEFAULT '';
 ALTER TABLE public_shares ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
-ALTER TABLE absensi ALTER COLUMN score_impact TYPE NUMERIC(6,3);
+ALTER TABLE absensi ALTER COLUMN score_impact TYPE NUMERIC(8,3);
 ALTER TABLE absensi ALTER COLUMN score_impact SET DEFAULT 0.000;
 ALTER TABLE indicators ALTER COLUMN default_score TYPE NUMERIC(6,3);
 

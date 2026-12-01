@@ -234,8 +234,8 @@ export default function BkSantriListPage() {
                 const pred = getPredikatBadge(santri.currentScore);
                 const defaultAvatar =
                   santri.gender === "Putri"
-                    ? "/default-avatar-santriwati.jpg"
-                    : "/default-avatar-santri.jpg";
+                    ? "/default-avatar-ustadzah.jpg"
+                    : "/default-avatar-ustadz.jpg";
                 const photoUrl = santri.avatarUrl || defaultAvatar;
 
                 return (

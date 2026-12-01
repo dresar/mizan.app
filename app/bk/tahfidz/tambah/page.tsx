@@ -1,18 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, BookOpen, Save, Loader2 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { SantriSelect } from "@/components/ui/SantriSelect";
 import { getWIBDate } from "@/lib/date-utils";
 
-export default function BkTahfidzTambahPage() {
+function BkTahfidzTambahContent() {
   const router = useRouter();
-  const { accessibleSantriList, addTahfidz, currentUser } = useMizan();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("id");
+  const { accessibleSantriList, tahfidzList, addTahfidz, updateTahfidz, currentUser } = useMizan();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const initializedIdRef = useRef<string | null>(null);
+
+  const editingRecord = editId ? tahfidzList.find((t) => t.id === editId) : undefined;
 
   const [form, setForm] = useState({
     santriId: "",
@@ -27,9 +32,52 @@ export default function BkTahfidzTambahPage() {
     catatanUstadz: "Tajwid tartil dan makharijul huruf baik"
   });
 
+  useEffect(() => {
+    if (editId && editingRecord && initializedIdRef.current !== editId) {
+      initializedIdRef.current = editId;
+      setForm({
+        santriId: editingRecord.santriId,
+        surahName: editingRecord.surahName,
+        ayatStart: editingRecord.ayatStart,
+        ayatEnd: editingRecord.ayatEnd,
+        halaman: editingRecord.halaman ?? 1,
+        juz: editingRecord.juz,
+        predikat: editingRecord.predikat,
+        targetJuz: editingRecord.targetJuz ?? 3,
+        realisasiJuz: editingRecord.realisasiJuz ?? 1,
+        catatanUstadz: editingRecord.catatanUstadz || ""
+      });
+    }
+  }, [editId, editingRecord]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.santriId || !form.surahName) return;
+    if (!form.surahName) return;
+
+    if (editId) {
+      setIsSubmitting(true);
+      const res = await updateTahfidz(editId, {
+        surahName: form.surahName,
+        ayatStart: Number(form.ayatStart),
+        ayatEnd: Number(form.ayatEnd),
+        halaman: Number(form.halaman) || 1,
+        juz: Number(form.juz) || 30,
+        predikat: form.predikat,
+        targetJuz: Number(form.targetJuz) || 3,
+        realisasiJuz: Number(form.realisasiJuz) || 1,
+        catatanUstadz: form.catatanUstadz,
+        ustadzId: currentUser?.id || editingRecord?.ustadzId,
+        ustadzName: currentUser?.name || editingRecord?.ustadzName || "Musyrif Tahfidz",
+        date: editingRecord?.date || getWIBDate()
+      });
+      setIsSubmitting(false);
+      if (res.success) {
+        router.push("/bk/tahfidz");
+      }
+      return;
+    }
+
+    if (!form.santriId) return;
     const santri = accessibleSantriList.find((s) => s.id === form.santriId);
     if (!santri) return;
 
@@ -78,7 +126,7 @@ export default function BkTahfidzTambahPage() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-[#172033]">
-                Catat Setoran Hafalan Baru
+                {editId ? "Edit Setoran Hafalan" : "Catat Setoran Hafalan Baru"}
               </h1>
               <p className="text-xs text-[#64748B]">
                 Pencatatan setoran tahfidz harian dan target juz santri
@@ -91,6 +139,7 @@ export default function BkTahfidzTambahPage() {
               <SantriSelect
                 label="Pilih Santri"
                 required
+                disabled={Boolean(editId)}
                 santriList={accessibleSantriList}
                 value={form.santriId}
                 onChange={(id) => setForm({ ...form, santriId: id })}
@@ -198,12 +247,20 @@ export default function BkTahfidzTambahPage() {
                 className="px-6 py-2.5 rounded-xl bg-[#1B4D3E] hover:bg-[#1B4D3E]/90 text-white font-bold disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                <span>Simpan</span>
+                <span>{editId ? "Simpan Perubahan" : "Simpan"}</span>
               </button>
             </div>
           </form>
         </div>
       </div>
     </RoleShell>
+  );
+}
+
+export default function BkTahfidzTambahPage() {
+  return (
+    <Suspense fallback={null}>
+      <BkTahfidzTambahContent />
+    </Suspense>
   );
 }

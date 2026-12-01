@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useState, useMemo, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Award,
   ShieldAlert,
@@ -57,17 +57,24 @@ interface MasterFlatItem {
   searchText: string;
 }
 
-export default function InputPenilaianPage() {
+function InputPenilaianContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("editId") || "";
   const {
     accessibleSantriList,
     currentUser,
     addPenilaian,
+    updatePenilaian,
     showToast,
     penilaianList,
     settings,
     categories
   } = useMizan();
+
+  const editingRecord = editId ? penilaianList.find((p) => p.id === editId) : undefined;
+  const [syncedEditId, setSyncedEditId] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const liveCategories: CategoryItem[] = useMemo(() => {
     if (categories && categories.length > 0) {
@@ -145,6 +152,41 @@ export default function InputPenilaianPage() {
     });
     return list;
   }, [liveCategories]);
+
+  if (editingRecord && editingRecord.id !== syncedEditId) {
+    setSyncedEditId(editingRecord.id);
+    setSelectedSantriId(editingRecord.santriId);
+    setPenilaianType(editingRecord.type);
+    const targetUnsurName = cleanUnsurName(editingRecord.unsurName || "");
+    const matchedMaster =
+      allMasterItems.find(
+        (item) =>
+          item.type === editingRecord.type &&
+          (item.cleanName === targetUnsurName || item.unsurName === editingRecord.unsurName)
+      ) ||
+      allMasterItems.find(
+        (item) => item.cleanName === targetUnsurName || item.unsurName === editingRecord.unsurName
+      );
+    if (matchedMaster) {
+      setSelectedCategoryName(matchedMaster.categoryName);
+      setSelectedUnsurId(matchedMaster.unsurId);
+    } else if (editingRecord.category) {
+      setSelectedCategoryName(editingRecord.category);
+    }
+    setNotes(editingRecord.notes || "");
+    if (editingRecord.incidentDate) setIncidentDate(editingRecord.incidentDate);
+    if (editingRecord.incidentTime) setIncidentTime(editingRecord.incidentTime);
+    if (editingRecord.location) setLocation(editingRecord.location);
+    setWitnessName(editingRecord.witnessName || "");
+    setIsDueProcessConfirmed(editingRecord.dueProcessStatus !== "MENUNGGU_KONFIRMASI");
+    if (editingRecord.proofUrl || editingRecord.proofFileName) {
+      setAttachedFile({
+        name: editingRecord.proofFileName || "Lampiran bukti",
+        size: editingRecord.proofFileSize || 0,
+        url: editingRecord.proofUrl
+      });
+    }
+  }
 
   const liveSearchResults = useMemo(() => {
     const q = liveSearchQuery.trim().toLowerCase();
@@ -323,9 +365,9 @@ export default function InputPenilaianPage() {
     } else {
       raw -= Math.abs(totalUnsurScore);
     }
-    const clamped = Math.max(0, Math.min(raw, 99.0));
+    const clamped = Math.max(0, Math.min(raw, settings?.maxScore || 99.0));
     return parseFloat(clamped.toFixed(3));
-  }, [santriBaseScore, totalHasanahAccumulated, totalSayyiahAccumulated, penilaianType, totalUnsurScore]);
+  }, [santriBaseScore, totalHasanahAccumulated, totalSayyiahAccumulated, penilaianType, totalUnsurScore, settings?.maxScore]);
 
   const predikat = useMemo(() => {
     if (projectedCombinedIndex >= 90) return { label: "MUMTAZ", color: "text-[#065F46] bg-[#ECFDF5] border-[#A7F3D0]" };
@@ -349,8 +391,9 @@ export default function InputPenilaianPage() {
     setIsMobileSantriExpanded(false);
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isSubmitting) return;
     if (!selectedSantri) {
       showToast("Pilih santri terlebih dahulu", "error");
       return;
@@ -361,7 +404,7 @@ export default function InputPenilaianPage() {
     }
 
     const finalUnsurName = cleanUnsurName(activeUnsur.name);
-    addPenilaian({
+    const payload = {
       santriId: selectedSantri.id,
       santriName: selectedSantri.name,
       santriClass: selectedSantri.class,
@@ -380,10 +423,25 @@ export default function InputPenilaianPage() {
       incidentTime,
       location,
       witnessName: witnessName || undefined,
-      dueProcessStatus: isDueProcessConfirmed ? "DISAHKAN" : "MENUNGGU_KONFIRMASI"
-    });
+      dueProcessStatus: (isDueProcessConfirmed ? "DISAHKAN" : "MENUNGGU_KONFIRMASI") as
+        | "DISAHKAN"
+        | "MENUNGGU_KONFIRMASI",
+      dateKey: getWIBDate()
+    };
 
-    showToast(`Penilaian ${finalUnsurName} (${formatScoreWithSign(totalUnsurScore)}) tersimpan`, "success");
+    if (editId && editingRecord) {
+      setIsSubmitting(true);
+      try {
+        const res = await updatePenilaian(editId, payload);
+        if (!res.success) return;
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
+      addPenilaian(payload);
+      showToast(`Penilaian ${finalUnsurName} (${formatScoreWithSign(totalUnsurScore)}) tersimpan`, "success");
+    }
+
     setNotes("");
     setAttachedFile(null);
     router.push("/guru/riwayat");
@@ -395,7 +453,7 @@ export default function InputPenilaianPage() {
         <div className="mizan-card p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-base sm:text-xl font-serif font-black text-[#172033] tracking-tight">
-              Input Penilaian Santri
+              {editId && editingRecord ? "Ubah Penilaian Santri" : "Input Penilaian Santri"}
             </h1>
             <p className="text-[11px] text-[#64748B] mt-0.5">
               Catat prestasi dan kedisiplinan santri
@@ -1144,5 +1202,13 @@ export default function InputPenilaianPage() {
         )}
       </div>
     </RoleShell>
+  );
+}
+
+export default function InputPenilaianPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center text-xs text-[#64748B]">Memuat formulir...</div>}>
+      <InputPenilaianContent />
+    </Suspense>
   );
 }

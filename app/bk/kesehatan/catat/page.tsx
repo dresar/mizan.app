@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   HeartPulse,
@@ -9,8 +9,7 @@ import {
   Save,
   AlertCircle,
   ShieldAlert,
-  Building,
-  UserCheck
+  Building
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
@@ -18,11 +17,16 @@ import { SantriSelect } from "@/components/ui/SantriSelect";
 import { Avatar } from "@/components/ui/Avatar";
 import { getWIBDate } from "@/lib/date-utils";
 
-export default function CatatKesehatanPage() {
+function CatatKesehatanContent() {
   const router = useRouter();
-  const { accessibleSantriList, addKesehatan, currentUser } = useMizan();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("id");
+  const { accessibleSantriList, kesehatanList, addKesehatan, updateKesehatan, currentUser } = useMizan();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const initializedIdRef = useRef<string | null>(null);
+
+  const editingRecord = editId ? kesehatanList.find((k) => k.id === editId) : undefined;
 
   const [formData, setFormData] = useState({
     santriId: "",
@@ -33,6 +37,20 @@ export default function CatatKesehatanPage() {
     catatan: ""
   });
 
+  useEffect(() => {
+    if (editId && editingRecord && initializedIdRef.current !== editId) {
+      initializedIdRef.current = editId;
+      setFormData({
+        santriId: editingRecord.santriId,
+        keluhan: editingRecord.keluhan,
+        diagnosa: editingRecord.diagnosa || "",
+        tindakanObat: editingRecord.tindakanObat || "",
+        statusRawat: editingRecord.statusRawat || "Rawat Jalan",
+        catatan: editingRecord.catatan || ""
+      });
+    }
+  }, [editId, editingRecord]);
+
   const selectedSantri = useMemo(() => {
     return accessibleSantriList.find((s) => s.id === formData.santriId);
   }, [accessibleSantriList, formData.santriId]);
@@ -41,12 +59,38 @@ export default function CatatKesehatanPage() {
     e.preventDefault();
     setErrorMsg("");
 
-    if (!formData.santriId) {
-      setErrorMsg("Silakan pilih santri terlebih dahulu.");
-      return;
-    }
     if (!formData.keluhan.trim()) {
       setErrorMsg("Keluhan santri wajib diisi.");
+      return;
+    }
+
+    if (editId) {
+      setIsSubmitting(true);
+      try {
+        const res = await updateKesehatan(editId, {
+          tanggal: editingRecord?.tanggal || getWIBDate(),
+          keluhan: formData.keluhan.trim(),
+          diagnosa: formData.diagnosa.trim() || "Pemeriksaan Poskestren",
+          tindakanObat: formData.tindakanObat.trim() || "Istirahat & Vitamin",
+          statusRawat: formData.statusRawat,
+          petugasNama: currentUser?.name || editingRecord?.petugasNama || "Pengasuhan",
+          catatan: formData.catatan.trim()
+        });
+        if (res.success) {
+          router.push("/bk/kesehatan");
+        } else {
+          setErrorMsg(res.message || "Gagal memperbarui rekam medis. Silakan coba lagi.");
+          setIsSubmitting(false);
+        }
+      } catch {
+        setErrorMsg("Gagal memperbarui rekam medis. Silakan coba lagi.");
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (!formData.santriId) {
+      setErrorMsg("Silakan pilih santri terlebih dahulu.");
       return;
     }
 
@@ -107,7 +151,7 @@ export default function CatatKesehatanPage() {
             </div>
             <div>
               <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight">
-                Catat Pemeriksaan Santri (Poskestren)
+                {editId ? "Edit Rekam Medis Santri (Poskestren)" : "Catat Pemeriksaan Santri (Poskestren)"}
               </h1>
               <p className="text-xs text-[#64748B] mt-0.5">
                 Pencatatan klinis resmi rekam medis, keluhan fisik, instruksi obat, dan observasi asrama
@@ -127,6 +171,7 @@ export default function CatatKesehatanPage() {
               <SantriSelect
                 label="Pilih Santri"
                 required
+                disabled={Boolean(editId)}
                 santriList={accessibleSantriList}
                 value={formData.santriId}
                 onChange={(id) => {
@@ -189,7 +234,8 @@ export default function CatatKesehatanPage() {
                   { value: "Rawat Jalan", label: "Rawat Jalan", desc: "Tetap masuk kegiatan belajar mengajar (KBM)" },
                   { value: "Istirahat di Kamar", label: "Istirahat di Kamar", desc: "Izin tidak KBM, istirahat di asrama" },
                   { value: "Rawat Inap Klinik", label: "Rawat Inap Poskestren", desc: "Observasi intensif di ruang rawat klinik" },
-                  { value: "Rujuk RS", label: "Rujuk ke Rumah Sakit", desc: "Membutuhkan penanganan medis spesialis/UGD" }
+                  { value: "Rujuk RS", label: "Rujuk ke Rumah Sakit", desc: "Membutuhkan penanganan medis spesialis/UGD" },
+                  { value: "Sembuh", label: "Sembuh", desc: "Kondisi santri telah pulih dan kembali beraktivitas normal" }
                 ].map((opt) => {
                   const isChecked = formData.statusRawat === opt.value;
                   return (
@@ -290,12 +336,26 @@ export default function CatatKesehatanPage() {
                 className="px-6 py-2.5 rounded-2xl bg-[#1B4D3E] hover:bg-[#143B30] text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-4 h-4 text-[#C5A059]" />
-                <span>{isSubmitting ? "Menyimpan Rekam Medis..." : "Simpan Rekam Medis"}</span>
+                <span>
+                  {isSubmitting
+                    ? "Menyimpan..."
+                    : editId
+                    ? "Simpan Perubahan"
+                    : "Simpan Rekam Medis"}
+                </span>
               </button>
             </div>
           </form>
         </div>
       </div>
     </RoleShell>
+  );
+}
+
+export default function CatatKesehatanPage() {
+  return (
+    <Suspense fallback={null}>
+      <CatatKesehatanContent />
+    </Suspense>
   );
 }

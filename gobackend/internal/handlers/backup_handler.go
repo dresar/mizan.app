@@ -45,7 +45,7 @@ func ExportBackup(c *fiber.Ctx) error {
 	}
 
 	if scope == "all" || scope == "absensi" {
-		absRows, _ := pool.Query(ctx, "SELECT id, santri_id, guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact FROM absensi LIMIT 2000")
+		absRows, _ := pool.Query(ctx, "SELECT id, santri_id, guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact FROM absensi")
 		absList := make([]map[string]interface{}, 0)
 		if absRows != nil {
 			defer absRows.Close()
@@ -64,7 +64,7 @@ func ExportBackup(c *fiber.Ctx) error {
 	}
 
 	if scope == "all" || scope == "penilaian" {
-		penRows, _ := pool.Query(ctx, "SELECT id, santri_id, santri_name, santri_class, guru_name, type, COALESCE(category, ''), unsur_name, indicator_text, tingkat, score, date_key FROM penilaian ORDER BY created_at DESC LIMIT 2000")
+		penRows, _ := pool.Query(ctx, "SELECT id, santri_id, santri_name, santri_class, guru_name, type, COALESCE(category, ''), unsur_name, indicator_text, tingkat, score, date_key FROM penilaian ORDER BY created_at DESC")
 		penList := make([]map[string]interface{}, 0)
 		if penRows != nil {
 			defer penRows.Close()

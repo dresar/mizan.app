@@ -15,6 +15,7 @@ import {
   TrendingUp
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
+import { getWIBDate } from "@/lib/date-utils";
 import { RoleShell } from "@/components/RoleShell";
 import { Card, CardSub, CardInset } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
@@ -51,7 +52,8 @@ export default function GuruDashboardPage() {
     (p) => p.guruName === currentUser.name || p.guruId === currentUser.id
   );
 
-  const todayPenilaian = guruPenilaian.filter((p) => p.dateKey === "today");
+  const todayWIB = getWIBDate();
+  const todayPenilaian = guruPenilaian.filter((p) => p.dateKey === todayWIB || p.dateKey === "today");
 
   const handleLaporanNihil = () => {
     const targetId = currentGuruRecord?.id || currentUser.id;
@@ -105,7 +107,7 @@ export default function GuruDashboardPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight">
-                Kelas {currentUser.assignedClass || "1A"}
+                {currentUser.assignedClass ? `Kelas ${currentUser.assignedClass}` : "Seluruh Kelas Binaan"}
               </h1>
               <p className="text-xs text-[#64748B] mt-0.5 font-medium">
                 {todayDateFormatted}

@@ -1,7 +1,7 @@
-:HL["/_next/static/css/626e8f35f028afd5.css","style"]
+:HL["/_next/static/css/dccf64c3c1838826.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap","style"]
 4:[["children",{"s":"__PAGE__","h":160}]]
 3:[["children",{"s":{"n":"id","t":"d","k":"3B","s":[]},"h":96,"c":"$Q4"}]]
 2:[["children",{"s":"kelas","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"admin","h":96,"c":"$Q2"}]]
-0:{"b":"ZkTBiz9WXPzWIv-Z1K292","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"jErJ1UHh3mEP-H23Gdckg","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

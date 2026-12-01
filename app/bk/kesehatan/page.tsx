@@ -13,17 +13,20 @@ import {
   User,
   Clock,
   Sparkles,
-  Trash2
+  Trash2,
+  Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Avatar } from "@/components/ui/Avatar";
-import { KesehatanRecord } from "@/lib/mock-data";
+import { DeleteModal } from "@/components/ui/DeleteModal";
 
 export default function PengasuhanKesehatanPage() {
   const { kesehatanList, deleteKesehatan, currentUser } = useMizan();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const filteredRecords = useMemo(() => {
     let list = kesehatanList;
@@ -92,7 +95,7 @@ export default function PengasuhanKesehatanPage() {
             </div>
 
             <div className="flex items-center gap-1 overflow-x-auto">
-              {(["ALL", "Rawat Jalan", "Istirahat di Kamar", "Rawat Inap Klinik", "Rujuk RS"] as const).map((st) => (
+              {(["ALL", "Rawat Jalan", "Istirahat di Kamar", "Rawat Inap Klinik", "Rujuk RS", "Sembuh"] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -152,6 +155,8 @@ export default function PengasuhanKesehatanPage() {
                           ? "bg-rose-100 text-rose-800"
                           : r.statusRawat === "Rujuk RS"
                           ? "bg-purple-100 text-purple-800"
+                          : r.statusRawat === "Sembuh"
+                          ? "bg-teal-100 text-teal-800"
                           : "bg-emerald-100 text-emerald-800"
                       }`}
                     >
@@ -181,20 +186,44 @@ export default function PengasuhanKesehatanPage() {
 
                 <div className="pt-2 border-t border-[#E2EBF4] flex items-center justify-between text-[11px] text-[#94A3B8]">
                   <span>Pemeriksa: {r.petugasNama}</span>
-                  <button
-                    type="button"
-                    onClick={() => deleteKesehatan(r.id)}
-                    className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors"
-                    title="Hapus Rekam"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <Link
+                      href={`/bk/kesehatan/catat?id=${encodeURIComponent(r.id)}`}
+                      className="p-1.5 rounded-lg text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                      title="Edit Rekam"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ id: r.id, name: r.santriName })}
+                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                      title="Hapus Rekam"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))
           )}
         </div>
       </div>
+
+      <DeleteModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setIsDeleting(true);
+          await deleteKesehatan(deleteTarget.id);
+          setIsDeleting(false);
+          setDeleteTarget(null);
+        }}
+        title="Hapus Rekam Medis"
+        message={deleteTarget ? `Yakin ingin menghapus rekam medis ${deleteTarget.name}?` : undefined}
+        isLoading={isDeleting}
+      />
     </RoleShell>
   );
 }

@@ -420,20 +420,29 @@ func ForgotPassword(c *fiber.Ctx) error {
 
 func UpdateOrtuProfile(c *fiber.Ctx) error {
 	var req struct {
-		SantriID  string `json:"santriId"`
-		WaliName  string `json:"waliName"`
-		WaliPhone string `json:"waliPhone"`
+		SantriID     string `json:"santriId"`
+		WaliName     string `json:"waliName"`
+		WaliPhone    string `json:"waliPhone"`
+		Verification string `json:"verification"`
 	}
-	if err := c.BodyParser(&req); err != nil || req.SantriID == "" {
+	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.SantriID) == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "ID Santri wajib diisi")
 	}
+	req.SantriID = strings.TrimSpace(req.SantriID)
 
-	if callerRole, ok := c.Locals("role").(models.Role); ok && callerRole != "" {
-		callerID, _ := c.Locals("user_id").(string)
-		if callerRole == models.RoleOrtu && callerID != "ortu-"+req.SantriID {
-			return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah profil wali santri lain")
-		}
-		if callerRole != models.RoleOrtu && callerRole != models.RoleSuperAdmin && callerRole != models.RolePengasuhan {
+	callerRole, _ := c.Locals("role").(models.Role)
+	callerID, _ := c.Locals("user_id").(string)
+	username, _ := c.Locals("username").(string)
+
+	if callerRole != "" {
+		if callerRole == models.RoleOrtu {
+			if callerID != "ortu-"+req.SantriID {
+				pool := database.GetPool()
+				if pool == nil || !ortuOwnsSantri(c.Context(), callerID, username, req.SantriID) {
+					return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah profil wali santri lain")
+				}
+			}
+		} else if callerRole != models.RoleSuperAdmin && callerRole != models.RolePengasuhan {
 			return utils.SendError(c, fiber.StatusForbidden, "Tidak memiliki izin mengubah profil wali")
 		}
 	}
@@ -445,6 +454,29 @@ func UpdateOrtuProfile(c *fiber.Ctx) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
+	if callerRole == "" {
+		var nis, santriClass, existingPhone string
+		errS := pool.QueryRow(ctx, `
+			SELECT nis, class, COALESCE(wali_phone, '')
+			FROM santri WHERE id = $1 LIMIT 1
+		`, req.SantriID).Scan(&nis, &santriClass, &existingPhone)
+		if errS != nil {
+			return utils.SendError(c, fiber.StatusNotFound, "Santri tidak ditemukan")
+		}
+		verif := strings.TrimSpace(req.Verification)
+		cleanDBPhone := strings.NewReplacer(" ", "", "-", "", "+", "").Replace(existingPhone)
+		cleanInput := strings.NewReplacer(" ", "", "-", "", "+", "").Replace(verif)
+		if cleanDBPhone != "" {
+			if cleanInput == "" || (cleanDBPhone != cleanInput && !(len(cleanInput) >= 4 && strings.HasSuffix(cleanDBPhone, cleanInput))) {
+				return utils.SendError(c, fiber.StatusUnauthorized, "Verifikasi No. HP Wali saat ini tidak cocok")
+			}
+		} else {
+			if verif == "" || (!strings.EqualFold(verif, santriClass) && !strings.EqualFold(verif, nis)) {
+				return utils.SendError(c, fiber.StatusUnauthorized, "Verifikasi kelas atau NIS santri tidak cocok")
+			}
+		}
+	}
 
 	_, err := pool.Exec(ctx, `
 		UPDATE santri SET

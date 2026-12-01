@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -118,15 +119,15 @@ func CreateClass(c *fiber.Ctx) error {
 func UpdateClass(c *fiber.Ctx) error {
 	var req struct {
 		Name           string    `json:"name"`
-		NewName        string    `json:"newName"`
-		Gender         string    `json:"gender"`
-		WaliKelas      string    `json:"waliKelas"`
-		GuruID         string    `json:"guruId"`
-		PendampingWali string    `json:"pendampingWali"`
-		PendampingID   string    `json:"pendampingId"`
+		NewName        *string   `json:"newName"`
+		Gender         *string   `json:"gender"`
+		WaliKelas      *string   `json:"waliKelas"`
+		GuruID         *string   `json:"guruId"`
+		PendampingWali *string   `json:"pendampingWali"`
+		PendampingID   *string   `json:"pendampingId"`
 		AsistenWali    *[]string `json:"asistenWali"`
 	}
-	if err := c.BodyParser(&req); err != nil || req.Name == "" {
+	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.Name) == "" {
 		return utils.SendError(c, fiber.StatusBadRequest, "Nama kelas asal wajib diisi")
 	}
 
@@ -135,12 +136,18 @@ func UpdateClass(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
 	targetName := req.Name
-	if req.NewName != "" {
-		targetName = req.NewName
+	if req.NewName != nil && strings.TrimSpace(*req.NewName) != "" {
+		targetName = strings.TrimSpace(*req.NewName)
 	}
 
 	var asistenJSON []byte
@@ -148,19 +155,43 @@ func UpdateClass(c *fiber.Ctx) error {
 		asistenJSON, _ = json.Marshal(*req.AsistenWali)
 	}
 
-	_, err := pool.Exec(ctx, `
+	res, err := tx.Exec(ctx, `
 		UPDATE classes SET
 			name = $1,
-			gender = COALESCE(NULLIF($2, ''), gender),
-			wali_kelas = COALESCE(NULLIF($3, ''), wali_kelas),
-			guru_id = COALESCE(NULLIF($4, ''), guru_id),
-			pendamping_wali = COALESCE(NULLIF($5, ''), pendamping_wali),
-			pendamping_id = COALESCE(NULLIF($6, ''), pendamping_id),
+			gender = COALESCE($2, gender),
+			wali_kelas = COALESCE($3, wali_kelas),
+			guru_id = COALESCE($4, guru_id),
+			pendamping_wali = COALESCE($5, pendamping_wali),
+			pendamping_id = COALESCE($6, pendamping_id),
 			asisten_wali = CASE WHEN $7::jsonb IS NOT NULL THEN $7::jsonb ELSE asisten_wali END
 		WHERE name = $8
 	`, targetName, req.Gender, req.WaliKelas, req.GuruID, req.PendampingWali, req.PendampingID, asistenJSON, req.Name)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	}
+	if res.RowsAffected() == 0 {
+		return utils.SendError(c, fiber.StatusNotFound, "Kelas tidak ditemukan")
+	}
+
+	if targetName != req.Name {
+		cascadeQueries := []string{
+			"UPDATE santri SET class = $1 WHERE class = $2",
+			"UPDATE users SET assigned_class = $1 WHERE assigned_class = $2",
+			"UPDATE absensi SET santri_class = $1 WHERE santri_class = $2",
+			"UPDATE penilaian SET santri_class = $1 WHERE santri_class = $2",
+			"UPDATE perizinan_records SET santri_class = $1 WHERE santri_class = $2",
+			"UPDATE keaktifan_records SET santri_class = $1 WHERE santri_class = $2",
+			"UPDATE nilai_materi_records SET santri_class = $1 WHERE santri_class = $2",
+		}
+		for _, q := range cascadeQueries {
+			if _, err := tx.Exec(ctx, q, targetName, req.Name); err != nil {
+				return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+			}
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memperbarui kelas")
 	}
 
 	return utils.SendSuccess(c, nil, "Kelas berhasil diperbarui")
@@ -182,20 +213,33 @@ func DeleteClass(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal memulai transaksi")
+	}
+	defer tx.Rollback(ctx)
+
 	if len(req.Names) > 0 {
-		_, err := pool.Exec(ctx, "DELETE FROM classes WHERE name = ANY($1)", req.Names)
-		if err != nil {
+		if _, err := tx.Exec(ctx, "DELETE FROM classes WHERE name = ANY($1)", req.Names); err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 		}
-		return utils.SendSuccess(c, nil, "Kelas berhasil dihapus")
+		if _, err := tx.Exec(ctx, "UPDATE users SET assigned_class = '' WHERE assigned_class = ANY($1)", req.Names); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+	} else {
+		if _, err := tx.Exec(ctx, "DELETE FROM classes WHERE name = $1", name); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
+		if _, err := tx.Exec(ctx, "UPDATE users SET assigned_class = '' WHERE assigned_class = $1", name); err != nil {
+			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+		}
 	}
 
-	_, err := pool.Exec(ctx, "DELETE FROM classes WHERE name = $1", name)
-	if err != nil {
-		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
+	if err := tx.Commit(ctx); err != nil {
+		return utils.SendError(c, fiber.StatusInternalServerError, "Gagal menghapus kelas")
 	}
 
 	return utils.SendSuccess(c, nil, "Kelas berhasil dihapus")

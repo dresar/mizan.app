@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { Suspense, useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Award,
   ShieldAlert,
@@ -71,18 +71,29 @@ interface MasterFlatItem {
   searchText: string;
 }
 
-export default function PengasuhanPenilaianPage() {
+function PengasuhanPenilaianContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("editId");
   const {
     accessibleSantriList,
     currentUser,
     addPenilaian,
+    updatePenilaian,
     showToast,
     penilaianList,
     absensiList,
     keaktifanList,
-    categories
+    categories,
+    settings
   } = useMizan();
+
+  const editingRecord = useMemo(
+    () => (editId ? penilaianList.find((p) => p.id === editId) : undefined),
+    [editId, penilaianList]
+  );
+  const initializedEditIdRef = useRef<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const liveCategories: CategoryItem[] = useMemo(() => {
     if (categories && categories.length > 0) {
@@ -185,6 +196,64 @@ export default function PengasuhanPenilaianPage() {
   const unsurDropdownRef = useRef<HTMLDivElement>(null);
 
   const cleanUnsurName = (name: string) => name.replace(/^\d+\.\s*/, "");
+
+  useEffect(() => {
+    if (!editId || !editingRecord || initializedEditIdRef.current === editId) return;
+    initializedEditIdRef.current = editId;
+
+    const timer = setTimeout(() => {
+      if (isSuperAdmin) {
+        setGenderOverride("Semua");
+      }
+      setSelectedSantriId(editingRecord.santriId);
+      setPenilaianType(editingRecord.type);
+      setNotes(editingRecord.notes || "");
+      if (editingRecord.incidentDate) setIncidentDate(editingRecord.incidentDate);
+      if (editingRecord.incidentTime) setIncidentTime(editingRecord.incidentTime);
+      if (editingRecord.location) setLocation(editingRecord.location);
+      setWitnessName(editingRecord.witnessName || "");
+      setIsDueProcessConfirmed(editingRecord.dueProcessStatus !== "MENUNGGU_KONFIRMASI");
+
+      const catsForType = liveCategories
+        .map((cat) => ({
+          ...cat,
+          unsurs: (cat.unsurs || []).filter((u) => (u.type || "HASANAH") === editingRecord.type)
+        }))
+        .filter((cat) => cat.unsurs.length > 0);
+
+      let matchedCatName = editingRecord.category || "";
+      let matchedUnsurId = "";
+
+      const preferredCat = catsForType.find((c) => c.name === editingRecord.category);
+      if (preferredCat) {
+        const foundUnsur = preferredCat.unsurs.find(
+          (u) => cleanUnsurName(u.name) === editingRecord.unsurName || u.name === editingRecord.unsurName
+        );
+        if (foundUnsur) {
+          matchedCatName = preferredCat.name;
+          matchedUnsurId = foundUnsur.id;
+        }
+      }
+
+      if (!matchedUnsurId) {
+        for (const cat of catsForType) {
+          const foundUnsur = cat.unsurs.find(
+            (u) => cleanUnsurName(u.name) === editingRecord.unsurName || u.name === editingRecord.unsurName
+          );
+          if (foundUnsur) {
+            matchedCatName = cat.name;
+            matchedUnsurId = foundUnsur.id;
+            break;
+          }
+        }
+      }
+
+      if (matchedCatName) setSelectedCategoryName(matchedCatName);
+      if (matchedUnsurId) setSelectedUnsurId(matchedUnsurId);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [editId, editingRecord, isSuperAdmin, liveCategories]);
 
   const allMasterItems: MasterFlatItem[] = useMemo(() => {
     const list: MasterFlatItem[] = [];
@@ -388,6 +457,8 @@ export default function PengasuhanPenilaianPage() {
       .reduce((sum, p) => sum + Math.abs(p.score), 0);
   }, [selectedSantri, penilaianList]);
 
+  const maxScore = settings?.maxScore || 99.0;
+
   const projectedCombinedIndex = useMemo(() => {
     let raw = santriBaseScore + totalHasanahAccumulated - totalSayyiahAccumulated;
     if (penilaianType === "HASANAH") {
@@ -395,9 +466,9 @@ export default function PengasuhanPenilaianPage() {
     } else {
       raw -= Math.abs(totalUnsurScore);
     }
-    const clamped = Math.max(0, Math.min(raw, 99.0));
+    const clamped = Math.max(0, Math.min(raw, maxScore));
     return parseFloat(clamped.toFixed(3));
-  }, [santriBaseScore, totalHasanahAccumulated, totalSayyiahAccumulated, penilaianType, totalUnsurScore]);
+  }, [santriBaseScore, totalHasanahAccumulated, totalSayyiahAccumulated, penilaianType, totalUnsurScore, maxScore]);
 
   const predikat = useMemo(() => {
     if (projectedCombinedIndex >= 90) return { label: "MUMTAZ", color: "text-[#065F46] bg-[#ECFDF5] border-[#A7F3D0]" };
@@ -421,8 +492,9 @@ export default function PengasuhanPenilaianPage() {
     setIsMobileSantriExpanded(false);
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isSubmitting) return;
     if (!selectedSantri) {
       showToast("Pilih santri terlebih dahulu", "error");
       return;
@@ -432,8 +504,34 @@ export default function PengasuhanPenilaianPage() {
       return;
     }
 
-    const now = new Date();
     const finalUnsurName = cleanUnsurName(activeUnsur.name);
+
+    if (editId) {
+      setIsSubmitting(true);
+      const res = await updatePenilaian(editId, {
+        category: activeCategory?.name || selectedCategoryName || editingRecord?.category || "",
+        unsurName: finalUnsurName,
+        indicatorText: `${finalUnsurName} (${currentIndicators.length} Butir Baku)`,
+        score: totalUnsurScore,
+        type: penilaianType,
+        notes: notes || "",
+        proofFileName: attachedFile?.name ?? editingRecord?.proofFileName,
+        proofFileSize: attachedFile?.size ?? editingRecord?.proofFileSize,
+        proofUrl: attachedFile?.url ?? editingRecord?.proofUrl,
+        incidentDate,
+        incidentTime,
+        location,
+        witnessName: witnessName || undefined,
+        dueProcessStatus: isDueProcessConfirmed ? "DISAHKAN" : "MENUNGGU_KONFIRMASI"
+      });
+      setIsSubmitting(false);
+      if (res.success) {
+        router.push("/bk/history");
+      }
+      return;
+    }
+
+    const now = new Date();
     addPenilaian({
       santriId: selectedSantri.id,
       santriName: selectedSantri.name,
@@ -450,7 +548,7 @@ export default function PengasuhanPenilaianPage() {
       proofFileSize: attachedFile?.size,
       proofUrl: attachedFile?.url,
       createdAt: now.toISOString(),
-      dateKey: now.toISOString().split("T")[0],
+      dateKey: getWIBDate(now),
       incidentDate,
       incidentTime,
       location,
@@ -471,7 +569,7 @@ export default function PengasuhanPenilaianPage() {
         <div className="mizan-card p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-base sm:text-xl font-serif font-black text-[#172033] tracking-tight">
-              Input Penilaian Santri & Santriwati
+              {editId ? "Edit Penilaian Santri & Santriwati" : "Input Penilaian Santri & Santriwati"}
             </h1>
             <p className="text-[11px] text-[#64748B] mt-0.5">
               Pengasuhan Pondok (BK) • Catat prestasi hasanah dan pelanggaran sayyiah
@@ -1139,7 +1237,7 @@ export default function PengasuhanPenilaianPage() {
               <div className="hidden lg:grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => router.push(`/bk/dashboard${currentUser?.username ? `?u=${encodeURIComponent(currentUser.username)}` : ""}`)}
+                  onClick={() => router.push(editId ? "/bk/history" : `/bk/dashboard${currentUser?.username ? `?u=${encodeURIComponent(currentUser.username)}` : ""}`)}
                   className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-ghost text-center"
                 >
                   Batal
@@ -1147,10 +1245,11 @@ export default function PengasuhanPenilaianPage() {
 
                 <button
                   type="submit"
-                  className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-primary flex items-center justify-center gap-1.5 shadow-md"
+                  disabled={isSubmitting}
+                  className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-primary flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan</span>
+                  <span>{isSubmitting ? "Menyimpan..." : editId ? "Perbarui" : "Simpan"}</span>
                 </button>
               </div>
             </Card>
@@ -1243,11 +1342,12 @@ export default function PengasuhanPenilaianPage() {
 
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={() => handleSubmit()}
-            className="px-5 py-2.5 rounded-full bg-[#1B4D3E] hover:bg-[#153e32] text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition-all"
+            className="px-5 py-2.5 rounded-full bg-[#1B4D3E] hover:bg-[#153e32] text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
           >
             <Check className="w-4 h-4" />
-            <span>Simpan</span>
+            <span>{isSubmitting ? "Menyimpan..." : editId ? "Perbarui" : "Simpan"}</span>
           </button>
         </div>
 
@@ -1396,5 +1496,13 @@ export default function PengasuhanPenilaianPage() {
         />
       </div>
     </RoleShell>
+  );
+}
+
+export default function PengasuhanPenilaianPage() {
+  return (
+    <Suspense fallback={null}>
+      <PengasuhanPenilaianContent />
+    </Suspense>
   );
 }

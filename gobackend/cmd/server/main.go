@@ -340,7 +340,11 @@ func main() {
 	api.Delete("/classes", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteClass)
 
 	api.Post("/categories", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateCategory)
+	api.Put("/categories", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateCategory)
 	api.Post("/categories/unsur", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateUnsur)
+	api.Put("/categories/unsur", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateUnsur)
+	api.Delete("/categories/unsur/:id", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteUnsur)
+	api.Delete("/categories/:code", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteCategory)
 	api.Post("/categories/indicator", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateIndicator)
 	api.Put("/categories/indicator", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateIndicator)
 	api.Delete("/categories/indicator/:id", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteIndicator)
@@ -370,9 +374,11 @@ func main() {
 	api.Post("/share", handlers.CreateShareCard)
 
 	api.Post("/monitoring/tahfidz", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateTahfidz(realtimeHub))
+	api.Put("/monitoring/tahfidz", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateTahfidz(realtimeHub))
 	api.Delete("/monitoring/tahfidz", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteTahfidz)
 
 	api.Post("/monitoring/kesehatan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateKesehatan(realtimeHub))
+	api.Put("/monitoring/kesehatan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdateKesehatan(realtimeHub))
 	api.Delete("/monitoring/kesehatan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteKesehatan)
 
 	api.Post("/monitoring/perizinan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleOrtu), handlers.CreatePerizinan(realtimeHub))
@@ -384,11 +390,16 @@ func main() {
 	api.Post("/monitoring/perizinan/verify", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleSatpam), handlers.VerifyPerizinanQR(realtimeHub))
 
 	api.Post("/monitoring/sambangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleOrtu), handlers.CreateSambangan(realtimeHub))
+	api.Put("/monitoring/sambangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdateSambangan(realtimeHub))
 	api.Patch("/monitoring/sambangan/approve", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.ApproveSambangan(realtimeHub))
 	api.Delete("/monitoring/sambangan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteSambangan)
 
-	api.Post("/monitoring/catatan-musyrif", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.CreateCatatanMusyrif(realtimeHub))
+	api.Post("/monitoring/catatan-musyrif", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreateCatatanMusyrif(realtimeHub))
+	api.Put("/monitoring/catatan-musyrif", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateCatatanMusyrif(realtimeHub))
+	api.Delete("/monitoring/catatan-musyrif/:id", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.DeleteCatatanMusyrif(realtimeHub))
+	api.Delete("/monitoring/catatan-musyrif", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.DeleteCatatanMusyrif(realtimeHub))
 	api.Post("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.CreateKeaktifan(realtimeHub))
+	api.Put("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateKeaktifan(realtimeHub))
 	api.Delete("/monitoring/keaktifan", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.DeleteKeaktifan)
 	api.Put("/monitoring/nilai-materi/config", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.UpdateNilaiMateriConfig(realtimeHub))
 	api.Post("/monitoring/nilai-materi/batch", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan), handlers.SaveNilaiMateriBatch(realtimeHub))

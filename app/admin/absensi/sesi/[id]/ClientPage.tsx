@@ -116,8 +116,8 @@ export default function SessionDetailClientPage() {
       void 0;
     }
     return parsedGender === "Putra"
-      ? "/default-avatar-santri.jpg"
-      : "/default-avatar-santriwati.jpg";
+      ? "/default-avatar-ustadz.jpg"
+      : "/default-avatar-ustadzah.jpg";
   }, [photoOverride, dbSessionPhoto, isClient, storageKey, parsedGender]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

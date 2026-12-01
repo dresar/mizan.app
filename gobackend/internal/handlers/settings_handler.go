@@ -21,6 +21,55 @@ func settingFloat(m map[string]interface{}, key string, fallback float64) float6
 	return fallback
 }
 
+func settingFloatAny(m map[string]interface{}, keys []string, fallback float64) float64 {
+	if m == nil {
+		return fallback
+	}
+	for _, key := range keys {
+		if v, ok := m[key].(float64); ok {
+			return v
+		}
+	}
+	return fallback
+}
+
+func loadSettingsMap(ctx context.Context, q utils.DBQuerier) map[string]interface{} {
+	var raw []byte
+	err := q.QueryRow(ctx, "SELECT value FROM app_settings WHERE key IN ('general', 'default') ORDER BY CASE WHEN key = 'general' THEN 0 ELSE 1 END LIMIT 1").Scan(&raw)
+	if err != nil {
+		return nil
+	}
+	var parsed map[string]interface{}
+	if json.Unmarshal(raw, &parsed) != nil {
+		return nil
+	}
+	return parsed
+}
+
+func maxScoreFromMap(sm map[string]interface{}) float64 {
+	if sm != nil {
+		if v, ok := sm["maxScore"].(float64); ok && v > 0 {
+			return v
+		}
+	}
+	return 99.0
+}
+
+func computeSantriStatus(sm map[string]interface{}, score float64, baseScore float64) string {
+	if baseScore <= 0 {
+		baseScore = settingFloat(sm, "defaultBaseScore", 70.0)
+	}
+	minBaik := settingFloatAny(sm, []string{"minScoreBaik", "warningThreshold"}, baseScore)
+	minPerhatian := settingFloatAny(sm, []string{"minScorePerhatian", "dangerThreshold"}, 50.0)
+	if score < minPerhatian {
+		return "Bahaya"
+	}
+	if score < minBaik {
+		return "Peringatan"
+	}
+	return "Baik"
+}
+
 func GetSettings(c *fiber.Ctx) error {
 	pool := database.GetPool()
 	if pool == nil {
@@ -56,7 +105,7 @@ func UpdateSettings(c *fiber.Ctx) error {
 		return utils.SendError(c, fiber.StatusServiceUnavailable, "Database belum terhubung")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
 	settingsPayload := body
@@ -84,24 +133,28 @@ func UpdateSettings(c *fiber.Ctx) error {
 		if baseVal <= 0 {
 			baseVal = 70.0
 		}
-		maxScore := utils.MaxScoreFromSettings(settingsPayload)
-		minBaik := settingFloat(settingsPayload, "minScoreBaik", baseVal)
-		minPerhatian := settingFloat(settingsPayload, "minScorePerhatian", 50.0)
+		maxScore := maxScoreFromMap(settingsPayload)
+		minBaik := settingFloatAny(settingsPayload, []string{"minScoreBaik", "warningThreshold"}, baseVal)
+		minPerhatian := settingFloatAny(settingsPayload, []string{"minScorePerhatian", "dangerThreshold"}, 50.0)
 		if _, err := pool.Exec(ctx, `
 			WITH calc AS (
 				SELECT
 					s.id,
-					LEAST($2::numeric, GREATEST(0, ROUND((
+					ROUND(LEAST($2::numeric, GREATEST(0, (
 						$1::numeric
-						+ COALESCE((SELECT SUM(p.score_delta) FROM penilaian p WHERE p.santri_id = s.id AND COALESCE(p.due_process_status, '') != 'DIBATALKAN'), 0)
+						+ COALESCE((SELECT SUM(CASE WHEN COALESCE(p.due_process_status, 'DISAHKAN') <> 'DIBATALKAN' THEN p.score ELSE 0 END) FROM penilaian p WHERE p.santri_id = s.id), 0)
 						+ COALESCE((SELECT SUM(a.score_impact) FROM absensi a WHERE a.santri_id = s.id), 0)
-					)::numeric, 3))) AS new_score
+					)))::numeric, 3) AS new_score,
+					COALESCE((SELECT COUNT(*) FROM absensi a WHERE a.santri_id = s.id AND a.status = 'Hadir'), 0) AS calc_hadir,
+					COALESCE((SELECT COUNT(*) FROM absensi a WHERE a.santri_id = s.id AND a.status = 'Alpa'), 0) AS calc_alpa
 				FROM santri s
 			)
 			UPDATE santri s
 			SET
 				base_score = $1,
 				current_score = calc.new_score,
+				total_hadir = calc.calc_hadir,
+				total_alpa = calc.calc_alpa,
 				status = CASE
 					WHEN calc.new_score < $3::numeric THEN 'Bahaya'
 					WHEN calc.new_score < $4::numeric THEN 'Peringatan'

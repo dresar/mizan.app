@@ -149,6 +149,7 @@ export function Sidebar() {
       { label: "Rekap Perizinan", href: "/admin/perizinan", icon: <Ticket className="w-4 h-4" />, description: "Izin keluar & mudif" },
       { label: "Rekap Tahfidz", href: "/admin/tahfidz", icon: <BookOpen className="w-4 h-4" />, description: "Setoran hafalan santri" },
       { label: "Keaktifan Santri", href: "/bk/keaktifan", icon: <Sparkles className="w-4 h-4" />, description: "Kegiatan & ekstrakurikuler" },
+      { label: "Catatan Musyrif", href: "/bk/catatan-musyrif", icon: <FileText className="w-4 h-4" />, description: "Catatan asrama & kamar" },
       { label: "Nilai Materi Rapor", href: "/bk/nilai-materi", icon: <BookMarked className="w-4 h-4" />, description: "Ibadah, Bahasa, Pidato, Pramuka" },
       { label: "Kelola Pengguna", href: "/admin/users", icon: <User className="w-4 h-4" />, description: "Akun pembina & admin" },
       { label: "Master Kategori", href: "/admin/kategori-pelanggaran", icon: <Sliders className="w-4 h-4" />, description: "Hasanah & Sayyi'ah" },
@@ -166,6 +167,7 @@ export function Sidebar() {
       { label: "Perizinan & Mudif", href: "/bk/perizinan", icon: <Ticket className="w-4 h-4" />, description: "Approval, mudif & QR gate" },
       { label: "Hafalan & Tahfidz", href: "/bk/tahfidz", icon: <BookOpen className="w-4 h-4" />, description: "Setoran & capaian juz" },
       { label: "Keaktifan Santri", href: "/bk/keaktifan", icon: <Sparkles className="w-4 h-4" />, description: "Kegiatan & ekstrakurikuler" },
+      { label: "Catatan Musyrif", href: "/bk/catatan-musyrif", icon: <FileText className="w-4 h-4" />, description: "Catatan asrama & kamar" },
       { label: "Nilai Materi Rapor", href: "/bk/nilai-materi", icon: <BookMarked className="w-4 h-4" />, description: "Ibadah, Bahasa, Pidato, Pramuka" },
       { label: "Penilaian Santri", href: "/bk/penilaian", icon: <Award className="w-4 h-4" />, description: "Catat hasanah & sayyi'ah" },
       { label: "Data Santri", href: "/bk/santri", icon: <GraduationCap className="w-4 h-4" />, description: "Profil & rapor santri" },
@@ -183,6 +185,7 @@ export function Sidebar() {
       { label: "Daftar Santri", href: "/guru/santri", icon: <Users className="w-4 h-4" />, description: "Profil & capaian santri" },
       { label: "Input Penilaian", href: "/guru/input-penilaian", icon: <PenTool className="w-4 h-4" />, description: "Pencatatan adab & sikap" },
       { label: "Keaktifan Santri", href: "/bk/keaktifan", icon: <Sparkles className="w-4 h-4" />, description: "Kegiatan & ekstrakurikuler" },
+      { label: "Catatan Musyrif", href: "/bk/catatan-musyrif", icon: <FileText className="w-4 h-4" />, description: "Catatan asrama & kamar" },
       { label: "Riwayat Penilaian", href: "/guru/riwayat", icon: <Clock className="w-4 h-4" />, description: "Daftar catatan santri" },
       { label: "Profil Pembina", href: "/guru/profil", icon: <User className="w-4 h-4" />, description: "Data akun & tugas" }
     ];

@@ -48,6 +48,7 @@ export interface Unsur {
   id: string;
   name: string;
   type?: IndikatorType;
+  categoryName?: string;
   indicators: Indikator[];
 }
 
@@ -198,6 +199,8 @@ export interface CatatanMusyrif {
   createdAt?: string;
 }
 
+export type CatatanMusyrifRecord = CatatanMusyrif;
+
 export interface KeaktifanRecord {
   id: string;
   santriId: string;
@@ -275,6 +278,7 @@ export interface PenilaianRecord {
   santriName: string;
   santriClass: string;
   santriAsrama?: string;
+  gender?: string;
   guruId: string;
   guruName: string;
   type: IndikatorType;
@@ -296,6 +300,9 @@ export interface PenilaianRecord {
   location?: string;
   witnessName?: string;
   dueProcessStatus?: "TERKONFIRMASI" | "MENUNGGU_KONFIRMASI" | "SANGGAHAN" | "DISAHKAN" | "DIBATALKAN";
+  sanggahanText?: string;
+  sanggahanBy?: string;
+  sanggahanStatus?: string;
   sanggahanReason?: string;
   sanggahanAt?: string;
   sanggahanDecision?: "TERIMA" | "TOLAK" | null;

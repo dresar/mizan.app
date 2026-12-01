@@ -9,7 +9,7 @@ import { useOrtuSantri } from "@/lib/use-ortu-santri";
 
 export default function OrtuAkunPage() {
   const router = useRouter();
-  const { currentUser, isAuthenticated, refreshData, logoutUser, showToast } = useMizan();
+  const { currentUser, isAuthenticated, refreshData, logoutUser, showToast, getAuthHeaders } = useMizan();
   const {
     isClient,
     selectedSantri,
@@ -20,6 +20,7 @@ export default function OrtuAkunPage() {
 
   const [waliName, setWaliName] = useState("");
   const [waliPhone, setWaliPhone] = useState("");
+  const [profileVerification, setProfileVerification] = useState("");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [newPassword, setNewPassword] = useState("");
@@ -41,16 +42,18 @@ export default function OrtuAkunPage() {
     try {
       const res = await fetch("/api/ortu/profile", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
         credentials: "include",
         body: JSON.stringify({
           santriId: selectedSantri.id,
           waliName: waliName.trim(),
-          waliPhone: waliPhone.trim()
+          waliPhone: waliPhone.trim(),
+          verification: profileVerification.trim() || (!selectedSantri.waliPhone ? selectedSantri.class : "")
         })
       });
       const data = await res.json();
       if (data.success) {
+        setProfileVerification("");
         await refreshData();
         showToast("Profil wali disimpan", "success");
       } else {
@@ -79,17 +82,9 @@ export default function OrtuAkunPage() {
     try {
       let res: Response;
       if (isAuthenticated && currentUser?.id) {
-        let token = "";
-        try {
-          token = localStorage.getItem("mizan_token") || "";
-        } catch {
-          void 0;
-        }
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
         res = await fetch("/api/auth/update-password", {
           method: "POST",
-          headers,
+          headers: getAuthHeaders(true),
           credentials: "include",
           body: JSON.stringify({
             userId: currentUser.id,
@@ -177,6 +172,25 @@ export default function OrtuAkunPage() {
                 className="w-full p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2EBF4] text-[#172033]"
               />
             </div>
+
+            {!isAuthenticated && (
+              <div>
+                <label className="block text-[11px] font-bold text-[#475569] mb-1">
+                  Verifikasi (Kode Kelas / 4 digit terakhir WA terdaftar)
+                </label>
+                <div className="relative">
+                  <ShieldCheck className="w-3.5 h-3.5 absolute left-3 top-3 text-[#94A3B8]" />
+                  <input
+                    type="text"
+                    required={!!selectedSantri.waliPhone}
+                    value={profileVerification}
+                    onChange={(e) => setProfileVerification(e.target.value)}
+                    placeholder="Kode Kelas / 4 digit terakhir WA terdaftar"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2EBF4] text-[#172033]"
+                  />
+                </div>
+              </div>
+            )}
 
             <button
               type="submit"

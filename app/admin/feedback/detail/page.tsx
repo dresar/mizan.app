@@ -41,6 +41,15 @@ function FeedbackDetailContent() {
 
   const [editStatus, setEditStatus] = useState<FeedbackStatus>(() => item?.status || "Baru");
   const [editAdminNotes, setEditAdminNotes] = useState<string>(() => item?.adminNotes || "");
+  const [syncedKey, setSyncedKey] = useState("");
+  const curKey = item ? `${item.id}|${item.status}|${item.adminNotes || ""}` : "";
+  if (curKey && curKey !== syncedKey) {
+    setSyncedKey(curKey);
+    if (item) {
+      setEditStatus(item.status);
+      setEditAdminNotes(item.adminNotes || "");
+    }
+  }
   const [isUpdating, setIsUpdating] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [localAnalysis, setLocalAnalysis] = useState<AIAnalysisResult | null>(null);
@@ -91,6 +100,7 @@ function FeedbackDetailContent() {
       const data = await res.json();
       if (data.success && data.data) {
         setLocalAnalysis(data.data);
+        await updateFeedbackStatus(item.id, editStatus, editAdminNotes, data.data, data.data.customPrompt);
         showToast("Analisis AI selesai", "success");
       } else {
         showToast(data.message || "Gagal menganalisis", "error");

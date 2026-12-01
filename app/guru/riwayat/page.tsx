@@ -8,26 +8,45 @@ import {
   Plus,
   Trash2,
   Calendar,
-  Paperclip
+  Paperclip,
+  Edit3
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
+import { getWIBDate } from "@/lib/date-utils";
 import { RoleShell } from "@/components/RoleShell";
 import { Card, CardSub } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { DeleteModal } from "@/components/ui/DeleteModal";
 
 export default function GuruRiwayatPage() {
   const router = useRouter();
   const { penilaianList, currentUser, deletePenilaian } = useMizan();
   const [activeTab, setActiveTab] = useState<"today" | "week" | "all">("today");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const myPenilaian = penilaianList.filter(
     (p) => p.guruName === currentUser.name || p.guruId === currentUser.id
   );
 
+  const todayWIB = getWIBDate();
+  const [todayY, todayM, todayD] = todayWIB.split("-").map(Number);
+  const todayUtcMs = Date.UTC(todayY, todayM - 1, todayD);
+
   const filteredList = myPenilaian.filter((item) => {
-    if (activeTab === "today") return item.dateKey === "today";
-    if (activeTab === "week") return item.dateKey === "today" || item.dateKey === "week";
+    const itemDate = item.dateKey || (item.rawCreatedAt ? getWIBDate(item.rawCreatedAt) : "");
+    if (activeTab === "today") {
+      return itemDate === todayWIB || item.dateKey === "today";
+    }
+    if (activeTab === "week") {
+      if (item.dateKey === "today" || item.dateKey === "week") return true;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(itemDate)) {
+        const [iy, im, id] = itemDate.split("-").map(Number);
+        const diffDays = (todayUtcMs - Date.UTC(iy, im - 1, id)) / (1000 * 60 * 60 * 24);
+        return diffDays >= 0 && diffDays < 7;
+      }
+      return false;
+    }
     return true;
   });
 
@@ -130,15 +149,25 @@ export default function GuruRiwayatPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => deletePenilaian(item.id)}
-                    className="p-1 rounded-full text-[#94A3B8] hover:text-[#DC2626] transition-colors shrink-0"
-                    title="Hapus catatan ini"
-                    aria-label={`Hapus catatan ${item.santriName}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Link
+                      href={`/guru/input-penilaian?editId=${encodeURIComponent(item.id)}`}
+                      className="p-1.5 rounded-full text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#ECFDF5] transition-colors"
+                      title="Edit catatan ini"
+                      aria-label={`Edit catatan ${item.santriName}`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ id: item.id, name: item.santriName })}
+                      className="p-1.5 rounded-full text-[#94A3B8] hover:text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer"
+                      title="Hapus catatan ini"
+                      aria-label={`Hapus catatan ${item.santriName}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <p className="text-xs font-semibold text-[#172033] line-clamp-2 leading-snug">
@@ -163,6 +192,23 @@ export default function GuruRiwayatPage() {
           </div>
         )}
       </div>
+
+      <DeleteModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            deletePenilaian(deleteTarget.id);
+            setDeleteTarget(null);
+          }
+        }}
+        title="Hapus Catatan Penilaian"
+        message={
+          deleteTarget
+            ? `Yakin ingin menghapus catatan penilaian untuk ${deleteTarget.name}?`
+            : undefined
+        }
+      />
     </RoleShell>
   );
 }

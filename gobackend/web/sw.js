@@ -1,4 +1,4 @@
-const CACHE_NAME = "mizan-pwa-v2.5.0";
+const CACHE_NAME = "mizan-pwa-v2.4.2";
 const PRECACHE_ASSETS = [
   "/",
   "/login",

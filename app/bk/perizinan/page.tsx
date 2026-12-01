@@ -46,6 +46,7 @@ export default function PengasuhanPerizinanPage() {
     deletePerizinan,
     sambanganList,
     addSambangan,
+    updateSambangan,
     approveSambangan,
     deleteSambangan,
     currentUser,
@@ -61,6 +62,7 @@ export default function PengasuhanPerizinanPage() {
   const [bypassLock, setBypassLock] = useState(false);
 
   const [isSambangFormOpen, setIsSambangFormOpen] = useState(false);
+  const [editingSambangId, setEditingSambangId] = useState<string | null>(null);
   const [selectedQrRecord, setSelectedQrRecord] = useState<PerizinanRecord | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -83,6 +85,7 @@ export default function PengasuhanPerizinanPage() {
     tanggalSambang: "",
     sesiWaktu: "Sesi Pagi (09:00 - 11:30)",
     jumlahPengunjung: 2,
+    status: "MENUNGGU" as SambanganRecord["status"],
     catatan: ""
   });
 
@@ -226,32 +229,73 @@ export default function PengasuhanPerizinanPage() {
     }
   };
 
+  const openAddSambangForm = () => {
+    setEditingSambangId(null);
+    setSambangForm({
+      santriId: "",
+      waliName: "",
+      tanggalSambang: getWIBDate(),
+      sesiWaktu: "Sesi Pagi (09:00 - 11:30)",
+      jumlahPengunjung: 2,
+      status: "MENUNGGU",
+      catatan: ""
+    });
+    setIsSambangFormOpen(true);
+  };
+
+  const openEditSambangForm = (record: SambanganRecord) => {
+    setEditingSambangId(record.id);
+    setSambangForm({
+      santriId: record.santriId,
+      waliName: record.waliName,
+      tanggalSambang: record.tanggalSambang,
+      sesiWaktu: record.sesiWaktu,
+      jumlahPengunjung: record.jumlahPengunjung,
+      status: record.status,
+      catatan: record.catatan || ""
+    });
+    setIsSambangFormOpen(true);
+  };
+
   const handleSaveSambang = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sambangForm.santriId || !sambangForm.tanggalSambang) return;
     const santri = accessibleSantriList.find((s) => s.id === sambangForm.santriId);
-    if (!santri) return;
+    if (!santri && !editingSambangId) return;
 
     setIsSubmitting(true);
-    await addSambangan({
-      santriId: santri.id,
-      santriName: santri.name,
-      gender: santri.gender,
-      waliName: sambangForm.waliName || santri.waliName || "Wali Santri",
-      tanggalSambang: sambangForm.tanggalSambang,
-      sesiWaktu: sambangForm.sesiWaktu,
-      jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
-      catatan: sambangForm.catatan
-    });
+    if (editingSambangId) {
+      await updateSambangan(editingSambangId, {
+        waliName: sambangForm.waliName.trim() || santri?.waliName || "Wali Santri",
+        tanggalSambang: sambangForm.tanggalSambang,
+        sesiWaktu: sambangForm.sesiWaktu,
+        jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
+        status: sambangForm.status,
+        catatan: sambangForm.catatan
+      });
+    } else if (santri) {
+      await addSambangan({
+        santriId: santri.id,
+        santriName: santri.name,
+        gender: santri.gender,
+        waliName: sambangForm.waliName || santri.waliName || "Wali Santri",
+        tanggalSambang: sambangForm.tanggalSambang,
+        sesiWaktu: sambangForm.sesiWaktu,
+        jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
+        catatan: sambangForm.catatan
+      });
+    }
 
     setIsSubmitting(false);
     setIsSambangFormOpen(false);
+    setEditingSambangId(null);
     setSambangForm({
       santriId: "",
       waliName: "",
       tanggalSambang: "",
       sesiWaktu: "Sesi Pagi (09:00 - 11:30)",
       jumlahPengunjung: 2,
+      status: "MENUNGGU",
       catatan: ""
     });
   };
@@ -322,7 +366,14 @@ export default function PengasuhanPerizinanPage() {
               ) : activeTab === "SAMBANG" ? (
                 <button
                   type="button"
-                  onClick={() => setIsSambangFormOpen(!isSambangFormOpen)}
+                  onClick={() => {
+                    if (isSambangFormOpen) {
+                      setIsSambangFormOpen(false);
+                      setEditingSambangId(null);
+                    } else {
+                      openAddSambangForm();
+                    }
+                  }}
                   className="px-4 py-2 rounded-2xl bg-[#1B4D3E] hover:bg-[#153e32] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className={`w-4 h-4 transition-transform duration-200 ${isSambangFormOpen ? "rotate-45" : ""}`} />
@@ -573,10 +624,15 @@ export default function PengasuhanPerizinanPage() {
           {isSambangFormOpen && activeTab === "SAMBANG" && (
             <form onSubmit={handleSaveSambang} className="p-4 sm:p-5 rounded-3xl bg-[#FAF7EE] border border-[#C5A059]/40 space-y-3.5 animate-in fade-in duration-200">
               <div className="flex items-center justify-between pb-2 border-b border-[#D4C9B5]/40">
-                <span className="text-xs font-bold text-[#172033]">Formulir Jadwal Mudif / Kunjungan Santri</span>
+                <span className="text-xs font-bold text-[#172033]">
+                  {editingSambangId ? "Edit Jadwal Mudif / Kunjungan Santri" : "Formulir Jadwal Mudif / Kunjungan Santri"}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setIsSambangFormOpen(false)}
+                  onClick={() => {
+                    setIsSambangFormOpen(false);
+                    setEditingSambangId(null);
+                  }}
                   className="text-[#64748B] hover:text-[#172033]"
                 >
                   <X className="w-4 h-4" />
@@ -587,9 +643,10 @@ export default function PengasuhanPerizinanPage() {
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold text-[#172033]">Santri</label>
                   <select
+                    disabled={Boolean(editingSambangId)}
                     value={sambangForm.santriId}
                     onChange={(e) => setSambangForm({ ...sambangForm, santriId: e.target.value })}
-                    className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-xl font-bold text-[#172033] focus:outline-none"
+                    className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-xl font-bold text-[#172033] focus:outline-none disabled:opacity-60"
                     required
                   >
                     <option value="">-- Pilih Santri --</option>
@@ -658,12 +715,32 @@ export default function PengasuhanPerizinanPage() {
                     className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-xl text-[#172033] focus:outline-none"
                   />
                 </div>
+
+                {editingSambangId && (
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="text-[11px] font-bold text-[#172033]">Status Kunjungan</label>
+                    <select
+                      value={sambangForm.status}
+                      onChange={(e) => setSambangForm({ ...sambangForm, status: e.target.value as SambanganRecord["status"] })}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-xl font-bold text-[#172033] focus:outline-none"
+                    >
+                      <option value="MENUNGGU">MENUNGGU</option>
+                      <option value="TERKONFIRMASI">TERKONFIRMASI</option>
+                      <option value="SELESAI">SELESAI</option>
+                      <option value="BATAL">BATAL</option>
+                      <option value="DITOLAK">DITOLAK</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#D4C9B5]/40">
                 <button
                   type="button"
-                  onClick={() => setIsSambangFormOpen(false)}
+                  onClick={() => {
+                    setIsSambangFormOpen(false);
+                    setEditingSambangId(null);
+                  }}
                   className="px-4 py-2 rounded-xl bg-white border border-[#CBD5E1] text-[#64748B] text-xs font-bold hover:bg-slate-50 transition-colors"
                 >
                   Batal
@@ -673,7 +750,7 @@ export default function PengasuhanPerizinanPage() {
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-[#1B4D3E] hover:bg-[#153e32] text-white text-xs font-bold transition-colors shadow-2xs disabled:opacity-50"
                 >
-                  {isSubmitting ? "Menyimpan..." : "Simpan Jadwal Mudif"}
+                  {isSubmitting ? "Menyimpan..." : editingSambangId ? "Perbarui Jadwal Mudif" : "Simpan Jadwal Mudif"}
                 </button>
               </div>
             </form>
@@ -944,6 +1021,14 @@ export default function PengasuhanPerizinanPage() {
                         <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${getSambanganStatusBadgeClass(s.status)}`}>
                           {s.status}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => openEditSambangForm(s)}
+                          className="w-7 h-7 rounded-lg text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] flex items-center justify-center transition-colors cursor-pointer"
+                          title="Edit Jadwal Mudif"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

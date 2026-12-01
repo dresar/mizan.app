@@ -725,6 +725,15 @@ export default function PengasuhanHistoryPage() {
                             Rapor
                           </Link>
 
+                          <Link
+                            href={`/bk/penilaian?editId=${encodeURIComponent(item.id)}`}
+                            className="p-1.5 rounded-xl text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                            title="Edit Penilaian"
+                            aria-label={`Edit catatan ${item.santriName}`}
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Link>
+
                           <button
                             type="button"
                             onClick={() => handleOpenDeleteSinglePenilaian(item.id, item.santriName)}

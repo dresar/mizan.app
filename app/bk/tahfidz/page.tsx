@@ -7,15 +7,19 @@ import {
   Plus,
   Search,
   Calendar,
-  Trash2
+  Trash2,
+  Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Avatar } from "@/components/ui/Avatar";
+import { DeleteModal } from "@/components/ui/DeleteModal";
 
 export default function PengasuhanTahfidzPage() {
   const { tahfidzList, deleteTahfidz, currentUser } = useMizan();
   const [searchQuery, setSearchQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const filteredTahfidz = useMemo(() => {
     let list = tahfidzList;
@@ -134,20 +138,44 @@ export default function PengasuhanTahfidzPage() {
 
                 <div className="pt-2 border-t border-[#E2EBF4] flex items-center justify-between text-[11px] text-[#94A3B8]">
                   <span>Penyimak: {t.ustadzName}</span>
-                  <button
-                    type="button"
-                    onClick={() => deleteTahfidz(t.id)}
-                    className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors"
-                    title="Hapus Setoran"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <Link
+                      href={`/bk/tahfidz/tambah?id=${encodeURIComponent(t.id)}`}
+                      className="p-1.5 rounded-lg text-[#64748B] hover:text-[#1B4D3E] hover:bg-[#FAF7EE] transition-colors"
+                      title="Edit Setoran"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ id: t.id, name: `${t.santriName} (${t.surahName})` })}
+                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                      title="Hapus Setoran"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))
           )}
         </div>
       </div>
+
+      <DeleteModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setIsDeleting(true);
+          await deleteTahfidz(deleteTarget.id);
+          setIsDeleting(false);
+          setDeleteTarget(null);
+        }}
+        title="Hapus Setoran Tahfidz"
+        message={deleteTarget ? `Yakin ingin menghapus catatan setoran ${deleteTarget.name}?` : undefined}
+        isLoading={isDeleting}
+      />
     </RoleShell>
   );
 }
