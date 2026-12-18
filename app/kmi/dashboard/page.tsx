@@ -173,7 +173,7 @@ export default function KmiDashboardPage() {
               </div>
             </Link>
           )}
-          {(activeRole === "KMI" || activeRole === "SUPER_ADMIN" || activeRole === "GURU") && (
+          {(activeRole === "KMI" || activeRole === "SUPER_ADMIN") && (
             <Link href="/kmi/absen" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
               <CalendarCheck className="w-5 h-5 text-[#1B4D3E] shrink-0" />
               <div>

@@ -206,6 +206,13 @@ export default function KmiPenilaianPage() {
           </p>
         </div>
 
+        {activeRole === "GURU" && (
+          <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+            Guru pengampu dapat mencatat penilaian baik (prestasi) maupun buruk (pelanggaran) murid KMI.
+            Absensi KBM tetap dikelola staff KMI.
+          </div>
+        )}
+
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-[#1B4D3E]">
             <Award className="w-4 h-4" />

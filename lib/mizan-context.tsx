@@ -670,15 +670,16 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
             }
           }
           if (authUser && authUser.role !== "SATPAM") {
+            const canReadAbsensi = authUser.role !== "GURU";
             const [kaRes, kiRes, kpRes, kcRes, khRes, kmRes, kjRes, kjrRes] = await Promise.allSettled([
-              fetchKmiAbsensi(),
-              fetchKmiIzin(),
+              canReadAbsensi ? fetchKmiAbsensi() : Promise.resolve([]),
+              canReadAbsensi ? fetchKmiIzin() : Promise.resolve([]),
               fetchKmiPenilaian(),
               fetchKmiCategories(),
               fetchKmiHolidays(),
               fetchKmiMapel(),
               fetchKmiJadwal(),
-              fetchKmiJurnal()
+              canReadAbsensi ? fetchKmiJurnal() : Promise.resolve([])
             ]);
             if (kaRes.status === "fulfilled") setKmiAbsensiList(kaRes.value);
             if (kiRes.status === "fulfilled") setKmiIzinList(kiRes.value);

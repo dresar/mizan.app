@@ -14,7 +14,7 @@ interface RoleShellProps {
   children: React.ReactNode;
 }
 
-const KMI_GURU_ROUTES = ["/kmi/dashboard", "/kmi/absen", "/kmi/penilaian", "/kmi/santri", "/kmi/rekap"];
+const KMI_GURU_ROUTES = ["/kmi/penilaian"];
 const KMI_PENGASUHAN_ROUTES = ["/kmi/dashboard", "/kmi/santri", "/kmi/rekap"];
 
 function matchesRoute(pathname: string, route: string): boolean {
@@ -204,11 +204,7 @@ export function RoleShell({ children }: RoleShellProps) {
         "/bk/keaktifan",
         "/guru/riwayat",
         "/guru/profil",
-        "/kmi/dashboard",
-        "/kmi/absen",
-        "/kmi/penilaian",
-        "/kmi/santri",
-        "/kmi/rekap"
+        "/kmi/penilaian"
       );
     }
 
