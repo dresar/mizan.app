@@ -186,7 +186,22 @@ func seedKmiDefaults(ctx context.Context, pool *pgxpool.Pool) {
 		VALUES
 			('user-kmi-putra', 'kmi_putra', 'RDS123', 'Ust. Bagian KMI Putra', 'KMI', 'Bagian Kurikulum KMI Putra', 'KP', 'Putra', '', true),
 			('user-kmi-putri', 'kmi_putri', 'RDS123', 'Usth. Bagian KMI Putri', 'KMI', 'Bagian Kurikulum KMI Putri', 'KI', 'Putri', '', true)
-		ON CONFLICT DO NOTHING
+		ON CONFLICT (id) DO UPDATE SET
+			role = EXCLUDED.role,
+			role_title = EXCLUDED.role_title,
+			gender = EXCLUDED.gender,
+			is_active = true
+	`)
+
+	_, _ = pool.Exec(ctx, `
+		UPDATE users SET
+			role = 'KMI',
+			role_title = CASE
+				WHEN gender = 'Putri' THEN 'Bagian Kurikulum KMI Putri'
+				ELSE 'Bagian Kurikulum KMI Putra'
+			END,
+			is_active = true
+		WHERE id IN ('user-kmi-putra', 'user-kmi-putri')
 	`)
 
 	_, _ = pool.Exec(ctx, `
