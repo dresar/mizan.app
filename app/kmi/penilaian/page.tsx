@@ -1,8 +1,21 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Award, Search, Trash2, Upload } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Award,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+  X,
+} from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
+import type { Santri } from "@/lib/mock-data";
 import type { KmiPenilaianType, KmiTingkat } from "@/lib/kmi-types";
 import { formatKmiScore3, getWibTodayDate } from "@/lib/kmi-utils";
 import { uploadKmiProofFile } from "@/lib/kmi-api";
@@ -10,6 +23,30 @@ import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
 
 const PAGE_SIZE = 20;
+
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function SantriAvatar({ santri, size = "md" }: { santri: Santri; size?: "sm" | "md" }) {
+  const sizeClass = size === "sm" ? "w-8 h-8 text-[10px]" : "w-11 h-11 text-xs";
+  return (
+    <span
+      className={`${sizeClass} shrink-0 rounded-full flex items-center justify-center font-black ${
+        santri.gender === "Putra"
+          ? "bg-[#E8F1FA] text-[#1B4D3E]"
+          : "bg-[#FDF2F8] text-[#9D174D]"
+      }`}
+    >
+      {getInitials(santri.name)}
+    </span>
+  );
+}
 
 export default function KmiPenilaianPage() {
   const {
@@ -40,7 +77,7 @@ export default function KmiPenilaianPage() {
   const [santriId, setSantriId] = useState("");
   const [pType, setPType] = useState<KmiPenilaianType>("PELANGGARAN");
   const [selectedCatId, setSelectedCatId] = useState("");
-  const [category, setCategory] = useState("Disiplin Kelas");
+  const [category, setCategory] = useState("Akademik KMI");
   const [indicatorText, setIndicatorText] = useState("");
   const [tingkat, setTingkat] = useState<KmiTingkat>("Ringan");
   const [score, setScore] = useState("-0.050");
@@ -54,38 +91,61 @@ export default function KmiPenilaianPage() {
   const [proofFileName, setProofFileName] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [santriOpen, setSantriOpen] = useState(false);
+  const [santriSearch, setSantriSearch] = useState("");
+
+  const pickerRef = useRef<HTMLDivElement>(null);
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"ALL" | KmiPenilaianType>("ALL");
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const handler = (event: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setSantriOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
 
   const matchingCategories = useMemo(
     () => kmiCategories.filter((c) => c.type === pType),
     [kmiCategories, pType]
   );
 
-  const activeSantri = useMemo(
-    () => scopedSantri.find((s) => s.id === santriId) || scopedSantri[0],
+  const selectedSantri = useMemo(
+    () => scopedSantri.find((s) => s.id === santriId) || null,
     [scopedSantri, santriId]
   );
 
+  const santriResults = useMemo(() => {
+    const q = santriSearch.trim().toLowerCase();
+    if (!q) return scopedSantri;
+    return scopedSantri.filter((s) =>
+      `${s.name} ${s.nis} ${s.class} ${s.asrama || ""}`.toLowerCase().includes(q)
+    );
+  }, [scopedSantri, santriSearch]);
+
   const mapelOptions = useMemo(() => {
-    const base = !activeSantri
+    const base = !selectedSantri
       ? kmiMapelList.filter((m) => m.isActive)
       : kmiMapelList.filter((m) => {
-          const level = activeSantri.class.match(/^\d+/)?.[0] || "";
+          const level = selectedSantri.class.match(/^\d+/)?.[0] || "";
           return (
             m.isActive &&
-            (!m.gender || m.gender === "Semua" || m.gender === activeSantri.gender) &&
+            (!m.gender || m.gender === "Semua" || m.gender === selectedSantri.gender) &&
             (!m.tingkat || m.tingkat === "Semua" || m.tingkat === level)
           );
         });
-    if (activeRole !== "GURU" || !activeSantri) return base;
+    if (activeRole !== "GURU" || !selectedSantri) return base;
     const taught = new Set(
       kmiJadwalList
         .filter((j) => {
           if (!j.isActive) return false;
-          if (j.class && activeSantri.class && j.class.toLowerCase() !== activeSantri.class.toLowerCase()) return false;
+          if (j.class && selectedSantri.class && j.class.toLowerCase() !== selectedSantri.class.toLowerCase()) return false;
           const assigned = Boolean(j.guruId || j.guruName);
           if (!assigned) return true;
           const matchId = Boolean(j.guruId && j.guruId === currentUser?.id);
@@ -99,7 +159,7 @@ export default function KmiPenilaianPage() {
         .map((j) => j.mapelId)
     );
     return base.filter((m) => taught.has(m.id));
-  }, [kmiMapelList, activeSantri, activeRole, kmiJadwalList, currentUser]);
+  }, [kmiMapelList, selectedSantri, activeRole, kmiJadwalList, currentUser]);
 
   const activeMapelId = mapelOptions.some((m) => m.id === mapelId) ? mapelId : "";
   const activeMapel = mapelOptions.find((m) => m.id === activeMapelId) || null;
@@ -134,11 +194,11 @@ export default function KmiPenilaianPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSantri || !indicatorText.trim()) return;
+    if (!selectedSantri || !indicatorText.trim()) return;
     setIsSaving(true);
     try {
       const res = await addKmiPenilaian({
-        santriId: activeSantri.id,
+        santriId: selectedSantri.id,
         petugasId: currentUser?.id || "",
         petugasName: currentUser?.name || "KMI",
         type: pType,
@@ -168,6 +228,7 @@ export default function KmiPenilaianPage() {
         setProofUrl("");
         setProofFileName("");
         setSelectedCatId("");
+        setCategory("Akademik KMI");
       }
     } finally {
       setIsSaving(false);
@@ -194,127 +255,234 @@ export default function KmiPenilaianPage() {
     [filteredList, page]
   );
 
+  const isPrestasi = pType === "PRESTASI";
+
   return (
     <RoleShell>
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-lg sm:text-xl font-serif font-black text-[#172033] dark:text-slate-100">
-            Penilaian Akademik KMI
-          </h1>
-          <p className="text-xs text-[#64748B] dark:text-slate-400">
-            Catat prestasi maupun pelanggaran akademis KMI. Perubahan poin hanya memengaruhi skor KMI.
-          </p>
+      <div className="space-y-4 max-w-6xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 className="text-lg sm:text-xl font-serif font-black text-[#172033] dark:text-slate-100">
+              Penilaian Akademik KMI
+            </h1>
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
+              Catat prestasi atau pelanggaran murid KMI. Cukup pilih santri, isi keterangan, lalu simpan.
+            </p>
+          </div>
+          <span className="self-start px-3 py-1.5 rounded-full bg-[#FAF7EE] border border-[#C5A059]/30 text-[10px] font-bold text-[#A8833E]">
+            {filteredList.length} catatan
+          </span>
         </div>
 
         {activeRole === "GURU" && (
-          <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+          <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
             Guru pengampu dapat mencatat penilaian baik (prestasi) maupun buruk (pelanggaran) murid KMI.
             Absensi KBM tetap dikelola staff KMI.
           </div>
         )}
 
-        <Card className="p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#1B4D3E]">
-            <Award className="w-4 h-4" />
-            <span>Input Prestasi / Pelanggaran KMI</span>
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#1B4D3E]/10 dark:bg-emerald-900/30 flex items-center justify-center shrink-0">
+              <Award className="w-4 h-4 text-[#1B4D3E] dark:text-emerald-300" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#172033] dark:text-slate-100">Catat Penilaian</h2>
+              <p className="text-[11px] text-[#64748B] dark:text-slate-400">Form singkat — detail tambahan opsional.</p>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Santri</label>
-              <select
-                value={activeSantri?.id || ""}
-                onChange={(e) => setSantriId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            <div ref={pickerRef} className="relative">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[11px] font-bold text-[#64748B]">Santri *</label>
+                <span className="text-[10px] text-[#94A3B8]">{scopedSantri.length} santri</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSantriOpen((open) => !open)}
+                aria-expanded={santriOpen}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border text-left cursor-pointer transition-colors ${
+                  santriOpen
+                    ? "border-[#1B4D3E] ring-2 ring-[#1B4D3E]/10"
+                    : "border-[#E2EBF4] dark:border-slate-700 hover:border-[#1B4D3E]/40"
+                }`}
               >
-                {scopedSantri.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.class})
-                  </option>
-                ))}
-              </select>
+                {selectedSantri ? (
+                  <>
+                    <SantriAvatar santri={selectedSantri} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold text-[#172033] dark:text-slate-100 truncate">
+                        {selectedSantri.name}
+                      </span>
+                      <span className="block text-[10px] text-[#64748B] truncate">
+                        Kelas {selectedSantri.class} • NIS {selectedSantri.nis}
+                        {selectedSantri.asrama ? ` • ${selectedSantri.asrama}` : ""}
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-11 h-11 shrink-0 rounded-full bg-[#F8FAFC] dark:bg-slate-800 flex items-center justify-center">
+                      <Search className="w-4 h-4 text-[#94A3B8]" />
+                    </span>
+                    <span className="flex-1 text-xs font-semibold text-[#94A3B8]">
+                      Pilih Santri...
+                    </span>
+                  </>
+                )}
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 text-[#94A3B8] transition-transform ${santriOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {santriOpen && (
+                <div className="absolute z-30 mt-2 w-full rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-700 shadow-xl p-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
+                    <input
+                      autoFocus
+                      type="text"
+                      value={santriSearch}
+                      onChange={(e) => setSantriSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.preventDefault();
+                        if (e.key === "Escape") setSantriOpen(false);
+                      }}
+                      placeholder="Cari nama, kelas, NIS santri..."
+                      className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-[#FAF7EE] dark:bg-slate-800 border border-[#C5A059]/30 focus:outline-none focus:border-[#1B4D3E]"
+                    />
+                  </div>
+                  <div className="mt-2 max-h-72 overflow-y-auto space-y-1">
+                    {santriResults.length === 0 ? (
+                      <p className="px-3 py-5 text-center text-[11px] text-[#94A3B8]">
+                        Santri tidak ditemukan.
+                      </p>
+                    ) : (
+                      santriResults.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            setSantriId(s.id);
+                            setSantriOpen(false);
+                            setSantriSearch("");
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer transition-colors ${
+                            s.id === santriId
+                              ? "bg-[#1B4D3E]/10 border border-[#1B4D3E]/20"
+                              : "hover:bg-[#F8FAFC] dark:hover:bg-slate-800 border border-transparent"
+                          }`}
+                        >
+                          <SantriAvatar santri={s} size="sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-bold text-[#172033] dark:text-slate-100 truncate">
+                              {s.name}
+                            </span>
+                            <span className="block text-[10px] text-[#64748B] truncate">
+                              Kelas {s.class} • NIS {s.nis}
+                              {s.asrama ? ` • ${s.asrama}` : ""}
+                            </span>
+                          </span>
+                          {s.id === santriId && <Check className="w-3.5 h-3.5 text-[#1B4D3E] shrink-0" />}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Jenis</label>
-              <select
-                value={pType}
-                onChange={(e) => {
-                  const next = e.target.value as KmiPenilaianType;
-                  setPType(next);
-                  setSelectedCatId("");
-                  setScore(next === "PRESTASI" ? "0.050" : "-0.050");
-                }}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              >
-                <option value="PELANGGARAN">Pelanggaran KMI</option>
-                <option value="PRESTASI">Prestasi Akademik</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Mata Pelajaran KBM</label>
-              <select
-                value={activeMapelId}
-                onChange={(e) => setMapelId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              >
-                <option value="">-- Umum / Tanpa Mapel --</option>
-                {mapelOptions.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.code} • {m.name} ({m.kelompok})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Pilih dari Master KMI</label>
-              <select
-                value={selectedCatId}
-                onChange={(e) => applyCategoryPreset(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              >
-                <option value="">-- Pilih Indikator Tersimpan atau Ketik Manual --</option>
-                {matchingCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    [{c.category}] {c.indicatorText} ({c.defaultScore > 0 ? "+" : ""}
-                    {formatKmiScore3(c.defaultScore)})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Kategori</label>
-              <input
-                type="text"
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Indikator / Keterangan</label>
-              <input
-                type="text"
-                required
-                value={indicatorText}
-                onChange={(e) => setIndicatorText(e.target.value)}
-                placeholder="Contoh: Juara pidato bahasa Arab / Tidak membawa kitab"
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid sm:grid-cols-[1fr_170px] gap-3">
               <div>
-                <label className="text-[11px] font-bold text-[#64748B] block mb-1">Tingkat</label>
+                <label className="text-[11px] font-bold text-[#64748B] block mb-1.5">Jenis Penilaian</label>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#F1F5F9] dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPType("PRESTASI");
+                      setSelectedCatId("");
+                      setCategory("Akademik KMI");
+                      setScore("0.050");
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                      isPrestasi
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-[#64748B] hover:text-emerald-700"
+                    }`}
+                  >
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    Prestasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPType("PELANGGARAN");
+                      setSelectedCatId("");
+                      setCategory("Akademik KMI");
+                      setScore("-0.050");
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                      !isPrestasi
+                        ? "bg-rose-600 text-white shadow-sm"
+                        : "text-[#64748B] hover:text-rose-700"
+                    }`}
+                  >
+                    <TrendingDown className="w-3.5 h-3.5" />
+                    Pelanggaran
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-[#64748B] block mb-1.5">Tanggal</label>
+                <div className="relative">
+                  <CalendarDays className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full pl-8 pr-2 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#64748B] block mb-1.5">
+                Indikator / Keterangan *
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <select
+                  value={selectedCatId}
+                  onChange={(e) => applyCategoryPreset(e.target.value)}
+                  className="sm:w-64 px-3 py-2 rounded-xl text-xs bg-[#FAF7EE] dark:bg-slate-800 border border-[#C5A059]/30 text-[#7C6A45] font-semibold"
+                >
+                  <option value="">Pilih dari master KMI...</option>
+                  {matchingCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      [{c.category}] {c.indicatorText}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  required
+                  value={indicatorText}
+                  onChange={(e) => setIndicatorText(e.target.value)}
+                  placeholder="Contoh: Juara pidato bahasa Arab / Tidak membawa kitab"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-bold text-[#64748B] block mb-1.5">Tingkat</label>
                 <select
                   value={tingkat}
                   onChange={(e) => setTingkat(e.target.value as KmiTingkat)}
-                  className="w-full px-2.5 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
                 >
                   <option value="Ringan">Ringan</option>
                   <option value="Sedang">Sedang</option>
@@ -322,106 +490,151 @@ export default function KmiPenilaianPage() {
                 </select>
               </div>
               <div>
-                <label className="text-[11px] font-bold text-[#64748B] block mb-1">Poin KMI</label>
+                <label className="text-[11px] font-bold text-[#64748B] block mb-1.5">Poin KMI</label>
                 <input
                   type="number"
                   step="0.001"
                   required
                   value={score}
                   onChange={(e) => setScore(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
                 />
+              </div>
+              <div className="col-span-2 sm:col-span-1 flex items-end">
+                <p className="text-[10px] leading-snug text-[#94A3B8]">
+                  Poin otomatis mengikuti master jika dipilih. Prestasi bernilai positif, pelanggaran negatif.
+                </p>
               </div>
             </div>
 
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Tanggal</label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((open) => !open)}
+              className="flex items-center gap-1.5 text-[11px] font-bold text-[#64748B] hover:text-[#1B4D3E] cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Detail tambahan (opsional)
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showAdvanced ? "rotate-180" : ""}`} />
+            </button>
 
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Jam Pelajaran</label>
-              <input
-                type="text"
-                value={jpRange}
-                onChange={(e) => setJpRange(e.target.value)}
-                placeholder="Contoh: JP 1-2"
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
+            {showAdvanced && (
+              <div className="rounded-2xl border border-[#E2EBF4] dark:border-slate-700 bg-[#F8FAFC]/70 dark:bg-slate-900/40 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Kategori</label>
+                  <input
+                    type="text"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Mata Pelajaran KBM</label>
+                  <select
+                    value={activeMapelId}
+                    onChange={(e) => setMapelId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  >
+                    <option value="">Umum / Tanpa Mapel</option>
+                    {mapelOptions.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.code} • {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Jam Pelajaran</label>
+                  <input
+                    type="text"
+                    value={jpRange}
+                    onChange={(e) => setJpRange(e.target.value)}
+                    placeholder="Contoh: JP 1-2"
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Lokasi / Kelas</label>
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Contoh: Ruang Kelas / Aula"
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Tindak Lanjut Edukatif</label>
+                  <input
+                    type="text"
+                    value={followUp}
+                    onChange={(e) => setFollowUp(e.target.value)}
+                    placeholder="Teguran lisan / tugas resume"
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Bukti (Opsional)</label>
+                  <div className="flex items-center gap-1.5">
+                    <label className="flex-1 px-3 py-2 rounded-xl text-xs bg-[#FAF7EE] border border-[#C5A059]/30 text-[#A8833E] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span className="truncate">{isUploading ? "Mengunggah..." : proofFileName || "Unggah"}</span>
+                      <input type="file" accept="image/*,video/*" onChange={handleProofUpload} className="hidden" />
+                    </label>
+                    {proofFileName && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProofUrl("");
+                          setProofFileName("");
+                        }}
+                        className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer"
+                        aria-label="Hapus bukti"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="text-[11px] font-bold text-[#64748B] block mb-1">Catatan</label>
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Catatan pembinaan akademik..."
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                  />
+                </div>
+              </div>
+            )}
 
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Lokasi / Kelas</label>
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Contoh: Ruang Kelas / Aula"
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Bukti (Opsional)</label>
-              <label className="w-full px-3 py-2 rounded-xl text-xs bg-[#FAF7EE] border border-[#C5A059]/30 text-[#A8833E] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span className="truncate">{isUploading ? "Mengunggah..." : proofFileName || "Unggah"}</span>
-                <input type="file" accept="image/*,video/*" onChange={handleProofUpload} className="hidden" />
-              </label>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Tindak Lanjut Edukatif</label>
-              <input
-                type="text"
-                value={followUp}
-                onChange={(e) => setFollowUp(e.target.value)}
-                placeholder="Teguran lisan / tugas resume / panggil wali kelas"
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Catatan</label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Catatan pembinaan akademik..."
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-              />
-            </div>
-
-            <div className="flex items-end justify-end">
+            <div className="flex items-center justify-between gap-3 pt-1 border-t border-[#F1F5F9] dark:border-slate-800">
+              <p className="text-[11px] text-[#64748B]">
+                {selectedSantri ? (
+                  <>
+                    Untuk <span className="font-bold text-[#172033] dark:text-slate-100">{selectedSantri.name}</span>
+                    {selectedSantri.class ? ` • ${selectedSantri.class}` : ""}
+                  </>
+                ) : (
+                  "Pilih santri terlebih dahulu."
+                )}
+              </p>
               <button
                 type="submit"
-                disabled={isSaving || isUploading || !activeSantri}
-                className="w-full sm:w-auto px-5 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                disabled={isSaving || isUploading || !selectedSantri}
+                className="px-5 py-2.5 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
               >
-                Simpan
+                {isSaving ? "Menyimpan..." : "Simpan Penilaian"}
               </button>
             </div>
           </form>
         </Card>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Cari santri atau indikator..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-700"
-            />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div>
+            <h2 className="text-sm font-bold text-[#172033] dark:text-slate-100">Riwayat Penilaian</h2>
+            <p className="text-[11px] text-[#64748B] dark:text-slate-400">Catatan terbaru prestasi & pelanggaran KMI.</p>
           </div>
           <div className="flex items-center gap-1.5">
             {(["ALL", "PRESTASI", "PELANGGARAN"] as const).map((t) => (
@@ -432,7 +645,7 @@ export default function KmiPenilaianPage() {
                   setTypeFilter(t);
                   setPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${
                   typeFilter === t
                     ? "bg-[#1B4D3E] text-white"
                     : "bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-700 text-[#64748B]"
@@ -442,6 +655,20 @@ export default function KmiPenilaianPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari santri atau indikator..."
+            className="w-full sm:max-w-xs pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-700"
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
@@ -506,6 +733,12 @@ export default function KmiPenilaianPage() {
             </Card>
           ))}
         </div>
+
+        {filteredList.length === 0 && (
+          <Card className="p-8 text-center text-xs text-[#64748B]">
+            Belum ada catatan penilaian yang cocok.
+          </Card>
+        )}
 
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 pt-1">
