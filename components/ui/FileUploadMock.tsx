@@ -1,25 +1,40 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { UploadCloud, FileCheck, X, Loader2 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 
 interface FileUploadMockProps {
   onFileChange?: (fileInfo: { name: string; size: number; url?: string } | null) => void;
+  initialFile?: { name: string; size: number; url?: string } | null;
   className?: string;
 }
 
-export function FileUploadMock({ onFileChange, className = "" }: FileUploadMockProps) {
+function detectMedia(name: string, url?: string) {
+  const src = `${name} ${url || ""}`.toLowerCase();
+  return {
+    isImage: /\.(png|jpe?g|gif|webp|bmp|svg)([?#]|$)/.test(src),
+    isVideo: /\.(mp4|webm|mov|m4v)([?#]|$)/.test(src)
+  };
+}
+
+export function FileUploadMock({ onFileChange, initialFile, className = "" }: FileUploadMockProps) {
+  const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<{
+  const [overrideFile, setOverrideFile] = useState<{
     name: string;
     size: number;
     isImage: boolean;
     isVideo: boolean;
     url?: string;
-  } | null>(null);
+  } | null | undefined>(undefined);
   const [isUploading, setIsUploading] = useState(false);
   const { showToast } = useMizan();
+
+  const initialInfo = initialFile
+    ? { ...initialFile, ...detectMedia(initialFile.name, initialFile.url) }
+    : null;
+  const selectedFile = overrideFile !== undefined ? overrideFile : initialInfo;
 
   const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -59,7 +74,7 @@ export function FileUploadMock({ onFileChange, className = "" }: FileUploadMockP
           isVideo,
           url: json.data.proofUrl as string
         };
-        setSelectedFile(info);
+        setOverrideFile(info);
         if (onFileChange) onFileChange({ name: file.name, size: file.size, url: info.url });
         showToast("Bukti foto/video berhasil diunggah", "success");
       } else {
@@ -75,7 +90,7 @@ export function FileUploadMock({ onFileChange, className = "" }: FileUploadMockP
   };
 
   const handleRemove = () => {
-    setSelectedFile(null);
+    setOverrideFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (onFileChange) onFileChange(null);
   };
@@ -94,12 +109,12 @@ export function FileUploadMock({ onFileChange, className = "" }: FileUploadMockP
         accept="image/*,video/*"
         onChange={handleFileChange}
         className="hidden"
-        id="file-upload-input"
+        id={inputId}
       />
 
       {!selectedFile ? (
         <label
-          htmlFor="file-upload-input"
+          htmlFor={inputId}
           className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-[#D4C9B5] rounded-2xl bg-[#FAF7F2] hover:bg-[#F5F1E8] cursor-pointer transition-colors text-center"
         >
           {isUploading ? (

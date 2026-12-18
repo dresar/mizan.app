@@ -149,16 +149,18 @@ function PengasuhanPenilaianContent() {
   const [isDueProcessConfirmed, setIsDueProcessConfirmed] = useState(true);
   const [nowMs] = useState(() => Date.now());
 
+  const inputLimitHours = settings?.inputTimeLimitHours || 48;
+
   const isOverdueReport = useMemo(() => {
     if (!incidentDate || !incidentTime) return false;
     try {
       const incDateTime = new Date(`${incidentDate}T${incidentTime}:00`);
       const diffHours = (nowMs - incDateTime.getTime()) / (1000 * 60 * 60);
-      return diffHours > 48;
+      return diffHours > inputLimitHours;
     } catch {
       return false;
     }
-  }, [incidentDate, incidentTime, nowMs]);
+  }, [incidentDate, incidentTime, inputLimitHours, nowMs]);
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isDownloadingRapor, setIsDownloadingRapor] = useState(false);
@@ -213,6 +215,15 @@ function PengasuhanPenilaianContent() {
       if (editingRecord.location) setLocation(editingRecord.location);
       setWitnessName(editingRecord.witnessName || "");
       setIsDueProcessConfirmed(editingRecord.dueProcessStatus !== "MENUNGGU_KONFIRMASI");
+      if (editingRecord.proofUrl || editingRecord.proofFileName) {
+        setAttachedFile({
+          name: editingRecord.proofFileName || "Lampiran bukti",
+          size: editingRecord.proofFileSize || 0,
+          url: editingRecord.proofUrl
+        });
+      } else {
+        setAttachedFile(null);
+      }
 
       const catsForType = liveCategories
         .map((cat) => ({
@@ -446,16 +457,30 @@ function PengasuhanPenilaianContent() {
   const totalHasanahAccumulated = useMemo(() => {
     if (!selectedSantri) return 0;
     return penilaianList
-      .filter((p) => p.santriId === selectedSantri.id && p.type === "HASANAH")
+      .filter((p) => p.santriId === selectedSantri.id && p.type === "HASANAH" && p.id !== editingRecord?.id)
       .reduce((sum, p) => sum + Math.abs(p.score), 0);
-  }, [selectedSantri, penilaianList]);
+  }, [selectedSantri, penilaianList, editingRecord?.id]);
 
   const totalSayyiahAccumulated = useMemo(() => {
     if (!selectedSantri) return 0;
     return penilaianList
-      .filter((p) => p.santriId === selectedSantri.id && p.type === "SAYYIAH")
+      .filter((p) => p.santriId === selectedSantri.id && p.type === "SAYYIAH" && p.id !== editingRecord?.id)
       .reduce((sum, p) => sum + Math.abs(p.score), 0);
-  }, [selectedSantri, penilaianList]);
+  }, [selectedSantri, penilaianList, editingRecord?.id]);
+
+  const genderScopedSantriIds = useMemo(() => {
+    const list = isSuperAdmin
+      ? genderFilter === "Semua"
+        ? accessibleSantriList
+        : accessibleSantriList.filter((s) => s.gender === genderFilter)
+      : accessibleSantriList;
+    return new Set(list.map((s) => s.id));
+  }, [accessibleSantriList, isSuperAdmin, genderFilter]);
+
+  const realtimePenilaian = useMemo(
+    () => penilaianList.filter((p) => genderScopedSantriIds.has(p.santriId)),
+    [penilaianList, genderScopedSantriIds]
+  );
 
   const maxScore = settings?.maxScore || 99.0;
 
@@ -492,9 +517,15 @@ function PengasuhanPenilaianContent() {
     setIsMobileSantriExpanded(false);
   };
 
+  const isEditLoading = Boolean(editId) && !editingRecord;
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (isSubmitting) return;
+    if (isEditLoading) {
+      showToast("Data penilaian belum selesai dimuat. Muat ulang halaman.", "error");
+      return;
+    }
     if (!selectedSantri) {
       showToast("Pilih santri terlebih dahulu", "error");
       return;
@@ -505,62 +536,54 @@ function PengasuhanPenilaianContent() {
     }
 
     const finalUnsurName = cleanUnsurName(activeUnsur.name);
-
-    if (editId) {
-      setIsSubmitting(true);
-      const res = await updatePenilaian(editId, {
-        category: activeCategory?.name || selectedCategoryName || editingRecord?.category || "",
-        unsurName: finalUnsurName,
-        indicatorText: `${finalUnsurName} (${currentIndicators.length} Butir Baku)`,
-        score: totalUnsurScore,
-        type: penilaianType,
-        notes: notes || "",
-        proofFileName: attachedFile?.name ?? editingRecord?.proofFileName,
-        proofFileSize: attachedFile?.size ?? editingRecord?.proofFileSize,
-        proofUrl: attachedFile?.url ?? editingRecord?.proofUrl,
-        incidentDate,
-        incidentTime,
-        location,
-        witnessName: witnessName || undefined,
-        dueProcessStatus: isDueProcessConfirmed ? "DISAHKAN" : "MENUNGGU_KONFIRMASI"
-      });
-      setIsSubmitting(false);
-      if (res.success) {
-        router.push("/bk/history");
-      }
-      return;
-    }
-
-    const now = new Date();
-    addPenilaian({
-      santriId: selectedSantri.id,
-      santriName: selectedSantri.name,
-      santriClass: selectedSantri.class,
-      guruId: currentUser.id,
-      guruName: currentUser.name,
-      category: activeCategory?.name || selectedCategoryName || "",
+    const payload = {
+      category: activeCategory?.name || selectedCategoryName || editingRecord?.category || "",
       unsurName: finalUnsurName,
       indicatorText: `${finalUnsurName} (${currentIndicators.length} Butir Baku)`,
       score: totalUnsurScore,
       type: penilaianType,
       notes: notes || "",
-      proofFileName: attachedFile?.name,
-      proofFileSize: attachedFile?.size,
-      proofUrl: attachedFile?.url,
-      createdAt: now.toISOString(),
-      dateKey: getWIBDate(now),
+      proofFileName: attachedFile?.name ?? "",
+      proofFileSize: attachedFile?.size ?? 0,
+      proofUrl: attachedFile?.url ?? "",
       incidentDate,
       incidentTime,
       location,
       witnessName: witnessName || undefined,
-      dueProcessStatus: isDueProcessConfirmed ? "DISAHKAN" : "MENUNGGU_KONFIRMASI"
-    });
+      dueProcessStatus: (isDueProcessConfirmed ? "DISAHKAN" : "MENUNGGU_KONFIRMASI") as
+        | "DISAHKAN"
+        | "MENUNGGU_KONFIRMASI"
+    };
 
-    showToast(`Penilaian ${finalUnsurName} (${formatScoreWithSign(totalUnsurScore)}) tersimpan`, "success");
-    setNotes("");
-    setAttachedFile(null);
-    const uParam = currentUser?.username ? `?u=${encodeURIComponent(currentUser.username)}` : "";
-    router.push(`/bk/dashboard${uParam}`);
+    setIsSubmitting(true);
+    try {
+      if (editId) {
+        if (!editingRecord) return;
+        const res = await updatePenilaian(editId, payload);
+        if (!res.success) return;
+        router.push("/bk/history");
+        return;
+      }
+
+      const now = new Date();
+      const res = await addPenilaian({
+        santriId: selectedSantri.id,
+        santriName: selectedSantri.name,
+        santriClass: selectedSantri.class,
+        guruId: currentUser.id,
+        guruName: currentUser.name,
+        ...payload,
+        createdAt: now.toISOString(),
+        dateKey: getWIBDate(now)
+      });
+      if (!res.success) return;
+      setNotes("");
+      setAttachedFile(null);
+      const uParam = currentUser?.username ? `?u=${encodeURIComponent(currentUser.username)}` : "";
+      router.push(`/bk/dashboard${uParam}`);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -1197,7 +1220,7 @@ function PengasuhanPenilaianContent() {
 
                 {isOverdueReport && (
                   <div className="p-2 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[10px] font-bold text-[#991B1B]">
-                    Peringatan: Waktu pelaporan melebihi batas standar 2 x 24 jam dari waktu kejadian.
+                    Peringatan: Waktu pelaporan melebihi batas standar {inputLimitHours} jam dari waktu kejadian.
                   </div>
                 )}
 
@@ -1231,7 +1254,7 @@ function PengasuhanPenilaianContent() {
                 <label className="block text-[11px] font-bold text-[#64748B] uppercase mb-1">
                   Lampiran Foto / Bukti
                 </label>
-                <FileUploadMock onFileChange={(file) => setAttachedFile(file)} />
+                <FileUploadMock key={editId || "new"} initialFile={attachedFile} onFileChange={(file) => setAttachedFile(file)} />
               </div>
 
               <div className="hidden lg:grid grid-cols-2 gap-2 pt-1">
@@ -1245,7 +1268,7 @@ function PengasuhanPenilaianContent() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isEditLoading}
                   className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-primary flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
@@ -1272,12 +1295,12 @@ function PengasuhanPenilaianContent() {
               </div>
             </div>
             <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2EBF4]">
-              {penilaianList.length} Catatan
+              {realtimePenilaian.length} Catatan
             </span>
           </div>
 
           <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-            {penilaianList.slice(0, 10).map((p) => (
+            {realtimePenilaian.slice(0, 10).map((p) => (
               <div
                 key={p.id}
                 className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2EBF4] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
@@ -1318,7 +1341,7 @@ function PengasuhanPenilaianContent() {
                 </div>
               </div>
             ))}
-            {penilaianList.length === 0 && (
+            {realtimePenilaian.length === 0 && (
               <div className="py-8 text-center text-xs text-[#94A3B8]">
                 Belum ada catatan penilaian yang tersimpan
               </div>
@@ -1326,7 +1349,7 @@ function PengasuhanPenilaianContent() {
           </div>
         </Card>
 
-        <div className="fixed bottom-[68px] inset-x-3 md:inset-x-auto md:right-8 md:bottom-6 z-30 mizan-card p-3 flex items-center justify-between gap-3 shadow-xl bg-white/95 backdrop-blur-md border border-[#E2EBF4] rounded-3xl max-w-md mx-auto">
+        <div className="fixed bottom-[68px] inset-x-3 z-30 mizan-card p-3 flex items-center justify-between gap-3 shadow-xl bg-white/95 backdrop-blur-md border border-[#E2EBF4] rounded-3xl max-w-md mx-auto lg:hidden">
           <div className="min-w-0">
             <span className="text-[10px] text-[#94A3B8] block truncate font-bold">
               {selectedSantri?.name || "Santri"}
@@ -1340,15 +1363,24 @@ function PengasuhanPenilaianContent() {
             </span>
           </div>
 
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => handleSubmit()}
-            className="px-5 py-2.5 rounded-full bg-[#1B4D3E] hover:bg-[#153e32] text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
-          >
-            <Check className="w-4 h-4" />
-            <span>{isSubmitting ? "Menyimpan..." : editId ? "Perbarui" : "Simpan"}</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => router.push(editId ? "/bk/history" : `/bk/dashboard${currentUser?.username ? `?u=${encodeURIComponent(currentUser.username)}` : ""}`)}
+              className="px-3 py-2.5 rounded-full text-xs font-bold mizan-btn-ghost"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting || isEditLoading}
+              onClick={() => handleSubmit()}
+              className="px-5 py-2.5 rounded-full bg-[#1B4D3E] hover:bg-[#153e32] text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+            >
+              <Check className="w-4 h-4" />
+              <span>{isSubmitting ? "Menyimpan..." : editId ? "Perbarui" : "Simpan"}</span>
+            </button>
+          </div>
         </div>
 
         {isCatalogModalOpen && (

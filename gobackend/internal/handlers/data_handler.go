@@ -203,7 +203,7 @@ func GetData(c *fiber.Ctx) error {
 		})
 	}
 
-	actorGender := ResolveKmiActorGender(ctx, pool, c)
+	actorGender := ResolveStaffGender(ctx, pool, c)
 	santriSQL := `
 		SELECT 
 			id, nis, name, gender, class, asrama, kamar, 
@@ -358,16 +358,28 @@ func GetData(c *fiber.Ctx) error {
 	}
 
 	var absTotal, penTotal int
-	_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM absensi").Scan(&absTotal)
-	_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM penilaian").Scan(&penTotal)
+	if actorGender != "" {
+		_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM absensi WHERE gender = $1", actorGender).Scan(&absTotal)
+		_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM penilaian WHERE santri_id IN (SELECT id FROM santri WHERE gender = $1)", actorGender).Scan(&penTotal)
+	} else {
+		_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM absensi").Scan(&absTotal)
+		_ = pool.QueryRow(ctx, "SELECT COUNT(*)::int FROM penilaian").Scan(&penTotal)
+	}
 
-	absRows, _ := pool.Query(ctx, `
+	absSQL := `
 		SELECT 
 			id, santri_id, santri_name, santri_class, gender, guru_id,
 			guru_name, COALESCE(waktu_sholat, 'Subuh'), date, status, score_impact,
 			notes, COALESCE(proof_url, ''), to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI WIB')
-		FROM absensi ORDER BY created_at DESC LIMIT $1
-	`, absLimit)
+		FROM absensi`
+	var absArgs []interface{}
+	if actorGender != "" {
+		absArgs = append(absArgs, actorGender)
+		absSQL += fmt.Sprintf(" WHERE gender = $%d", len(absArgs))
+	}
+	absArgs = append(absArgs, absLimit)
+	absSQL += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d", len(absArgs))
+	absRows, _ := pool.Query(ctx, absSQL, absArgs...)
 	absList := make([]models.AbsensiRecord, 0)
 	if absRows != nil {
 		defer absRows.Close()
@@ -383,7 +395,7 @@ func GetData(c *fiber.Ctx) error {
 		}
 	}
 
-	penRows, penErr := pool.Query(ctx, `
+	penSQL := `
 		SELECT 
 			id, santri_id, COALESCE(santri_name, ''), COALESCE(santri_class, ''), COALESCE(guru_id, ''),
 			COALESCE(guru_name, ''), COALESCE(type, ''), COALESCE(category, ''), COALESCE(unsur_name, ''), COALESCE(indicator_text, ''),
@@ -393,8 +405,15 @@ func GetData(c *fiber.Ctx) error {
 			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
 			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
 			sanggahan_decision, sanggahan_decision_by, sanggahan_notes
-		FROM penilaian ORDER BY created_at DESC LIMIT $1
-	`, penLimit)
+		FROM penilaian`
+	var penArgs []interface{}
+	if actorGender != "" {
+		penArgs = append(penArgs, actorGender)
+		penSQL += fmt.Sprintf(" WHERE santri_id IN (SELECT id FROM santri WHERE gender = $%d)", len(penArgs))
+	}
+	penArgs = append(penArgs, penLimit)
+	penSQL += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d", len(penArgs))
+	penRows, penErr := pool.Query(ctx, penSQL, penArgs...)
 	penList := make([]models.PenilaianRecord, 0)
 	if penErr != nil {
 		fmt.Println("GetData penilaian query error:", penErr)
@@ -689,14 +708,14 @@ func GetRekapSummary(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{
-		"success":               true,
-		"month":                 month,
-		"days":                  days,
-		"classRecap":            classRecaps,
-		"santriAlpaAttention":   alpaList,
-		"guruStats":             guruStats,
+		"success":                true,
+		"month":                  month,
+		"days":                   days,
+		"classRecap":             classRecaps,
+		"santriAlpaAttention":    alpaList,
+		"guruStats":              guruStats,
 		"santriAttendanceTotals": santriTotals,
-		"generatedAt":           fmt.Sprintf("%s WIB", utils.FormatWIBDateTime(utils.NowWIB())),
+		"generatedAt":            fmt.Sprintf("%s WIB", utils.FormatWIBDateTime(utils.NowWIB())),
 	})
 }
 

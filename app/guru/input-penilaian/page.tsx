@@ -99,17 +99,18 @@ function InputPenilaianContent() {
   const [isDueProcessConfirmed, setIsDueProcessConfirmed] = useState(true);
   const [nowMs] = useState(() => Date.now());
 
+  const inputLimitHours = settings?.inputTimeLimitHours || 48;
+
   const isOverdueReport = useMemo(() => {
     if (!incidentDate || !incidentTime) return false;
     try {
       const incDateTime = new Date(`${incidentDate}T${incidentTime}:00`);
       const diffHours = (nowMs - incDateTime.getTime()) / (1000 * 60 * 60);
-      const limitHours = settings?.inputTimeLimitHours || 48;
-      return diffHours > limitHours;
+      return diffHours > inputLimitHours;
     } catch {
       return false;
     }
-  }, [incidentDate, incidentTime, settings?.inputTimeLimitHours, nowMs]);
+  }, [incidentDate, incidentTime, inputLimitHours, nowMs]);
 
   const [liveSearchQuery, setLiveSearchQuery] = useState("");
   const [isLiveSearchOpen, setIsLiveSearchOpen] = useState(false);
@@ -347,16 +348,16 @@ function InputPenilaianContent() {
   const totalHasanahAccumulated = useMemo(() => {
     if (!selectedSantri) return 0;
     return penilaianList
-      .filter((p) => p.santriId === selectedSantri.id && p.type === "HASANAH")
+      .filter((p) => p.santriId === selectedSantri.id && p.type === "HASANAH" && p.id !== editingRecord?.id)
       .reduce((sum, p) => sum + Math.abs(p.score), 0);
-  }, [selectedSantri, penilaianList]);
+  }, [selectedSantri, penilaianList, editingRecord?.id]);
 
   const totalSayyiahAccumulated = useMemo(() => {
     if (!selectedSantri) return 0;
     return penilaianList
-      .filter((p) => p.santriId === selectedSantri.id && p.type === "SAYYIAH")
+      .filter((p) => p.santriId === selectedSantri.id && p.type === "SAYYIAH" && p.id !== editingRecord?.id)
       .reduce((sum, p) => sum + Math.abs(p.score), 0);
-  }, [selectedSantri, penilaianList]);
+  }, [selectedSantri, penilaianList, editingRecord?.id]);
 
   const projectedCombinedIndex = useMemo(() => {
     let raw = santriBaseScore + totalHasanahAccumulated - totalSayyiahAccumulated;
@@ -391,9 +392,15 @@ function InputPenilaianContent() {
     setIsMobileSantriExpanded(false);
   };
 
+  const isEditLoading = Boolean(editId) && !editingRecord;
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (isSubmitting) return;
+    if (isEditLoading) {
+      showToast("Data penilaian belum selesai dimuat. Muat ulang halaman.", "error");
+      return;
+    }
     if (!selectedSantri) {
       showToast("Pilih santri terlebih dahulu", "error");
       return;
@@ -416,9 +423,9 @@ function InputPenilaianContent() {
       score: totalUnsurScore,
       type: penilaianType,
       notes: notes || "",
-      proofFileName: attachedFile?.name,
-      proofFileSize: attachedFile?.size,
-      proofUrl: attachedFile?.url,
+      proofFileName: attachedFile?.name ?? "",
+      proofFileSize: attachedFile?.size ?? 0,
+      proofUrl: attachedFile?.url ?? "",
       incidentDate,
       incidentTime,
       location,
@@ -429,17 +436,18 @@ function InputPenilaianContent() {
       dateKey: getWIBDate()
     };
 
-    if (editId && editingRecord) {
-      setIsSubmitting(true);
-      try {
+    setIsSubmitting(true);
+    try {
+      if (editId) {
+        if (!editingRecord) return;
         const res = await updatePenilaian(editId, payload);
         if (!res.success) return;
-      } finally {
-        setIsSubmitting(false);
+      } else {
+        const res = await addPenilaian(payload);
+        if (!res.success) return;
       }
-    } else {
-      addPenilaian(payload);
-      showToast(`Penilaian ${finalUnsurName} (${formatScoreWithSign(totalUnsurScore)}) tersimpan`, "success");
+    } finally {
+      setIsSubmitting(false);
     }
 
     setNotes("");
@@ -982,7 +990,7 @@ function InputPenilaianContent() {
 
                 {isOverdueReport && (
                   <div className="p-2 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[10px] font-bold text-[#991B1B]">
-                    Peringatan: Waktu pelaporan melebihi batas standar 2 x 24 jam dari waktu kejadian.
+                    Peringatan: Waktu pelaporan melebihi batas standar {inputLimitHours} jam dari waktu kejadian.
                   </div>
                 )}
 
@@ -1016,13 +1024,13 @@ function InputPenilaianContent() {
                 <label className="block text-[11px] font-bold text-[#64748B] uppercase mb-1">
                   Lampiran Foto / Bukti
                 </label>
-                <FileUploadMock onFileChange={(file) => setAttachedFile(file)} />
+                <FileUploadMock key={editId || "new"} initialFile={attachedFile} onFileChange={(file) => setAttachedFile(file)} />
               </div>
 
               <div className="hidden lg:grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => router.push("/guru/dashboard")}
+                  onClick={() => router.push(editId ? "/guru/riwayat" : "/guru/dashboard")}
                   className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-ghost text-center"
                 >
                   Batal
@@ -1030,17 +1038,18 @@ function InputPenilaianContent() {
 
                 <button
                   type="submit"
-                  className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-primary flex items-center justify-center gap-1.5 shadow-md"
+                  disabled={isSubmitting || isEditLoading}
+                  className="py-2.5 px-3 rounded-full text-xs font-bold mizan-btn-primary flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan</span>
+                  <span>{isSubmitting ? "Menyimpan..." : editId ? "Perbarui" : "Simpan"}</span>
                 </button>
               </div>
             </Card>
           </div>
         </form>
 
-        <div className="fixed bottom-[68px] inset-x-3 md:inset-x-auto md:right-8 md:bottom-6 z-30 mizan-card p-3 flex items-center justify-between gap-3 shadow-xl bg-white/95 backdrop-blur-md border border-[#E2EBF4] rounded-3xl max-w-md mx-auto">
+        <div className="fixed bottom-[68px] inset-x-3 z-30 mizan-card p-3 flex items-center justify-between gap-3 shadow-xl bg-white/95 backdrop-blur-md border border-[#E2EBF4] rounded-3xl max-w-md mx-auto lg:hidden">
           <div className="min-w-0">
             <span className="text-[10px] text-[#94A3B8] block truncate font-bold">
               {selectedSantri?.name}
@@ -1054,14 +1063,24 @@ function InputPenilaianContent() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleSubmit()}
-            className="px-5 py-2.5 rounded-full bg-[#1B4D3E] hover:bg-[#153e32] text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition-all"
-          >
-            <Check className="w-4 h-4" />
-            <span>Simpan</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => router.push(editId ? "/guru/riwayat" : "/guru/dashboard")}
+              className="px-3 py-2.5 rounded-full text-xs font-bold mizan-btn-ghost"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting || isEditLoading}
+              onClick={() => handleSubmit()}
+              className="px-5 py-2.5 rounded-full bg-[#1B4D3E] hover:bg-[#153e32] text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+            >
+              <Check className="w-4 h-4" />
+              <span>{isSubmitting ? "Menyimpan..." : editId ? "Perbarui" : "Simpan"}</span>
+            </button>
+          </div>
         </div>
 
         {isCatalogModalOpen && (

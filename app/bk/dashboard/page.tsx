@@ -55,10 +55,22 @@ export default function PengasuhanDashboardPage() {
     return accessibleSantriList;
   }, [accessibleSantriList, isSuperAdmin, activeGenderFilter]);
 
+  const scopedSantriIds = useMemo(() => {
+    return new Set(filteredSantri.map((s) => s.id));
+  }, [filteredSantri]);
+
   const todayAbsensi = useMemo(() => {
     if (!todayDate) return [];
-    return absensiList.filter((a) => a.date === todayDate);
-  }, [absensiList, todayDate]);
+    return absensiList.filter((a) => a.date === todayDate && scopedSantriIds.has(a.santriId));
+  }, [absensiList, todayDate, scopedSantriIds]);
+
+  const scopedAbsensi = useMemo(() => {
+    return absensiList.filter((a) => scopedSantriIds.has(a.santriId));
+  }, [absensiList, scopedSantriIds]);
+
+  const scopedPenilaian = useMemo(() => {
+    return penilaianList.filter((p) => scopedSantriIds.has(p.santriId));
+  }, [penilaianList, scopedSantriIds]);
 
   const prayers = [
     { name: "Subuh", icon: Sunrise },
@@ -145,7 +157,7 @@ export default function PengasuhanDashboardPage() {
 
             <CardSub className="p-3 sm:p-4 text-center">
               <span className="text-xl sm:text-3xl font-black text-[#A8833E] block font-mono">
-                {penilaianList.length}
+                {scopedPenilaian.length}
               </span>
               <span className="text-[10px] sm:text-[11px] text-[#64748B] font-bold block mt-0.5">
                 Catatan Sikap
@@ -259,7 +271,7 @@ export default function PengasuhanDashboardPage() {
             </div>
 
             <div className="space-y-2">
-              {absensiList.slice(0, 5).map((item) => (
+              {scopedAbsensi.slice(0, 5).map((item) => (
                 <div
                   key={item.id}
                   className="p-3 rounded-2xl mizan-card-sub flex items-center justify-between gap-2.5"
@@ -303,7 +315,7 @@ export default function PengasuhanDashboardPage() {
             </div>
 
             <div className="space-y-2">
-              {penilaianList.slice(0, 5).map((p) => (
+              {scopedPenilaian.slice(0, 5).map((p) => (
                 <div
                   key={p.id}
                   className="p-3 rounded-2xl mizan-card-sub flex items-center justify-between gap-2.5"

@@ -115,7 +115,7 @@ interface MizanContextType {
   guruList: GuruMonitoring[];
   setGuruStatus: (guruId: string, status: StatusGuru) => void;
   penilaianList: PenilaianRecord[];
-  addPenilaian: (record: Omit<PenilaianRecord, "id" | "createdAt" | "dateKey"> & { createdAt?: string; dateKey?: string }) => void;
+  addPenilaian: (record: Omit<PenilaianRecord, "id" | "createdAt" | "dateKey"> & { createdAt?: string; dateKey?: string }) => Promise<{ success: boolean; message: string }>;
   updatePenilaian: (id: string, payload: Partial<PenilaianRecord>) => Promise<{ success: boolean; message: string }>;
   deletePenilaian: (id: string) => void;
   deletePenilaianBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
@@ -920,8 +920,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addPenilaian = (record: Omit<PenilaianRecord, "id" | "createdAt" | "dateKey"> & { createdAt?: string; dateKey?: string }) => {
-    const id = "pen-" + Date.now();
+  const addPenilaian = async (
+    record: Omit<PenilaianRecord, "id" | "createdAt" | "dateKey"> & { createdAt?: string; dateKey?: string }
+  ): Promise<{ success: boolean; message: string }> => {
+    const id = "pen-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6);
     const now = new Date();
     const isoString = record.createdAt || now.toISOString();
     const dateObj = new Date(isoString);
@@ -954,29 +956,34 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    fetch("/api/penilaian", {
-      method: "POST",
-      headers: getAuthHeaders(true),
-      credentials: "include",
-      body: JSON.stringify({
-        ...record,
-        createdAt: isoString,
-        dateKey
-      })
-    })
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
-          showToast("Catatan penilaian berhasil disimpan", "success");
-        } else {
-          showToast(data.message || "Gagal menyimpan penilaian", "error");
-        }
-        await refreshData();
-      })
-      .catch(async () => {
-        showToast("Gagal menyimpan penilaian ke server", "error");
-        await refreshData();
+    try {
+      const res = await fetch("/api/penilaian", {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify({
+          ...record,
+          createdAt: isoString,
+          dateKey
+        })
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const msg = data.message || "Catatan penilaian berhasil disimpan";
+        showToast(msg, "success");
+        await refreshData();
+        return { success: true, message: msg };
+      }
+      const errMsg = data.message || "Gagal menyimpan penilaian";
+      showToast(errMsg, "error");
+      await refreshData();
+      return { success: false, message: errMsg };
+    } catch {
+      const errMsg = "Gagal menyimpan penilaian ke server";
+      showToast(errMsg, "error");
+      await refreshData();
+      return { success: false, message: errMsg };
+    }
   };
 
   const updatePenilaian = async (

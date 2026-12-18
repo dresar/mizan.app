@@ -64,6 +64,11 @@ func GetPenilaian(c *fiber.Ctx) error {
 		pIdx := len(args) - 1
 		uIdx := len(args)
 		where += fmt.Sprintf(" AND (santri_id = $%d OR santri_id IN (SELECT id FROM santri WHERE id = $%d OR LOWER(nis) = LOWER($%d)))", pIdx, pIdx, uIdx)
+	} else if role != models.RoleSuperAdmin && role != "" {
+		if gender := ResolveStaffGender(ctx, pool, c); gender != "" {
+			args = append(args, gender)
+			where += fmt.Sprintf(" AND santri_id IN (SELECT id FROM santri WHERE gender = $%d)", len(args))
+		}
 	}
 
 	var total int
@@ -146,6 +151,9 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 			dueStatus = "DISAHKAN"
 		}
 		p.DueProcess = dueStatus
+		if strings.TrimSpace(p.Tingkat) == "" {
+			p.Tingkat = "Sedang"
+		}
 
 		tx, err := pool.Begin(ctx)
 		if err != nil {
@@ -168,6 +176,10 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 		p.SantriName = santriName
 		p.SantriClass = santriClass
 		p.Gender = gender
+
+		if actorGender := ResolveStaffGender(ctx, pool, c); actorGender != "" && gender != actorGender {
+			return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Santri berada di luar unit gender Anda")
+		}
 
 		sm := loadSettingsMap(ctx, tx)
 		maxScore := maxScoreFromMap(sm)
@@ -504,12 +516,13 @@ func UpdatePenilaian(h *hub.Hub) fiber.Handler {
 			}
 			defer tx.Rollback(ctx)
 
-			var santriID, oldDueStatus string
+			var santriID, oldDueStatus, recordGuruID, recordGuruName string
 			var oldScore float64
 			err = tx.QueryRow(ctx, `
-				SELECT santri_id, score, COALESCE(due_process_status, 'DISAHKAN')
+				SELECT santri_id, score, COALESCE(due_process_status, 'DISAHKAN'),
+					COALESCE(guru_id, ''), COALESCE(guru_name, '')
 				FROM penilaian WHERE id = $1 FOR UPDATE
-			`, req.ID).Scan(&santriID, &oldScore, &oldDueStatus)
+			`, req.ID).Scan(&santriID, &oldScore, &oldDueStatus, &recordGuruID, &recordGuruName)
 			if err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					return utils.SendError(c, fiber.StatusNotFound, "Penilaian tidak ditemukan")
@@ -518,10 +531,28 @@ func UpdatePenilaian(h *hub.Hub) fiber.Handler {
 			}
 
 			var curSantriScore, baseScore float64
-			err = tx.QueryRow(ctx, "SELECT current_score, base_score FROM santri WHERE id = $1 FOR UPDATE", santriID).
-				Scan(&curSantriScore, &baseScore)
+			var santriGender string
+			err = tx.QueryRow(ctx, "SELECT current_score, base_score, COALESCE(gender, '') FROM santri WHERE id = $1 FOR UPDATE", santriID).
+				Scan(&curSantriScore, &baseScore, &santriGender)
 			if err != nil {
 				return utils.SendError(c, fiber.StatusNotFound, "Santri tidak ditemukan")
+			}
+
+			if actorGender := ResolveStaffGender(ctx, pool, c); actorGender != "" && santriGender != "" && santriGender != actorGender {
+				return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Santri berada di luar unit gender Anda")
+			}
+			if role == models.RoleGuru {
+				userID, _ := c.Locals("user_id").(string)
+				username, _ := c.Locals("username").(string)
+				var userName string
+				_ = tx.QueryRow(ctx, "SELECT COALESCE(name, '') FROM users WHERE id = $1 LIMIT 1", userID).Scan(&userName)
+				owns := recordGuruID != "" && recordGuruID == userID
+				if !owns && recordGuruName != "" && ((userName != "" && strings.EqualFold(recordGuruName, userName)) || (username != "" && strings.EqualFold(recordGuruName, username))) {
+					owns = true
+				}
+				if !owns {
+					return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Anda hanya dapat mengubah penilaian milik sendiri")
+				}
 			}
 
 			newScoreVal := oldScore
