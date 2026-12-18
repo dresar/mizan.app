@@ -34,6 +34,7 @@ import { generateSantriPdf, previewSantriPdf } from "@/lib/pdf-generator";
 import { formatWIBDate, getWIBDate, isVideoProof } from "@/lib/date-utils";
 import { OrtuShell } from "@/components/OrtuShell";
 import { useOrtuSantri } from "@/lib/use-ortu-santri";
+import { OrtuKmiPanel } from "@/components/OrtuKmiPanel";
 
 export default function OrtuDashboardPage() {
   const { settings, showToast } = useMizan();
@@ -52,13 +53,17 @@ export default function OrtuDashboardPage() {
     childPerizinan,
     childKeaktifan,
     childNilaiMateri,
+    childKmiAbsensi,
+    childKmiIzin,
+    childKmiPenilaian,
+    kmiHolidays,
     childFeedbacks,
     disciplineStatus,
     waContactUrl
   } = useOrtuSantri();
 
   const [activeTab, setActiveTab] = useState<
-    "RINGKASAN" | "KEBAIKAN" | "PELANGGARAN" | "PRESENSI" | "KEAKTIFAN" | "NILAI" | "RAPOR"
+    "RINGKASAN" | "KMI" | "KEBAIKAN" | "PELANGGARAN" | "PRESENSI" | "KEAKTIFAN" | "NILAI" | "RAPOR"
   >("RINGKASAN");
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [absensiFilter, setAbsensiFilter] = useState<"SEMUA" | "TIDAK_HADIR" | "HADIR">("SEMUA");
@@ -192,7 +197,7 @@ export default function OrtuDashboardPage() {
             </div>
 
             <span
-              className={`px-2.5 py-1 rounded-xl text-[10px] font-black border shrink-0 ${disciplineStatus?.bg} ${disciplineStatus?.color} border-current/20`}
+              className={`px-2.5 py-1 rounded-xl text-[10px] font-black border shrink-0 ${disciplineStatus?.bg} ${disciplineStatus?.textClass || ""} border-current/20`}
             >
               {disciplineStatus?.label || "Aman"}
             </span>
@@ -464,7 +469,7 @@ export default function OrtuDashboardPage() {
 
           <div className="bg-white rounded-3xl shadow-sm border border-[#E2EBF4] overflow-hidden">
             <div className="flex items-center border-b border-[#E2EBF4] bg-[#F8FAFC] overflow-x-auto p-1.5 gap-1">
-              {(["RINGKASAN", "KEBAIKAN", "PELANGGARAN", "PRESENSI", "KEAKTIFAN", "NILAI", "RAPOR"] as const).map((tab) => (
+              {(["RINGKASAN", "KMI", "KEBAIKAN", "PELANGGARAN", "PRESENSI", "KEAKTIFAN", "NILAI", "RAPOR"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -478,6 +483,7 @@ export default function OrtuDashboardPage() {
                   }`}
                 >
                   {tab === "RINGKASAN" && "Ringkasan"}
+                  {tab === "KMI" && "Kurikulum KMI"}
                   {tab === "KEBAIKAN" && `Kebaikan (${hasanahRecords.length})`}
                   {tab === "PELANGGARAN" && `Pelanggaran (${sayyiahRecords.length})`}
                   {tab === "PRESENSI" && `Presensi (${studentAbsensi.length})`}
@@ -489,6 +495,17 @@ export default function OrtuDashboardPage() {
             </div>
 
             <div className="p-3.5 sm:p-5">
+              {activeTab === "KMI" && (
+                <OrtuKmiPanel
+                  santri={selectedSantri}
+                  kmiAbsensi={childKmiAbsensi}
+                  kmiIzin={childKmiIzin}
+                  kmiPenilaian={childKmiPenilaian}
+                  kmiHolidays={kmiHolidays}
+                  settings={settings}
+                />
+              )}
+
               {activeTab === "RINGKASAN" && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2.5 text-xs">

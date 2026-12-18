@@ -50,7 +50,7 @@ export function InitialSplash() {
 
   return (
     <div
-      className={`fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-[#FAF7EE] transition-all duration-300 ease-out ${
+      className={`fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-[#FAF7EE] dark:bg-[#080d1a] transition-all duration-300 ease-out ${
         isFadingOut ? "opacity-0 scale-[1.02] pointer-events-none" : "opacity-100 scale-100"
       }`}
       aria-live="polite"

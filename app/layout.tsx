@@ -53,8 +53,13 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="MIZAN" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "(function(){try{var t=localStorage.getItem('mizan_theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();"
+          }}
+        />
       </head>
-      <body className="min-h-screen bg-[#F5F1E8] text-[#1C2826] font-sans antialiased selection:bg-[#C5A059]/30 relative" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#F5F1E8] dark:bg-[#080d1a] text-[#1C2826] dark:text-[#f1f5f9] font-sans antialiased selection:bg-[#C5A059]/30 relative transition-colors duration-200" suppressHydrationWarning>
         <WatermarkBackground />
         <MizanProvider>
           <TopProgressBar />

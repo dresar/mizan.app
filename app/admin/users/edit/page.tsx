@@ -256,6 +256,7 @@ function AdminUserEditContent() {
                   className="w-full p-2.5 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E] outline-none"
                 >
                   <option value="GURU">Asatidzah / Guru</option>
+                  <option value="KMI">Kurikulum KMI</option>
                   <option value="PENGASUHAN">Pengasuhan / BK</option>
                   <option value="SATPAM">Satpam Gerbang</option>
                   <option value="SUPER_ADMIN">Super Admin</option>

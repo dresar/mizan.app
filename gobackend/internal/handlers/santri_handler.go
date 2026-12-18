@@ -36,13 +36,22 @@ func GetSantri(c *fiber.Ctx) error {
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 			COALESCE(current_health_status, 'Sehat'),
-			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
+			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, ''),
+			COALESCE(kmi_score, 70.000), COALESCE(kmi_status, 'Aman'),
+			COALESCE(kmi_hadir_jp, 0), COALESCE(kmi_izin_jp, 0), COALESCE(kmi_sakit_jp, 0),
+			COALESCE(kmi_alpa_jp, 0), COALESCE(kmi_wajib_jp, 0)
 		FROM santri
 		WHERE 1=1
 	`
 	var args []interface{}
 
-	if gender != "" && gender != "ALL" {
+	roleVal := c.Locals("role")
+	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	} else if gender != "" && gender != "ALL" {
 		args = append(args, gender)
 		sql += fmt.Sprintf(" AND gender = $%d", len(args))
 	}
@@ -52,8 +61,6 @@ func GetSantri(c *fiber.Ctx) error {
 		sql += fmt.Sprintf(" AND class = $%d", len(args))
 	}
 
-	roleVal := c.Locals("role")
-	role, _ := roleVal.(models.Role)
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
@@ -83,6 +90,8 @@ func GetSantri(c *fiber.Ctx) error {
 			&s.RiwayatAlergi, &s.RiwayatPenyakit,
 			&s.CurrentHealthStatus,
 			&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
+			&s.KmiScore, &s.KmiStatus, &s.KmiHadirJp, &s.KmiIzinJp,
+			&s.KmiSakitJp, &s.KmiAlpaJp, &s.KmiWajibJp,
 		); err == nil {
 			list = append(list, s)
 		}

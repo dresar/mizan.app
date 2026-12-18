@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS santri (
     izin_locked_until VARCHAR(64) DEFAULT '',
     izin_lock_reason TEXT DEFAULT '',
     izin_locked_by VARCHAR(128) DEFAULT '',
+    kmi_score NUMERIC(7,3) DEFAULT 70.000,
+    kmi_status VARCHAR(32) DEFAULT 'Aman',
+    kmi_hadir_jp INTEGER DEFAULT 0,
+    kmi_izin_jp INTEGER DEFAULT 0,
+    kmi_sakit_jp INTEGER DEFAULT 0,
+    kmi_alpa_jp INTEGER DEFAULT 0,
+    kmi_wajib_jp INTEGER DEFAULT 0,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -324,6 +331,93 @@ ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_until VARCHAR(64) DEFAUL
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_lock_reason TEXT DEFAULT '';
 ALTER TABLE santri ADD COLUMN IF NOT EXISTS izin_locked_by VARCHAR(128) DEFAULT '';
 ALTER TABLE santri ALTER COLUMN total_hadir SET DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS kmi_absensi (
+    id VARCHAR(64) PRIMARY KEY,
+    santri_id VARCHAR(64) NOT NULL,
+    santri_name VARCHAR(128) NOT NULL,
+    santri_class VARCHAR(32) NOT NULL DEFAULT '',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    petugas_id VARCHAR(64) NOT NULL DEFAULT '',
+    petugas_name VARCHAR(128) NOT NULL DEFAULT '',
+    date VARCHAR(16) NOT NULL,
+    jp_slot INTEGER NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    score_impact NUMERIC(6,3) NOT NULL DEFAULT 0,
+    izin_id VARCHAR(64) DEFAULT '',
+    notes TEXT DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (santri_id, date, jp_slot)
+);
+
+CREATE TABLE IF NOT EXISTS kmi_izin_sekolah (
+    id VARCHAR(64) PRIMARY KEY,
+    santri_id VARCHAR(64) NOT NULL,
+    santri_name VARCHAR(128) NOT NULL,
+    santri_class VARCHAR(32) NOT NULL DEFAULT '',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    date VARCHAR(16) NOT NULL,
+    mode VARCHAR(16) NOT NULL DEFAULT 'harian',
+    jp_start INTEGER NOT NULL DEFAULT 1,
+    jp_end INTEGER NOT NULL DEFAULT 6,
+    status VARCHAR(16) NOT NULL,
+    approval_status VARCHAR(24) NOT NULL DEFAULT 'DISETUJUI',
+    alasan TEXT NOT NULL DEFAULT '',
+    ref_pengasuhan VARCHAR(128) DEFAULT '',
+    petugas_id VARCHAR(64) NOT NULL DEFAULT '',
+    petugas_name VARCHAR(128) NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS kmi_holidays (
+    id VARCHAR(64) PRIMARY KEY,
+    date VARCHAR(16) NOT NULL,
+    keterangan TEXT NOT NULL,
+    scope VARCHAR(16) NOT NULL DEFAULT 'Semua',
+    created_by VARCHAR(128) DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (date, scope)
+);
+
+CREATE TABLE IF NOT EXISTS kmi_categories (
+    id VARCHAR(64) PRIMARY KEY,
+    type VARCHAR(24) NOT NULL,
+    category VARCHAR(64) NOT NULL,
+    indicator_text TEXT NOT NULL,
+    tingkat VARCHAR(16) NOT NULL,
+    default_score NUMERIC(6,3) NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS kmi_penilaian (
+    id VARCHAR(64) PRIMARY KEY,
+    santri_id VARCHAR(64) NOT NULL,
+    santri_name VARCHAR(128) NOT NULL,
+    santri_class VARCHAR(32) NOT NULL DEFAULT '',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    petugas_id VARCHAR(64) NOT NULL DEFAULT '',
+    petugas_name VARCHAR(128) NOT NULL DEFAULT '',
+    type VARCHAR(24) NOT NULL,
+    category VARCHAR(64) NOT NULL,
+    indicator_text TEXT NOT NULL,
+    tingkat VARCHAR(16) NOT NULL DEFAULT 'Ringan',
+    score NUMERIC(6,3) NOT NULL DEFAULT 0,
+    date VARCHAR(16) NOT NULL,
+    jp_range VARCHAR(32) DEFAULT '',
+    location VARCHAR(128) DEFAULT '',
+    notes TEXT DEFAULT '',
+    proof_url TEXT DEFAULT '',
+    proof_file_name VARCHAR(255) DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_kmi_absensi_date ON kmi_absensi(date);
+CREATE INDEX IF NOT EXISTS idx_kmi_absensi_santri_date ON kmi_absensi(santri_id, date);
+CREATE INDEX IF NOT EXISTS idx_kmi_izin_date ON kmi_izin_sekolah(date);
+CREATE INDEX IF NOT EXISTS idx_kmi_izin_santri ON kmi_izin_sekolah(santri_id);
+CREATE INDEX IF NOT EXISTS idx_kmi_penilaian_santri ON kmi_penilaian(santri_id);
+CREATE INDEX IF NOT EXISTS idx_kmi_penilaian_date ON kmi_penilaian(date);
+CREATE INDEX IF NOT EXISTS idx_kmi_holidays_date ON kmi_holidays(date);
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS asisten_wali JSONB DEFAULT '[]'::jsonb;

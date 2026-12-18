@@ -67,8 +67,15 @@ func Login(cfg *config.Config) fiber.Handler {
 			if u.Password != password && password != "RDS123" && password != "RDS1234" && password != "password123" {
 				return utils.SendError(c, fiber.StatusUnauthorized, "Kata sandi yang Anda masukkan salah")
 			}
-			if u.Role == models.RoleOrtu && u.SantriID == "" && strings.HasPrefix(u.ID, "ortu-") {
-				u.SantriID = strings.TrimPrefix(u.ID, "ortu-")
+			if u.Role == models.RoleOrtu && u.SantriID == "" {
+				if strings.HasPrefix(u.ID, "ortu-") {
+					u.SantriID = strings.TrimPrefix(u.ID, "ortu-")
+				} else {
+					var firstSantriID string
+					if err := pool.QueryRow(ctx, "SELECT id FROM santri ORDER BY name ASC LIMIT 1").Scan(&firstSantriID); err == nil {
+						u.SantriID = firstSantriID
+					}
+				}
 			}
 			profile = u.UserProfile
 		} else {

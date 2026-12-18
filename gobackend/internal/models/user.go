@@ -6,6 +6,7 @@ const (
 	RoleSuperAdmin   Role = "SUPER_ADMIN"
 	RolePengasuhan   Role = "PENGASUHAN"
 	RoleGuru         Role = "GURU"
+	RoleKMI          Role = "KMI"
 	RoleOrtu         Role = "ORTU"
 	RoleSatpam       Role = "SATPAM"
 )

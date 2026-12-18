@@ -1,4 +1,4 @@
-export type Role = "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "ORTU" | "SATPAM";
+export type Role = "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "KMI" | "ORTU" | "SATPAM";
 
 export type WaktuSholat =
   | "Subuh"
@@ -111,6 +111,13 @@ export interface Santri {
   izinLockedUntil?: string;
   izinLockReason?: string;
   izinLockedBy?: string;
+  kmiScore?: number;
+  kmiStatus?: string;
+  kmiHadirJp?: number;
+  kmiIzinJp?: number;
+  kmiSakitJp?: number;
+  kmiAlpaJp?: number;
+  kmiWajibJp?: number;
 }
 
 export interface TahfidzRecord {
@@ -363,6 +370,23 @@ export interface AppSettings {
   waPengasuhanPutri?: string;
   pimpinanPonpesPutra?: string;
   pimpinanPonpesPutri?: string;
+  kmiMaxScore?: number;
+  kmiBaseScore?: number;
+  kmiPembinaanMin?: number;
+  kmiSp1Min?: number;
+  kmiSp2Min?: number;
+  kmiAbsenHadirScore?: number;
+  kmiAbsenIzinScore?: number;
+  kmiAbsenSakitScore?: number;
+  kmiAbsenAlpaScore?: number;
+  kmiMinAttendancePct?: number;
+  kmiMaxAlpaJpUjian?: number;
+  kmiPrestasiRingan?: number;
+  kmiPrestasiSedang?: number;
+  kmiPrestasiBerat?: number;
+  kmiPelanggaranRingan?: number;
+  kmiPelanggaranSedang?: number;
+  kmiPelanggaranBerat?: number;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -417,7 +441,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
   waPengasuhanPutra: "",
   waPengasuhanPutri: "",
   pimpinanPonpesPutra: "Ust. H. Ahmad Syukri, Lc.",
-  pimpinanPonpesPutri: "Ust. H. Ahmad Syukri, Lc."
+  pimpinanPonpesPutri: "Ust. H. Ahmad Syukri, Lc.",
+  kmiMaxScore: 100.0,
+  kmiBaseScore: 70.0,
+  kmiPembinaanMin: 55.0,
+  kmiSp1Min: 40.0,
+  kmiSp2Min: 25.0,
+  kmiAbsenHadirScore: 0.01,
+  kmiAbsenIzinScore: 0.0,
+  kmiAbsenSakitScore: 0.0,
+  kmiAbsenAlpaScore: -0.05,
+  kmiMinAttendancePct: 75,
+  kmiMaxAlpaJpUjian: 12,
+  kmiPrestasiRingan: 0.05,
+  kmiPrestasiSedang: 0.1,
+  kmiPrestasiBerat: 0.25,
+  kmiPelanggaranRingan: -0.05,
+  kmiPelanggaranSedang: -0.1,
+  kmiPelanggaranBerat: -0.25
 };
 
 export function getSantriDisciplineStatus(score: number, settings?: AppSettings) {
@@ -436,6 +477,7 @@ export function getSantriDisciplineStatus(score: number, settings?: AppSettings)
       pic: "Staf Pengasuhan",
       badgeVariant: "baik" as const,
       color: "#065F46",
+      textClass: "text-[#065F46] dark:text-emerald-300",
       bg: "bg-[#ECFDF5]"
     };
   }
@@ -448,6 +490,7 @@ export function getSantriDisciplineStatus(score: number, settings?: AppSettings)
       pic: "Pengasuhan Santri",
       badgeVariant: "ringan" as const,
       color: "#854D0E",
+      textClass: "text-[#854D0E] dark:text-amber-300",
       bg: "bg-[#FEFCE8]"
     };
   }
@@ -460,6 +503,7 @@ export function getSantriDisciplineStatus(score: number, settings?: AppSettings)
       pic: "Pengasuhan Santri",
       badgeVariant: "perhatian" as const,
       color: "#C2410C",
+      textClass: "text-[#C2410C] dark:text-orange-300",
       bg: "bg-[#FFF7ED]"
     };
   }
@@ -472,6 +516,7 @@ export function getSantriDisciplineStatus(score: number, settings?: AppSettings)
       pic: "Pengasuhan Santri",
       badgeVariant: "sedang" as const,
       color: "#BE123C",
+      textClass: "text-[#BE123C] dark:text-rose-300",
       bg: "bg-[#FFF1F2]"
     };
   }
@@ -484,6 +529,7 @@ export function getSantriDisciplineStatus(score: number, settings?: AppSettings)
       pic: "Pimpinan & Pengasuhan",
       badgeVariant: "berat" as const,
       color: "#991B1B",
+      textClass: "text-[#991B1B] dark:text-rose-300",
       bg: "bg-[#FEF2F2]"
     };
   }
@@ -495,6 +541,7 @@ export function getSantriDisciplineStatus(score: number, settings?: AppSettings)
     pic: "Pimpinan Pesantren",
     badgeVariant: "pembinaan" as const,
     color: "#7F1D1D",
+    textClass: "text-[#7F1D1D] dark:text-rose-200",
     bg: "bg-[#450A0A]/10"
   };
 }

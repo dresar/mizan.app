@@ -415,7 +415,9 @@ func main() {
 
 	api.Get("/admin/backup", middleware.RequireRoles(models.RoleSuperAdmin), handlers.ExportBackup)
 	api.Post("/upload-avatar", handlers.UploadAvatar(cfg))
-	api.Post("/upload-proof", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru, models.RoleOrtu), handlers.UploadProof(cfg))
+	api.Post("/upload-proof", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru, models.RoleKMI, models.RoleOrtu), handlers.UploadProof(cfg))
+
+	registerKmiRoutes(api, realtimeHub)
 
 	api.Post("/broadcast", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), func(c *fiber.Ctx) error {
 		var payload EventPayload

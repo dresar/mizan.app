@@ -22,6 +22,7 @@ import {
 import { useMizan } from "@/lib/mizan-context";
 import { Avatar } from "@/components/ui/Avatar";
 import { NotificationDrawer, MizanNotification } from "@/components/NotificationDrawer";
+import { ThemeToggleButton } from "@/components/ThemeToggleButton";
 
 export default function Header() {
   const router = useRouter();
@@ -47,36 +48,6 @@ export default function Header() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
-
-  const handleToggleTheme = () => {
-    if (theme === "light") {
-      setTheme("dark");
-      showToast?.("Mode Gelap aktif", "info");
-    } else if (theme === "dark") {
-      setTheme("system");
-      showToast?.("Mode Bawaan Device aktif", "info");
-    } else {
-      setTheme("light");
-      showToast?.("Mode Terang aktif", "info");
-    }
-  };
-
-  const themeIcon = useMemo(() => {
-    if (theme === "dark") {
-      return <Moon key="dark" className="w-4 h-4 text-sky-400 animate-theme-icon" />;
-    }
-    if (theme === "system") {
-      return <Monitor key="system" className="w-4 h-4 text-emerald-600 dark:text-emerald-400 animate-theme-icon" />;
-    }
-    return <Sun key="light" className="w-4 h-4 text-amber-500 animate-theme-icon" />;
-  }, [theme]);
-
-  const themeLabel =
-    theme === "dark"
-      ? "Mode Gelap (Klik untuk Bawaan Device)"
-      : theme === "system"
-      ? "Mode Bawaan Device (Klik untuk Mode Terang)"
-      : "Mode Terang (Klik untuk Mode Gelap)";
 
   const notifications: MizanNotification[] = useMemo(() => {
     return (notificationList || []).filter((item) => {
@@ -120,16 +91,20 @@ export default function Header() {
   let dashboardHref = "/guru/dashboard";
   if (activeRole === "SUPER_ADMIN") dashboardHref = "/admin/dashboard";
   if (activeRole === "PENGASUHAN") dashboardHref = "/bk/dashboard";
+  if (activeRole === "KMI") dashboardHref = "/kmi/dashboard";
 
   let profileHref = "/guru/profil";
   if (activeRole === "SUPER_ADMIN") profileHref = "/admin/profil";
   if (activeRole === "PENGASUHAN") profileHref = "/bk/profil";
+  if (activeRole === "KMI") profileHref = "/kmi/profil";
 
   const roleTitle =
     activeRole === "SUPER_ADMIN"
       ? "Super Admin"
       : activeRole === "PENGASUHAN"
       ? "Pengasuhan (BK)"
+      : activeRole === "KMI"
+      ? "Kurikulum (KMI)"
       : "Pembina Santri";
 
   return (
@@ -168,15 +143,7 @@ export default function Header() {
             <MessageSquarePlus className="w-4 h-4 text-[#A8833E]" />
           </button>
 
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#FAF7EE] dark:bg-slate-800 text-[#172033] dark:text-slate-200 hover:bg-[#FAF7EE]/80 dark:hover:bg-slate-700 border border-[#C5A059]/30 dark:border-slate-700 transition-all focus:outline-none cursor-pointer active:scale-90"
-            aria-label={themeLabel}
-            title={themeLabel}
-          >
-            {themeIcon}
-          </button>
+          <ThemeToggleButton />
 
           <div className="relative" ref={notifRef}>
             <button

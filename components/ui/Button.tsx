@@ -54,13 +54,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     if (variant === "gold") {
       variantClasses = "bg-[#C5A059] text-white hover:bg-[#B08C48] shadow-2xs border border-transparent";
     } else if (variant === "secondary") {
-      variantClasses = "bg-[#EEF2F6] text-[#172033] hover:bg-[#E2E8F0] border border-[#CBD5E1]/60 shadow-2xs";
+      variantClasses = "bg-[#EEF2F6] dark:bg-slate-800 text-[#172033] dark:text-slate-100 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 border border-[#CBD5E1]/60 dark:border-slate-700 shadow-2xs";
     } else if (variant === "outline") {
-      variantClasses = "bg-white text-[#1B4D3E] border border-[#1B4D3E]/40 hover:bg-[#1B4D3E]/10";
+      variantClasses = "bg-white dark:bg-slate-900 text-[#1B4D3E] dark:text-emerald-400 border border-[#1B4D3E]/40 dark:border-emerald-500/40 hover:bg-[#1B4D3E]/10 dark:hover:bg-emerald-950/50";
     } else if (variant === "ghost") {
-      variantClasses = "bg-transparent text-[#64748B] hover:text-[#172033] hover:bg-[#EEF2F6] border border-transparent";
+      variantClasses = "bg-transparent text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-slate-100 hover:bg-[#EEF2F6] dark:hover:bg-slate-800 border border-transparent";
     } else if (variant === "destructive") {
-      variantClasses = "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] hover:bg-[#FEE2E2]";
+      variantClasses = "bg-[#FEF2F2] dark:bg-rose-950/50 text-[#DC2626] dark:text-rose-300 border border-[#FECACA] dark:border-rose-800/60 hover:bg-[#FEE2E2] dark:hover:bg-rose-900/60";
     } else if (variant === "destructive-solid") {
       variantClasses = "bg-[#DC2626] text-white hover:bg-[#B91C1C] border border-transparent shadow-2xs";
     }

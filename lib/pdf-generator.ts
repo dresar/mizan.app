@@ -15,10 +15,25 @@ import {
   DEFAULT_AVATAR_PUTRA_BASE64,
   DEFAULT_AVATAR_PUTRI_BASE64
 } from "./raport-assets-base64";
+import type { KmiAbsensiRecord, KmiHolidayRecord, KmiPenilaianRecord } from "./kmi-types";
+import { appendKmiRaporPage } from "./kmi-export";
 
 let globalActiveSemester = "Ganjil 2026/2027";
 let globalNilaiMateriList: NilaiMateriRecord[] = [];
 let globalAppSettings: AppSettings = DEFAULT_SETTINGS;
+let globalKmiAbsensi: KmiAbsensiRecord[] = [];
+let globalKmiPenilaian: KmiPenilaianRecord[] = [];
+let globalKmiHolidays: KmiHolidayRecord[] = [];
+
+export function setGlobalKmiData(
+  absensi?: KmiAbsensiRecord[],
+  penilaian?: KmiPenilaianRecord[],
+  holidays?: KmiHolidayRecord[]
+): void {
+  if (Array.isArray(absensi)) globalKmiAbsensi = absensi;
+  if (Array.isArray(penilaian)) globalKmiPenilaian = penilaian;
+  if (Array.isArray(holidays)) globalKmiHolidays = holidays;
+}
 
 export function setGlobalAppSettings(settings?: AppSettings): void {
   if (settings) {
@@ -625,6 +640,14 @@ export function renderSantriReportPage(
     doc.text(`( ${pimpinanName} )`, rightSignX, signY + 26);
   }
 
+  appendKmiRaporPage(
+    doc,
+    santri,
+    globalKmiAbsensi,
+    globalKmiPenilaian,
+    globalKmiHolidays,
+    globalAppSettings
+  );
 }
 
 function showPdfOverlay(blobUrl: string, fileName: string): void {

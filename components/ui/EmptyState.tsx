@@ -23,7 +23,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center p-8 text-center bg-white rounded-2xl border border-dashed border-[#D4C9B5] ${className}`}
+      className={`flex flex-col items-center justify-center p-8 text-center bg-white dark:bg-[#111a2e] rounded-2xl border border-dashed border-[#D4C9B5] dark:border-slate-700 ${className}`}
     >
       <div className="w-12 h-12 rounded-full bg-[#FAF7EE] border border-[#C5A059]/30 flex items-center justify-center text-[#C5A059] mb-3">
         {icon || <FolderOpen className="w-6 h-6" />}

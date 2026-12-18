@@ -9,7 +9,7 @@
 - **Frontend**: Next.js 16.4.3 (App Router, React 19, TypeScript 5, Tailwind CSS v4) static export (`output: "export"`) ke `out/` lalu disalin ke `gobackend/web/`.
 - **Backend**: Go Fiber v2 (`gobackend/cmd/server/main.go`) melayani static files `gobackend/web/`, REST API `/api/*`, WebSocket `/ws`, dan MCP endpoint `/mcp*` (`gobackend/internal/mcp/`, plus CLI `gobackend/cmd/mcp`).
 - **Sinkronisasi**: `lib/mizan-context.tsx` polling otomatis tiap 30 detik (`/api/data`, `/api/categories`, `/api/feedback`, `/api/notifications`, `/api/monitoring/*`); `/ws` aktif di `/admin/logs` dan broadcast server.
-- **Database**: PostgreSQL (`pgx/v5` di `gobackend/internal/database/`). DDL tunggal di `schema.sql` (20 tabel aktif: `users`, `santri`, `classes`, `absensi`, `penilaian`, `app_settings`, `categories`, `unsurs`, `indicators`, `guru_monitoring`, `feedbacks`, `public_shares`, `notifications`, `tahfidz_records`, `kesehatan_records`, `perizinan_records`, `sambangan_records`, `catatan_musyrif`, `keaktifan_records`, `nilai_materi_records`). Tabel legacy berada di `migrations_legacy.sql`.
+- **Database**: PostgreSQL (`pgx/v5` di `gobackend/internal/database/`). DDL tunggal di `schema.sql` (20 tabel aktif: `users`, `santri`, `classes`, `absensi`, `penilaian`, `app_settings`, `categories`, `unsurs`, `indicators`, `guru_monitoring`, `feedbacks`, `public_shares`, `notifications`, `tahfidz_records`, `kesehatan_records`, `perizinan_records`, `sambangan_records`, `catatan_musyrif`, `keaktifan_records`, `nilai_materi_records`, plus modul KMI: `kmi_absensi`, `kmi_izin_sekolah`, `kmi_holidays`, `kmi_categories`, `kmi_penilaian`). Tabel legacy berada di `migrations_legacy.sql`.
 
 ---
 
@@ -19,6 +19,7 @@ mizan.apps/
 ├── app/                       # Halaman Next.js 16 (5 role aktif)
 │   ├── admin/                 # SUPER_ADMIN (/admin/dashboard, feedback/detail, absensi/sesi/[id], rapor/[id], dll.)
 │   ├── bk/                    # PENGASUHAN (/bk/dashboard, absen, penilaian, nilai-materi, santri/[id], dll.)
+│   ├── kmi/                   # KMI (/kmi/dashboard, absen, izin, penilaian, santri, rekap, kategori, profil)
 │   ├── guru/                  # GURU (/guru/dashboard, input-penilaian, riwayat, santri/[id], profil)
 │   ├── ortu/                  # ORTU (/ortu/dashboard, pelanggaran, tahfidz, perizinan, masukan, akun)
 │   ├── satpam/                # SATPAM (/satpam — scan QR gerbang keluar/kembali)
@@ -40,6 +41,7 @@ mizan.apps/
 - **`SUPER_ADMIN`** (`admin` / `password123`) → `/admin/dashboard` (juga bisa akses `/bk/nilai-materi`, `/bk/keaktifan*`, `/guru/santri/[id]`).
 - **`PENGASUHAN`** (`doli` Putra / `sindih` Putri, `RDS123`) → `/bk/dashboard` (isolasi gender ketat).
 - **`GURU`** (`agung` Putra / `annurul` Putri, `RDS123`) → `/guru/dashboard` (isolasi gender ketat; `/guru/absen` redirect `/bk/absen`).
+- **`KMI`** (`kmi_putra` Putra / `kmi_putri` Putri, `RDS123`) → `/kmi/dashboard` (isolasi gender ketat; `SUPER_ADMIN` terpantau di `/admin/kmi-kategori`).
 - **`SATPAM`** (`satpam` / `password123`) → `/satpam`.
 - **`ORTU`** (`ortu` atau No. Stambuk/NIS santri, `RDS1234` / `password123`) → `/ortu/dashboard`.
 

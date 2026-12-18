@@ -492,3 +492,19 @@ func TestUpdatePenilaianValidation(t *testing.T) {
 		})
 	}
 }
+func TestPenilaianNullSafeFieldsAndHolidayGuard(t *testing.T) {
+	var p models.PenilaianRecord
+	p.ID = "pen-test-1"
+	p.SantriID = "s-1"
+	p.Type = "SAYYIAH"
+	if p.ProofFileName != nil || p.ProofFileSize != nil || p.SanggahanReason != nil {
+		t.Fatal("expected optional pointer fields on PenilaianRecord to default to nil safely")
+	}
+
+	holidays := []models.KmiHolidayRecord{
+		{ID: "h-libur", Date: "2026-12-05", Keterangan: "Libur Pondok", Scope: "Semua"},
+	}
+	if got := ExpectedKmiJpForDate("2026-12-05", "Putra", holidays); got != 0 {
+		t.Fatalf("expected 0 JP on holiday, got %d", got)
+	}
+}

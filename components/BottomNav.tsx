@@ -38,6 +38,14 @@ export function BottomNav() {
       { label: "History", href: "/bk/history", icon: <Clock className="w-4 h-4" /> },
       { label: "Profil", href: "/bk/profil", icon: <User className="w-4 h-4" /> }
     ];
+  } else if (activeRole === "KMI") {
+    navItems = [
+      { label: "Beranda", href: "/kmi/dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: "Absen", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" /> },
+      { label: "Izin", href: "/kmi/izin", icon: <Clock className="w-4 h-4" /> },
+      { label: "Nilai", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" /> },
+      { label: "Santri", href: "/kmi/santri", icon: <Users className="w-4 h-4" /> }
+    ];
   } else if (activeRole === "SATPAM") {
     navItems = [
       { label: "Pos Gerbang", href: "/satpam", icon: <ShieldCheck className="w-4 h-4" /> }
@@ -64,6 +72,7 @@ export function BottomNav() {
             (item.href !== "/admin/dashboard" &&
               item.href !== "/guru/dashboard" &&
               item.href !== "/bk/dashboard" &&
+              item.href !== "/kmi/dashboard" &&
               pathname.startsWith(item.href));
 
           return (

@@ -153,6 +153,12 @@ export function Sidebar() {
       { label: "Nilai Materi Rapor", href: "/bk/nilai-materi", icon: <BookMarked className="w-4 h-4" />, description: "Ibadah, Bahasa, Pidato, Pramuka" },
       { label: "Kelola Pengguna", href: "/admin/users", icon: <User className="w-4 h-4" />, description: "Akun pembina & admin" },
       { label: "Master Kategori", href: "/admin/kategori-pelanggaran", icon: <Sliders className="w-4 h-4" />, description: "Hasanah & Sayyi'ah" },
+      { label: "Dashboard KMI", href: "/kmi/dashboard", icon: <GraduationCap className="w-4 h-4" />, description: "Pantau akademik & JP KMI" },
+      { label: "Absen Sekolah KMI", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Absensi JP KMI Putra/Putri" },
+      { label: "Izin Sekolah KMI", href: "/kmi/izin", icon: <Ticket className="w-4 h-4" />, description: "Approval izin & info pondok" },
+      { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KMI" },
+      { label: "Rekap & Ekspor KMI", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Rekap JP & unduh Excel/PDF" },
+      { label: "Kategori KMI", href: "/admin/kmi-kategori", icon: <Sliders className="w-4 h-4" />, description: "Master kategori & libur KMI" },
       { label: "Pengaturan Nilai", href: "/admin/pengaturan-nilai", icon: <Settings className="w-4 h-4" />, description: "Konfigurasi bobot" },
       { label: "Pusat Notifikasi", href: "/admin/notifikasi", icon: <Bell className="w-4 h-4" />, description: "Kelola peringatan & info" },
       { label: "Feedback & Bug", href: "/admin/feedback", icon: <MessageSquarePlus className="w-4 h-4" />, description: "Masukan & analisis bug" },
@@ -175,6 +181,17 @@ export function Sidebar() {
       { label: "Riwayat & Log", href: "/bk/history", icon: <Clock className="w-4 h-4" />, description: "Catatan sikap & presensi" },
       { label: "Profil Pengasuhan", href: "/bk/profil", icon: <User className="w-4 h-4" />, description: "Data akun BK" }
     ];
+  } else if (activeRole === "KMI") {
+    navItems = [
+      { label: "Beranda KMI", href: "/kmi/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Ringkasan skor & hadir JP" },
+      { label: "Absen Sekolah JP", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Per sesi JP & matriks" },
+      { label: "Izin Sekolah KMI", href: "/kmi/izin", icon: <Ticket className="w-4 h-4" />, description: "Approval izin KMI mandiri" },
+      { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KMI" },
+      { label: "Data Santri KMI", href: "/kmi/santri", icon: <Users className="w-4 h-4" />, description: "Skor KMI & syarat ujian" },
+      { label: "Rekap & Ekspor", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Laporan JP, Excel & PDF" },
+      { label: "Kategori & Libur", href: "/kmi/kategori", icon: <Sliders className="w-4 h-4" />, description: "Indikator & kalender KMI" },
+      { label: "Profil KMI", href: "/kmi/profil", icon: <User className="w-4 h-4" />, description: "Akun bagian kurikulum" }
+    ];
   } else if (activeRole === "SATPAM") {
     navItems = [
       { label: "Pos Jaga Gerbang", href: "/satpam", icon: <ShieldCheck className="w-4 h-4" />, description: "Scan QR Izin Santri" }
@@ -196,6 +213,8 @@ export function Sidebar() {
       ? "Administrator Pondok"
       : activeRole === "PENGASUHAN"
       ? "Pengasuhan Pondok (BK)"
+      : activeRole === "KMI"
+      ? "Bagian Kurikulum KMI"
       : activeRole === "SATPAM"
       ? "Petugas Keamanan Gerbang"
       : "Asatidzah / Pembina";
@@ -205,13 +224,18 @@ export function Sidebar() {
       ? "Super Admin"
       : activeRole === "PENGASUHAN"
       ? "Pengasuhan BK"
+      : activeRole === "KMI"
+      ? "Kurikulum KMI"
       : activeRole === "SATPAM"
       ? "Petugas Gerbang"
       : "Wali / Pembina";
 
   const isNavItemActive = (href: string) => {
     const isDashboard =
-      href === "/admin/dashboard" || href === "/guru/dashboard" || href === "/bk/dashboard";
+      href === "/admin/dashboard" ||
+      href === "/guru/dashboard" ||
+      href === "/bk/dashboard" ||
+      href === "/kmi/dashboard";
     if (isDashboard) {
       return pathname === href;
     }

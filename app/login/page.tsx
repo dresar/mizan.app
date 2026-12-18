@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { QUICK_ACCOUNTS, QuickAccount } from "@/lib/quick-accounts";
+import { ThemeToggleButton } from "@/components/ThemeToggleButton";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,7 +35,7 @@ export default function LoginPage() {
   const [selectedDevUser, setSelectedDevUser] = useState("");
   const [showAppModal, setShowAppModal] = useState(false);
   const [appTab, setAppTab] = useState<"android" | "ios">("android");
-  const [devCategory, setDevCategory] = useState<"Semua" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri" | "Admin">("Semua");
+  const [devCategory, setDevCategory] = useState<"Semua" | "KMI" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri" | "Admin">("Semua");
   const [quickSearch, setQuickSearch] = useState("");
 
   const appLogo = settings?.appLogoUrl || "/logo.png";
@@ -42,6 +43,7 @@ export default function LoginPage() {
   const counts = useMemo(() => {
     const res: Record<string, number> = {
       "Semua": QUICK_ACCOUNTS.length,
+      "KMI": 0,
       "BK Putra": 0,
       "BK Putri": 0,
       "Guru Putra": 0,
@@ -87,6 +89,8 @@ export default function LoginPage() {
           router.push("/admin/dashboard");
         } else if (data.user.role === "PENGASUHAN") {
           router.push("/bk/dashboard");
+        } else if (data.user.role === "KMI") {
+          router.push("/kmi/dashboard");
         } else if (data.user.role === "SATPAM") {
           router.push("/satpam");
         } else if (data.user.role === "ORTU") {
@@ -137,6 +141,8 @@ export default function LoginPage() {
           router.push("/admin/dashboard");
         } else if (data.user.role === "PENGASUHAN") {
           router.push("/bk/dashboard");
+        } else if (data.user.role === "KMI") {
+          router.push("/kmi/dashboard");
         } else if (data.user.role === "SATPAM") {
           router.push("/satpam");
         } else if (data.user.role === "ORTU") {
@@ -168,6 +174,9 @@ export default function LoginPage() {
       <div className="absolute -bottom-32 left-1/4 w-96 h-96 rounded-full bg-[#065F46]/10 blur-3xl pointer-events-none animate-blob" />
 
       <div className="w-full max-w-lg space-y-4 relative z-10">
+        <div className="flex justify-end">
+          <ThemeToggleButton showLabel />
+        </div>
         <div className="text-center space-y-2">
           <div className="relative inline-block mx-auto mb-1">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl mizan-card bg-gradient-to-b from-[#1B4D3E] to-[#12362B] p-2 flex items-center justify-center mx-auto shadow-xl border border-[#C5A059]/40 animate-glow">
@@ -294,13 +303,13 @@ export default function LoginPage() {
           <div className="pt-2">
             <div className="relative flex items-center justify-center">
               <div className="border-t border-[#E2E8F0] w-full" />
-              <span className="bg-white px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] shrink-0">
+              <span className="bg-white dark:bg-[#111a2e] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] shrink-0">
                 Pilih Akun Cepat
               </span>
             </div>
 
             <div className="flex items-center justify-start gap-1 mt-2.5 overflow-x-auto pb-1 no-scrollbar">
-              {(["Semua", "BK Putra", "BK Putri", "Guru Putra", "Guru Putri", "Admin"] as const).map((cat) => (
+              {(["Semua", "KMI", "BK Putra", "BK Putri", "Guru Putra", "Guru Putri", "Admin"] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"

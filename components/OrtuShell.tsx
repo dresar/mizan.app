@@ -22,6 +22,7 @@ import {
 import { useMizan } from "@/lib/mizan-context";
 import { Santri } from "@/lib/mock-data";
 import { Avatar } from "@/components/ui/Avatar";
+import { ThemeToggleButton } from "@/components/ThemeToggleButton";
 
 interface OrtuShellProps {
   children: React.ReactNode;
@@ -178,16 +179,19 @@ export function OrtuShell({
     return (
       <div className="min-h-screen bg-transparent relative z-10 flex flex-col justify-between py-6 px-3 sm:px-6">
         <div className="max-w-xl mx-auto w-full space-y-4">
+          <div className="flex justify-end">
+            <ThemeToggleButton showLabel />
+          </div>
           <div className="text-center space-y-2">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#1B4D3E] p-2 shadow-md border border-[#C5A059]/40 mx-auto">
               <Image src={appLogo} alt="Mizan" width={40} height={40} className="object-contain" unoptimized />
             </div>
-            <h1 className="text-lg sm:text-xl font-serif font-black text-[#172033]">
+            <h1 className="text-lg sm:text-xl font-serif font-black text-[#172033] dark:text-slate-100">
               MIZAN
             </h1>
           </div>
 
-          <div className="bg-white rounded-3xl p-4 sm:p-6 shadow-xl border border-[#E2EBF4] space-y-4">
+          <div className="bg-white dark:bg-[#111a2e] rounded-3xl p-4 sm:p-6 shadow-xl border border-[#E2EBF4] dark:border-slate-800 space-y-4">
             {!showForgotForm ? (
               <form onSubmit={handleOrtuLogin} className="space-y-3 pb-4 border-b border-[#E2EBF4]">
                 <div className="flex items-center justify-between">
@@ -355,14 +359,14 @@ export function OrtuShell({
   }
 
   return (
-    <div className="min-h-screen bg-transparent relative z-10 flex flex-col">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E2EBF4] px-3 sm:px-6 h-13 flex items-center justify-between gap-2 shadow-2xs">
+    <div className="min-h-screen bg-transparent relative z-10 flex flex-col text-[#172033] dark:text-slate-100 transition-colors duration-200">
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-md border-b border-[#E2EBF4] dark:border-slate-800 px-3 sm:px-6 h-14 flex items-center justify-between gap-2 shadow-2xs transition-colors duration-200">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link href="/ortu/dashboard" className="flex items-center gap-2 shrink-0">
             <div className="w-8 h-8 rounded-xl bg-[#1B4D3E] p-1 flex items-center justify-center shadow-xs">
               <Image src={appLogo} alt="Mizan" width={24} height={24} className="object-contain" unoptimized />
             </div>
-            <span className="font-serif font-black text-sm text-[#172033] tracking-tight">
+            <span className="font-serif font-black text-sm text-[#172033] dark:text-slate-100 tracking-tight">
               MIZAN
             </span>
           </Link>
@@ -378,7 +382,7 @@ export function OrtuShell({
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                     isActive
                       ? "bg-[#1B4D3E] text-white shadow-2xs"
-                      : "text-[#64748B] hover:text-[#172033] hover:bg-[#FAF7EE]"
+                      : "text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-slate-100 hover:bg-[#FAF7EE] dark:hover:bg-slate-800"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -390,11 +394,12 @@ export function OrtuShell({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <ThemeToggleButton />
           <button
             type="button"
             onClick={handleManualRefresh}
             disabled={isRefreshing}
-            className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-[#E2EBF4] bg-white text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-colors flex items-center gap-1 cursor-pointer"
+            className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-[#E2EBF4] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#172033] dark:text-slate-100 text-xs font-bold hover:bg-[#FAF7EE] dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
             aria-label="Segarkan"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#A8833E] ${isRefreshing ? "animate-spin" : ""}`} />
@@ -402,9 +407,9 @@ export function OrtuShell({
           <button
             type="button"
             onClick={onClearSelection}
-            className="px-2.5 py-1.5 rounded-xl border border-[#E2EBF4] bg-white text-[#172033] text-xs font-bold hover:bg-[#FAF7EE] transition-colors flex items-center gap-1 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl border border-[#E2EBF4] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#172033] dark:text-slate-100 text-xs font-bold hover:bg-[#FAF7EE] dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
           >
-            <User className="w-3.5 h-3.5 text-[#1B4D3E]" />
+            <User className="w-3.5 h-3.5 text-[#1B4D3E] dark:text-emerald-400" />
             <span className="hidden sm:inline">Ganti</span>
           </button>
           <button
@@ -424,7 +429,7 @@ export function OrtuShell({
       </main>
 
       <nav
-        className="md:hidden fixed bottom-2 inset-x-2.5 bg-white/95 backdrop-blur-md rounded-full z-40 shadow-xl px-1.5 py-1.5 border border-[#E2EBF4]"
+        className="md:hidden fixed bottom-2 inset-x-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-full z-40 shadow-xl px-1.5 py-1.5 border border-[#E2EBF4] dark:border-slate-800 transition-colors duration-200"
         aria-label="Menu Bawah Orang Tua"
       >
         <div className="flex items-center justify-around gap-0.5">
@@ -437,8 +442,8 @@ export function OrtuShell({
                 href={item.href}
                 className={`flex-1 flex flex-col items-center justify-center min-h-[42px] py-1 px-0.5 rounded-full transition-all text-center ${
                   isActive
-                    ? "text-[#1B4D3E] font-black bg-[#ECFDF5]"
-                    : "text-[#64748B] hover:text-[#172033] font-medium"
+                    ? "text-[#1B4D3E] dark:text-emerald-400 font-black bg-[#ECFDF5] dark:bg-emerald-950/60"
+                    : "text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-slate-100 font-medium"
                 }`}
               >
                 <Icon className="w-4 h-4" />

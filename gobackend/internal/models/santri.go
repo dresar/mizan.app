@@ -26,6 +26,13 @@ type Santri struct {
 	IzinLockedUntil     string  `json:"izinLockedUntil,omitempty"`
 	IzinLockReason      string  `json:"izinLockReason,omitempty"`
 	IzinLockedBy        string  `json:"izinLockedBy,omitempty"`
+	KmiScore            float64 `json:"kmiScore"`
+	KmiStatus           string  `json:"kmiStatus"`
+	KmiHadirJp          int     `json:"kmiHadirJp"`
+	KmiIzinJp           int     `json:"kmiIzinJp"`
+	KmiSakitJp          int     `json:"kmiSakitJp"`
+	KmiAlpaJp           int     `json:"kmiAlpaJp"`
+	KmiWajibJp          int     `json:"kmiWajibJp"`
 }
 
 type ClassInfo struct {

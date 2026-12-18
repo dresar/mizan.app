@@ -21,6 +21,10 @@ export function useOrtuSantri() {
     keaktifanList,
     nilaiMateriList,
     feedbackList,
+    kmiAbsensiList,
+    kmiIzinList,
+    kmiPenilaianList,
+    kmiHolidays,
     showToast
   } = useMizan();
 
@@ -74,7 +78,11 @@ export function useOrtuSantri() {
   const studentPenilaian = useMemo(() => {
     if (!selectedSantri) return [];
     return penilaianList
-      .filter((p) => p.santriId === selectedSantri.id)
+      .filter(
+        (p) =>
+          p.santriId === selectedSantri.id ||
+          (Boolean(selectedSantri.nis) && p.santriId === selectedSantri.nis)
+      )
       .sort((a, b) => {
         const da = a.rawCreatedAt ? new Date(a.rawCreatedAt).getTime() : 0;
         const db = b.rawCreatedAt ? new Date(b.rawCreatedAt).getTime() : 0;
@@ -83,11 +91,17 @@ export function useOrtuSantri() {
   }, [selectedSantri, penilaianList]);
 
   const hasanahRecords = useMemo(
-    () => studentPenilaian.filter((p) => p.type === "HASANAH" && p.dueProcessStatus !== "DIBATALKAN"),
+    () =>
+      studentPenilaian.filter(
+        (p) => (p.type || "").toUpperCase() === "HASANAH" && p.dueProcessStatus !== "DIBATALKAN"
+      ),
     [studentPenilaian]
   );
   const sayyiahRecords = useMemo(
-    () => studentPenilaian.filter((p) => p.type === "SAYYIAH" && p.dueProcessStatus !== "DIBATALKAN"),
+    () =>
+      studentPenilaian.filter(
+        (p) => (p.type || "").toUpperCase() === "SAYYIAH" && p.dueProcessStatus !== "DIBATALKAN"
+      ),
     [studentPenilaian]
   );
   const latestSayyiah = useMemo(() => (sayyiahRecords.length > 0 ? sayyiahRecords[0] : null), [sayyiahRecords]);
@@ -136,6 +150,21 @@ export function useOrtuSantri() {
   const childNilaiMateri = useMemo(
     () => (selectedSantri ? nilaiMateriList.filter((n) => n.santriId === selectedSantri.id) : []),
     [selectedSantri, nilaiMateriList]
+  );
+
+  const childKmiAbsensi = useMemo(
+    () => (selectedSantri ? kmiAbsensiList.filter((a) => a.santriId === selectedSantri.id) : []),
+    [selectedSantri, kmiAbsensiList]
+  );
+
+  const childKmiIzin = useMemo(
+    () => (selectedSantri ? kmiIzinList.filter((z) => z.santriId === selectedSantri.id) : []),
+    [selectedSantri, kmiIzinList]
+  );
+
+  const childKmiPenilaian = useMemo(
+    () => (selectedSantri ? kmiPenilaianList.filter((p) => p.santriId === selectedSantri.id) : []),
+    [selectedSantri, kmiPenilaianList]
   );
 
   const childFeedbacks = useMemo(() => {
@@ -189,6 +218,10 @@ export function useOrtuSantri() {
     childCatatanMusyrif,
     childKeaktifan,
     childNilaiMateri,
+    childKmiAbsensi,
+    childKmiIzin,
+    childKmiPenilaian,
+    kmiHolidays,
     childFeedbacks,
     disciplineStatus,
     waContactUrl

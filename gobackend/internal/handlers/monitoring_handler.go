@@ -81,13 +81,18 @@ func GetTahfidz(c *fiber.Ctx) error {
 		args = append(args, santriID)
 		sql += fmt.Sprintf(" AND santri_id = $%d", len(args))
 	}
-	if gender != "" && gender != "ALL" {
+
+	roleVal := c.Locals("role")
+	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	} else if gender != "" && gender != "ALL" {
 		args = append(args, gender)
 		sql += fmt.Sprintf(" AND gender = $%d", len(args))
 	}
 
-	roleVal := c.Locals("role")
-	role, _ := roleVal.(models.Role)
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
@@ -318,13 +323,18 @@ func GetKesehatan(c *fiber.Ctx) error {
 		args = append(args, santriID)
 		sql += fmt.Sprintf(" AND santri_id = $%d", len(args))
 	}
-	if gender != "" && gender != "ALL" {
+
+	roleVal := c.Locals("role")
+	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	} else if gender != "" && gender != "ALL" {
 		args = append(args, gender)
 		sql += fmt.Sprintf(" AND gender = $%d", len(args))
 	}
 
-	roleVal := c.Locals("role")
-	role, _ := roleVal.(models.Role)
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
@@ -564,6 +574,11 @@ func GetPerizinan(c *fiber.Ctx) error {
 
 	roleVal := c.Locals("role")
 	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	}
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
@@ -924,6 +939,11 @@ func GetSambangan(c *fiber.Ctx) error {
 
 	roleVal := c.Locals("role")
 	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	}
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
@@ -1220,6 +1240,11 @@ func GetCatatanMusyrif(c *fiber.Ctx) error {
 
 	roleVal := c.Locals("role")
 	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	}
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)
@@ -1516,13 +1541,18 @@ func GetKeaktifan(c *fiber.Ctx) error {
 		args = append(args, santriID)
 		sql += fmt.Sprintf(" AND santri_id = $%d", len(args))
 	}
-	if gender != "" && gender != "ALL" {
+
+	roleVal := c.Locals("role")
+	role, _ := roleVal.(models.Role)
+	if role == models.RoleKMI {
+		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		args = append(args, actorGender)
+		sql += fmt.Sprintf(" AND gender = $%d", len(args))
+	} else if gender != "" && gender != "ALL" {
 		args = append(args, gender)
 		sql += fmt.Sprintf(" AND gender = $%d", len(args))
 	}
 
-	roleVal := c.Locals("role")
-	role, _ := roleVal.(models.Role)
 	if role == models.RoleOrtu {
 		userIDVal := c.Locals("user_id")
 		userID, _ := userIDVal.(string)

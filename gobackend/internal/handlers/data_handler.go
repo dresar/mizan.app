@@ -79,7 +79,10 @@ func GetData(c *fiber.Ctx) error {
 				COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 				COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 				COALESCE(current_health_status, 'Sehat'),
-				COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
+				COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, ''),
+				COALESCE(kmi_score, 70.000), COALESCE(kmi_status, 'Aman'),
+				COALESCE(kmi_hadir_jp, 0), COALESCE(kmi_izin_jp, 0), COALESCE(kmi_sakit_jp, 0),
+				COALESCE(kmi_alpa_jp, 0), COALESCE(kmi_wajib_jp, 0)
 			FROM santri 
 			WHERE id = $1 OR LOWER(nis) = LOWER($2)
 			ORDER BY name ASC
@@ -100,6 +103,8 @@ func GetData(c *fiber.Ctx) error {
 				&s.RiwayatAlergi, &s.RiwayatPenyakit,
 				&s.CurrentHealthStatus,
 				&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
+				&s.KmiScore, &s.KmiStatus, &s.KmiHadirJp, &s.KmiIzinJp,
+				&s.KmiSakitJp, &s.KmiAlpaJp, &s.KmiWajibJp,
 			); err == nil {
 				santriList = append(santriList, s)
 			}
@@ -139,12 +144,12 @@ func GetData(c *fiber.Ctx) error {
 			}
 		}
 
-		penRows, _ := pool.Query(ctx, `
+		penRows, penErr := pool.Query(ctx, `
 			SELECT 
-				id, santri_id, santri_name, santri_class, guru_id,
-				guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
-				tingkat, score, notes, proof_file_name, proof_file_size,
-				to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
+				id, santri_id, COALESCE(santri_name, ''), COALESCE(santri_class, ''), COALESCE(guru_id, ''),
+				COALESCE(guru_name, ''), COALESCE(type, ''), COALESCE(category, ''), COALESCE(unsur_name, ''), COALESCE(indicator_text, ''),
+				COALESCE(tingkat, 'Sedang'), COALESCE(score, 0), COALESCE(notes, ''), proof_file_name, proof_file_size,
+				COALESCE(to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), ''), COALESCE(date_key, ''),
 				COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
 				COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
 				sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
@@ -154,7 +159,9 @@ func GetData(c *fiber.Ctx) error {
 			ORDER BY created_at DESC LIMIT $3
 		`, santriID, username, penLimit)
 		penList := make([]models.PenilaianRecord, 0)
-		if penRows != nil {
+		if penErr != nil {
+			fmt.Println("GetData ORTU penilaian query error:", penErr)
+		} else if penRows != nil {
 			defer penRows.Close()
 			for penRows.Next() {
 				var p models.PenilaianRecord
@@ -196,7 +203,8 @@ func GetData(c *fiber.Ctx) error {
 		})
 	}
 
-	santriRows, err := pool.Query(ctx, `
+	actorGender := ResolveKmiActorGender(ctx, pool, c)
+	santriSQL := `
 		SELECT 
 			id, nis, name, gender, class, asrama, kamar, 
 			base_score, current_score, status, avatar, COALESCE(avatar_url, ''),
@@ -205,9 +213,19 @@ func GetData(c *fiber.Ctx) error {
 			COALESCE(musyrif_id, ''), COALESCE(musyrif_name, ''), COALESCE(musyrif_phone, ''),
 			COALESCE(riwayat_alergi, ''), COALESCE(riwayat_penyakit, ''),
 			COALESCE(current_health_status, 'Sehat'),
-			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, '')
-		FROM santri ORDER BY name ASC
-	`)
+			COALESCE(izin_locked_until, ''), COALESCE(izin_lock_reason, ''), COALESCE(izin_locked_by, ''),
+			COALESCE(kmi_score, 70.000), COALESCE(kmi_status, 'Aman'),
+			COALESCE(kmi_hadir_jp, 0), COALESCE(kmi_izin_jp, 0), COALESCE(kmi_sakit_jp, 0),
+			COALESCE(kmi_alpa_jp, 0), COALESCE(kmi_wajib_jp, 0)
+		FROM santri`
+	var santriArgs []interface{}
+	if actorGender != "" {
+		santriSQL += " WHERE gender = $1"
+		santriArgs = append(santriArgs, actorGender)
+	}
+	santriSQL += " ORDER BY name ASC"
+
+	santriRows, err := pool.Query(ctx, santriSQL, santriArgs...)
 	if err != nil {
 		return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 	}
@@ -224,6 +242,8 @@ func GetData(c *fiber.Ctx) error {
 			&s.RiwayatAlergi, &s.RiwayatPenyakit,
 			&s.CurrentHealthStatus,
 			&s.IzinLockedUntil, &s.IzinLockReason, &s.IzinLockedBy,
+			&s.KmiScore, &s.KmiStatus, &s.KmiHadirJp, &s.KmiIzinJp,
+			&s.KmiSakitJp, &s.KmiAlpaJp, &s.KmiWajibJp,
 		); err == nil {
 			santriList = append(santriList, s)
 		}
@@ -252,7 +272,7 @@ func GetData(c *fiber.Ctx) error {
 		}
 	}
 
-	classRows, _ := pool.Query(ctx, `
+	classSQL := `
 		SELECT 
 			c.id, c.name, COALESCE(c.gender, 'Putra'),
 			COALESCE(c.wali_kelas, ''), COALESCE(c.guru_id, ''),
@@ -260,10 +280,17 @@ func GetData(c *fiber.Ctx) error {
 			COALESCE(c.asisten_wali, '[]'::jsonb),
 			COUNT(s.id)::int, COALESCE(ROUND(AVG(s.current_score), 3), 70.000)
 		FROM classes c
-		LEFT JOIN santri s ON UPPER(s.class) = UPPER(c.name)
+		LEFT JOIN santri s ON UPPER(s.class) = UPPER(c.name)`
+	var classArgs []interface{}
+	if actorGender != "" {
+		classSQL += " WHERE COALESCE(c.gender, 'Putra') = $1"
+		classArgs = append(classArgs, actorGender)
+	}
+	classSQL += `
 		GROUP BY c.id, c.name, c.gender, c.wali_kelas, c.guru_id, c.pendamping_wali, c.pendamping_id, c.asisten_wali
 		ORDER BY c.name ASC
-	`)
+	`
+	classRows, _ := pool.Query(ctx, classSQL, classArgs...)
 	classList := make([]models.ClassInfo, 0)
 	if classRows != nil {
 		defer classRows.Close()
@@ -356,12 +383,12 @@ func GetData(c *fiber.Ctx) error {
 		}
 	}
 
-	penRows, _ := pool.Query(ctx, `
+	penRows, penErr := pool.Query(ctx, `
 		SELECT 
-			id, santri_id, santri_name, santri_class, guru_id,
-			guru_name, type, COALESCE(category, ''), unsur_name, indicator_text,
-			tingkat, score, notes, proof_file_name, proof_file_size,
-			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), date_key,
+			id, santri_id, COALESCE(santri_name, ''), COALESCE(santri_class, ''), COALESCE(guru_id, ''),
+			COALESCE(guru_name, ''), COALESCE(type, ''), COALESCE(category, ''), COALESCE(unsur_name, ''), COALESCE(indicator_text, ''),
+			COALESCE(tingkat, 'Sedang'), COALESCE(score, 0), COALESCE(notes, ''), proof_file_name, proof_file_size,
+			COALESCE(to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'), ''), COALESCE(date_key, ''),
 			COALESCE(proof_url, ''), COALESCE(incident_date, ''), COALESCE(incident_time, ''),
 			COALESCE(location, ''), COALESCE(witness_name, ''), COALESCE(due_process_status, 'DISAHKAN'),
 			sanggahan_reason, to_char(sanggahan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS'),
@@ -369,7 +396,9 @@ func GetData(c *fiber.Ctx) error {
 		FROM penilaian ORDER BY created_at DESC LIMIT $1
 	`, penLimit)
 	penList := make([]models.PenilaianRecord, 0)
-	if penRows != nil {
+	if penErr != nil {
+		fmt.Println("GetData penilaian query error:", penErr)
+	} else if penRows != nil {
 		defer penRows.Close()
 		for penRows.Next() {
 			var p models.PenilaianRecord

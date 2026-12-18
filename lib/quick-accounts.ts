@@ -5,12 +5,30 @@ export interface QuickAccount {
   name: string;
   role: Role;
   gender: "Putra" | "Putri";
-  category: "Admin" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri";
+  category: "Admin" | "KMI" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri";
   password?: string;
   roleTitle?: string;
 }
 
 export const QUICK_ACCOUNTS: QuickAccount[] = [
+  {
+    "username": "kmi_putra",
+    "name": "Ust. Bagian KMI Putra",
+    "role": "KMI",
+    "gender": "Putra",
+    "category": "KMI",
+    "password": "RDS123",
+    "roleTitle": "Bagian Kurikulum KMI Putra"
+  },
+  {
+    "username": "kmi_putri",
+    "name": "Usth. Bagian KMI Putri",
+    "role": "KMI",
+    "gender": "Putri",
+    "category": "KMI",
+    "password": "RDS123",
+    "roleTitle": "Bagian Kurikulum KMI Putri"
+  },
   {
     "username": "admin",
     "name": "Ust. H. Ahmad Syukri, Lc.",

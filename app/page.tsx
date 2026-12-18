@@ -15,6 +15,8 @@ export default function HomePage() {
         router.replace("/admin/dashboard");
       } else if (currentUser.role === "PENGASUHAN") {
         router.replace("/bk/dashboard");
+      } else if (currentUser.role === "KMI") {
+        router.replace("/kmi/dashboard");
       } else if (currentUser.role === "SATPAM") {
         router.replace("/satpam");
       } else if (currentUser.role === "ORTU") {

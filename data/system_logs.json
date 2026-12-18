@@ -1,5 +1,1250 @@
 [
   {
+    "id": "log_1795884304071_137",
+    "timestamp": "2026-11-28T23:45:04+07:00",
+    "level": "INFO",
+    "category": "FEEDBACK",
+    "action": "POST /api/feedback",
+    "actor": {
+      "id": "user-kmi-putra",
+      "name": "kmi_putra",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/feedback (184ms)",
+    "details": {
+      "duration_ms": 184,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/monitori",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795884200894_136",
+    "timestamp": "2026-11-28T23:43:20+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "POST /api/kmi/holidays",
+    "actor": {
+      "id": "user-kmi-putra",
+      "name": "kmi_putra",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/kmi/holidays (1284ms)",
+    "details": {
+      "duration_ms": 1284,
+      "error": "",
+      "method": "GETT",
+      "path": "/sw.jsonitoring/c",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795884198608_135",
+    "timestamp": "2026-11-28T23:43:18+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (111ms)",
+    "details": {
+      "duration_ms": 111,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/monitoring",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.36.0"
+    }
+  },
+  {
+    "id": "log_1795884177461_137",
+    "timestamp": "2026-11-28T23:42:57+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "DELETE /api/kmi/holidays",
+    "actor": {
+      "id": "user-kmi-putra",
+      "name": "kmi_putra",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] DELETE /api/kmi/holidays (1157ms)",
+    "details": {
+      "duration_ms": 1157,
+      "error": "",
+      "method": "GETTTE",
+      "path": "/api/kmi/izindays",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883775303_136",
+    "timestamp": "2026-11-28T23:36:15+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (216ms)",
+    "details": {
+      "duration_ms": 216,
+      "error": "",
+      "method": "GETT",
+      "path": "/kmi/kategori/_",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883752082_135",
+    "timestamp": "2026-11-28T23:35:52+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETD",
+      "path": "/api/monitoring/",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883686830_134",
+    "timestamp": "2026-11-28T23:34:46+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETT",
+      "path": "/kmi/kategori/__",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883680092_133",
+    "timestamp": "2026-11-28T23:34:40+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (71ms)",
+    "details": {
+      "duration_ms": 71,
+      "error": "",
+      "method": "GETD",
+      "path": "/kmi/kategori/_",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883673826_132",
+    "timestamp": "2026-11-28T23:34:33+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETD",
+      "path": "/api/feedbackout",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883641521_131",
+    "timestamp": "2026-11-28T23:34:01+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/auth/logout",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883637287_130",
+    "timestamp": "2026-11-28T23:33:57+07:00",
+    "level": "INFO",
+    "category": "PENILAIAN",
+    "action": "POST /api/kmi/penilaian",
+    "actor": {
+      "id": "user-kmi-putra",
+      "name": "kmi_putra",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/kmi/penilaian (1236ms)",
+    "details": {
+      "duration_ms": 1236,
+      "error": "",
+      "method": "GETD",
+      "path": "/api/monitoring/pe",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1795883565108_131",
+    "timestamp": "2026-11-28T23:32:45+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "POST /api/kmi/holidays",
+    "actor": {
+      "id": "user-kmi-putra",
+      "name": "kmi_putra",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/kmi/holidays (561ms)",
+    "details": {
+      "duration_ms": 561,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/monitoring/p",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883131237_132",
+    "timestamp": "2026-11-28T23:25:31+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (523ms)",
+    "details": {
+      "duration_ms": 523,
+      "error": "",
+      "method": "GETD",
+      "path": "/api/datatoring",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795883094802_135",
+    "timestamp": "2026-11-28T23:24:54+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (199ms)",
+    "details": {
+      "duration_ms": 199,
+      "error": "",
+      "method": "GETD",
+      "path": "/kmi/dashboard.",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    }
+  },
+  {
+    "id": "log_1795882682290_134",
+    "timestamp": "2026-11-28T23:18:02+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795882679783_133",
+    "timestamp": "2026-11-28T23:17:59+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795882678001_132",
+    "timestamp": "2026-11-28T23:17:58+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (77ms)",
+    "details": {
+      "duration_ms": 77,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795882677873_131",
+    "timestamp": "2026-11-28T23:17:57+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (492ms)",
+    "details": {
+      "duration_ms": 492,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795882674188_130",
+    "timestamp": "2026-11-28T23:17:54+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795882563471_130",
+    "timestamp": "2026-11-28T23:16:03+07:00",
+    "level": "WARN",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] POST /api/auth/login (333ms)",
+    "details": {
+      "duration_ms": 333,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795882532727_129",
+    "timestamp": "2026-11-28T23:15:32+07:00",
+    "level": "WARN",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] POST /api/auth/login (653ms)",
+    "details": {
+      "duration_ms": 653,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/data/login",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882525521_128",
+    "timestamp": "2026-11-28T23:15:25+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETD",
+      "path": "/login.txtlogout",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882519987_127",
+    "timestamp": "2026-11-28T23:15:19+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/monitoring/",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882516488_126",
+    "timestamp": "2026-11-28T23:15:16+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (200ms)",
+    "details": {
+      "duration_ms": 200,
+      "error": "",
+      "method": "GETD",
+      "path": "/kmi/penilaian/",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882510044_125",
+    "timestamp": "2026-11-28T23:15:10+07:00",
+    "level": "WARN",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] POST /api/auth/login (114ms)",
+    "details": {
+      "duration_ms": 114,
+      "error": "",
+      "method": "GETT",
+      "path": "/api/monitoring",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882499634_124",
+    "timestamp": "2026-11-28T23:14:59+07:00",
+    "level": "WARN",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] POST /api/auth/login (324ms)",
+    "details": {
+      "duration_ms": 324,
+      "error": "",
+      "method": "GETT",
+      "path": "/admin/tahfidzc",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882474278_123",
+    "timestamp": "2026-11-28T23:14:34+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/logout",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/logout (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETD",
+      "path": "/admin/notifikas",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882471738_122",
+    "timestamp": "2026-11-28T23:14:31+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/kmi/holidays",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/kmi/holidays (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/admin/notifikasi",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882471707_121",
+    "timestamp": "2026-11-28T23:14:31+07:00",
+    "level": "WARN",
+    "category": "KATEGORI",
+    "action": "GET /api/kmi/categories",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/kmi/categories (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/admin/feedback/__n",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882471704_120",
+    "timestamp": "2026-11-28T23:14:31+07:00",
+    "level": "WARN",
+    "category": "PENILAIAN",
+    "action": "GET /api/kmi/penilaian",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/kmi/penilaian (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/admin/notifikasi/",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882471691_119",
+    "timestamp": "2026-11-28T23:14:31+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "GET /api/kmi/izin",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/kmi/izin (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/admin/feedba",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882471683_118",
+    "timestamp": "2026-11-28T23:14:31+07:00",
+    "level": "WARN",
+    "category": "PRESENSI",
+    "action": "GET /api/kmi/absensi",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] GET /api/kmi/absensi (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/admin/feedback/",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
+    }
+  },
+  {
+    "id": "log_1795882443879_117",
+    "timestamp": "2026-11-28T23:14:03+07:00",
+    "level": "WARN",
+    "category": "PRESENSI",
+    "action": "GET /api/kmi/absensi",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[401] GET /api/kmi/absensi (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GET",
+      "path": "/api/kmi/absensi",
+      "status": 401,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795882429204_116",
+    "timestamp": "2026-11-28T23:13:49+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795881532122_120",
+    "timestamp": "2026-11-28T22:58:52+07:00",
+    "level": "ERROR",
+    "category": "HTTP",
+    "action": "GET /api/data",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[500] GET /api/data (15000ms)",
+    "details": {
+      "duration_ms": 15000,
+      "error": "",
+      "method": "GET",
+      "path": "/api/moni",
+      "status": 500,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.36.0"
+    }
+  },
+  {
+    "id": "log_1795881512354_119",
+    "timestamp": "2026-11-28T22:58:32+07:00",
+    "level": "ERROR",
+    "category": "HTTP",
+    "action": "GET /api/data",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[500] GET /api/data (15000ms)",
+    "details": {
+      "duration_ms": 15000,
+      "error": "",
+      "method": "GET",
+      "path": "/api/data",
+      "status": 500,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.36.0"
+    }
+  },
+  {
+    "id": "log_1795880431072_119",
+    "timestamp": "2026-11-28T22:40:31+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "PATCH /api/monitoring/sambangan/approve",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[400] PATCH /api/monitoring/sambangan/approve (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "GETCH",
+      "path": "/api/monitoring/sambangan/approve",
+      "status": 400,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880431068_118",
+    "timestamp": "2026-11-28T22:40:31+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (124ms)",
+    "details": {
+      "duration_ms": 124,
+      "error": "",
+      "method": "GETC",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880430624_117",
+    "timestamp": "2026-11-28T22:40:30+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795880412771_116",
+    "timestamp": "2026-11-28T22:40:12+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "DELETE /api/monitoring/sambangan",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] DELETE /api/monitoring/sambangan (65ms)",
+    "details": {
+      "duration_ms": 65,
+      "error": "",
+      "method": "DELETE",
+      "path": "/api/monitoring/sambangan",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880412703_115",
+    "timestamp": "2026-11-28T22:40:12+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "PATCH /api/monitoring/sambangan/approve",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] PATCH /api/monitoring/sambangan/approve (118ms)",
+    "details": {
+      "duration_ms": 118,
+      "error": "",
+      "method": "DELET",
+      "path": "/api/monitoring/sambangan/approve",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880412580_114",
+    "timestamp": "2026-11-28T22:40:12+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "POST /api/monitoring/sambangan",
+    "actor": {
+      "id": "ortu-santri-221488",
+      "name": "221488",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/monitoring/sambangan (243ms)",
+    "details": {
+      "duration_ms": 243,
+      "error": "",
+      "method": "DELE",
+      "path": "/api/monitoring/sambangan",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880412316_113",
+    "timestamp": "2026-11-28T22:40:12+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "POST /api/monitoring/sambangan",
+    "actor": {
+      "id": "ortu-santri-221488",
+      "name": "221488",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[400] POST /api/monitoring/sambangan (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "DELE",
+      "path": "/api/monitoring/sambangan",
+      "status": 400,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880412180_112",
+    "timestamp": "2026-11-28T22:40:12+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (185ms)",
+    "details": {
+      "duration_ms": 185,
+      "error": "",
+      "method": "DELE",
+      "path": "/api/monitoring",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880410347_111",
+    "timestamp": "2026-11-28T22:40:10+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "DELETE /api/monitoring/sambangan",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] DELETE /api/monitoring/sambangan (116ms)",
+    "details": {
+      "duration_ms": 116,
+      "error": "",
+      "method": "DELETE",
+      "path": "/api/monitoring/sambangan",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880410096_110",
+    "timestamp": "2026-11-28T22:40:10+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (138ms)",
+    "details": {
+      "duration_ms": 138,
+      "error": "",
+      "method": "DELE",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880409491_109",
+    "timestamp": "2026-11-28T22:40:09+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795880362843_108",
+    "timestamp": "2026-11-28T22:39:22+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "PATCH /api/monitoring/sambangan/approve",
+    "actor": {
+      "id": "user-superadmin",
+      "name": "admin",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[404] PATCH /api/monitoring/sambangan/approve (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "PATCH",
+      "path": "/api/monitoring/sambangan/approve",
+      "status": 404,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880362838_107",
+    "timestamp": "2026-11-28T22:39:22+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "POST /api/monitoring/sambangan",
+    "actor": {
+      "id": "ortu-santri-221488",
+      "name": "221488",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/monitoring/sambangan (66ms)",
+    "details": {
+      "duration_ms": 66,
+      "error": "",
+      "method": "PATC",
+      "path": "/api/monitoring/sambangan",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880362763_106",
+    "timestamp": "2026-11-28T22:39:22+07:00",
+    "level": "INFO",
+    "category": "HTTP",
+    "action": "POST /api/monitoring/sambangan",
+    "actor": {
+      "id": "ortu-santri-221488",
+      "name": "221488",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/monitoring/sambangan (124ms)",
+    "details": {
+      "duration_ms": 124,
+      "error": "",
+      "method": "PATC",
+      "path": "/api/monitoring/sambangan",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880362505_105",
+    "timestamp": "2026-11-28T22:39:22+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (177ms)",
+    "details": {
+      "duration_ms": 177,
+      "error": "",
+      "method": "PATC",
+      "path": "/api/monitoring",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880359901_105",
+    "timestamp": "2026-11-28T22:39:19+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (178ms)",
+    "details": {
+      "duration_ms": 178,
+      "error": "",
+      "method": "PATC",
+      "path": "/api/monitoring",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795880283904_104",
+    "timestamp": "2026-11-28T22:38:03+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795879067644_113",
+    "timestamp": "2026-11-28T22:17:47+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "POST /api/monitoring/perizinan",
+    "actor": {
+      "id": "ortu-santri-221488",
+      "name": "221488",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[400] POST /api/monitoring/perizinan (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "POST",
+      "path": "/api/monitoring/kesehatan",
+      "status": 400,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795879067181_112",
+    "timestamp": "2026-11-28T22:17:47+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (209ms)",
+    "details": {
+      "duration_ms": 209,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795879065044_111",
+    "timestamp": "2026-11-28T22:17:45+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (230ms)",
+    "details": {
+      "duration_ms": 230,
+      "error": "",
+      "method": "POST",
+      "path": "/api/data/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795879033475_110",
+    "timestamp": "2026-11-28T22:17:13+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795879010636_109",
+    "timestamp": "2026-11-28T22:16:50+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
+    "id": "log_1795878969604_108",
+    "timestamp": "2026-11-28T22:16:09+07:00",
+    "level": "WARN",
+    "category": "HTTP",
+    "action": "POST /api/monitoring/perizinan",
+    "actor": {
+      "id": "ortu-santri-221488",
+      "name": "221488",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[400] POST /api/monitoring/perizinan (0ms)",
+    "details": {
+      "duration_ms": 0,
+      "error": "",
+      "method": "POST",
+      "path": "/api/monitoring/perizinan",
+      "status": 400,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795878969016_107",
+    "timestamp": "2026-11-28T22:16:09+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (240ms)",
+    "details": {
+      "duration_ms": 240,
+      "error": "",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795878966765_106",
+    "timestamp": "2026-11-28T22:16:06+07:00",
+    "level": "INFO",
+    "category": "AUTH",
+    "action": "POST /api/auth/login",
+    "actor": {
+      "name": "Guest",
+      "role": "PUBLIC",
+      "ip": "127.0.0.1"
+    },
+    "message": "[200] POST /api/auth/login (244ms)",
+    "details": {
+      "duration_ms": 244,
+      "error": "",
+      "method": "POST",
+      "path": "/api/data/login",
+      "status": 200,
+      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9818"
+    }
+  },
+  {
+    "id": "log_1795878877701_105",
+    "timestamp": "2026-11-28T22:14:37+07:00",
+    "level": "INFO",
+    "category": "SYSTEM",
+    "action": "SERVER_INIT",
+    "actor": {
+      "name": "Mizan Core Engine",
+      "role": "SYSTEM",
+      "ip": "127.0.0.1"
+    },
+    "message": "Backend engine Mizan Go siap melayani"
+  },
+  {
     "id": "log_1795878169198_107",
     "timestamp": "2026-11-28T22:02:49+07:00",
     "level": "INFO",
@@ -15,8 +1260,8 @@
     "details": {
       "duration_ms": 168,
       "error": "",
-      "method": "DELETE",
-      "path": "/api/monitoring/nilai-materi",
+      "method": "HEADTE",
+      "path": "/api/categoriesonslai-materi",
       "status": 200,
       "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.36.0"
     }
@@ -37,10 +1282,10 @@
     "details": {
       "duration_ms": 373,
       "error": "",
-      "method": "GETT",
+      "method": "GETD",
       "path": "/api/monitoring/tahfidzateri/batch",
       "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.36.0"
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.3637.36 Antigravity/2.36.0"
     }
   },
   {
@@ -59,7 +1304,7 @@
     "details": {
       "duration_ms": 140,
       "error": "",
-      "method": "DEL",
+      "method": "HEA",
       "path": "/api/monitoring/tahfidzateri/config",
       "status": 200,
       "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.36.0"
@@ -1499,629 +2744,5 @@
       "status": 200,
       "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.35.2"
     }
-  },
-  {
-    "id": "log_1795798038548_76",
-    "timestamp": "2026-11-27T23:47:18+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795797632198_75",
-    "timestamp": "2026-11-27T23:40:32+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "PUT /api/settings",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] PUT /api/settings (185ms)",
-    "details": {
-      "duration_ms": 185,
-      "error": "",
-      "method": "PUT",
-      "path": "/api/settings",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795797627065_74",
-    "timestamp": "2026-11-27T23:40:27+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "POST /api/upload-avatar",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/upload-avatar (168ms)",
-    "details": {
-      "duration_ms": 168,
-      "error": "",
-      "method": "PUTT",
-      "path": "/api/upload-avatar",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795797390253_73",
-    "timestamp": "2026-11-27T23:36:30+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "POST /api/upload-avatar",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/upload-avatar (201ms)",
-    "details": {
-      "duration_ms": 201,
-      "error": "",
-      "method": "GETT",
-      "path": "/api/datatoring/ca",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796976172_72",
-    "timestamp": "2026-11-27T23:29:36+07:00",
-    "level": "INFO",
-    "category": "KELAS",
-    "action": "PUT /api/classes",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] PUT /api/classes (209ms)",
-    "details": {
-      "duration_ms": 209,
-      "error": "",
-      "method": "GET",
-      "path": "/api/datases",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796975126_71",
-    "timestamp": "2026-11-27T23:29:35+07:00",
-    "level": "INFO",
-    "category": "KELAS",
-    "action": "PUT /api/classes",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] PUT /api/classes (177ms)",
-    "details": {
-      "duration_ms": 177,
-      "error": "",
-      "method": "GET",
-      "path": "/api/datases",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796718047_70",
-    "timestamp": "2026-11-27T23:25:18+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (225ms)",
-    "details": {
-      "duration_ms": 225,
-      "error": "",
-      "method": "GETD",
-      "path": "/api/monitoring",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796707385_69",
-    "timestamp": "2026-11-27T23:25:07+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/logout",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/logout (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GETD",
-      "path": "/default-avatar-",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796624398_68",
-    "timestamp": "2026-11-27T23:23:44+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "DELETE /api/users",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] DELETE /api/users (170ms)",
-    "details": {
-      "duration_ms": 170,
-      "error": "",
-      "method": "PUTTTE",
-      "path": "/api/auth/",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796598631_67",
-    "timestamp": "2026-11-27T23:23:18+07:00",
-    "level": "INFO",
-    "category": "KELAS",
-    "action": "PUT /api/classes",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] PUT /api/classes (140ms)",
-    "details": {
-      "duration_ms": 140,
-      "error": "",
-      "method": "PUT",
-      "path": "/api/classes",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796595474_66",
-    "timestamp": "2026-11-27T23:23:15+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "POST /api/users",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/users (226ms)",
-    "details": {
-      "duration_ms": 226,
-      "error": "",
-      "method": "GETD",
-      "path": "/api/datas",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796319012_65",
-    "timestamp": "2026-11-27T23:18:39+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (191ms)",
-    "details": {
-      "duration_ms": 191,
-      "error": "",
-      "method": "GETD",
-      "path": "/api/auth/login",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795796267379_64",
-    "timestamp": "2026-11-27T23:17:47+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/logout",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/logout (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GETD",
-      "path": "/login/__next._t",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795795624137_63",
-    "timestamp": "2026-11-27T23:07:04+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[500] GET /api/data (15000ms)",
-    "details": {
-      "duration_ms": 15000,
-      "error": "",
-      "method": "PUT",
-      "path": "/api/feed",
-      "status": 500,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.3637.36 Antigravity/2.35.2"
-    }
-  },
-  {
-    "id": "log_1795795613698_62",
-    "timestamp": "2026-11-27T23:06:53+07:00",
-    "level": "ERROR",
-    "category": "HTTP",
-    "action": "GET /api/data",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[500] GET /api/data (15000ms)",
-    "details": {
-      "duration_ms": 15000,
-      "error": "",
-      "method": "GET",
-      "path": "/api/auth",
-      "status": 500,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.3637.36 Antigravity/2.35.2"
-    }
-  },
-  {
-    "id": "log_1795795514026_61",
-    "timestamp": "2026-11-27T23:05:14+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/logout",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/logout (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "GETD",
-      "path": "/ortu/tahfidzng/",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/5"
-    }
-  },
-  {
-    "id": "log_1795795303127_60",
-    "timestamp": "2026-11-27T23:01:43+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (171ms)",
-    "details": {
-      "duration_ms": 171,
-      "error": "",
-      "method": "GETD",
-      "path": "/admin/kelas/__",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795795275575_59",
-    "timestamp": "2026-11-27T23:01:15+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/logout",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/logout (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "HEAD",
-      "path": "/login/__next._t",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
-    }
-  },
-  {
-    "id": "log_1795794463387_58",
-    "timestamp": "2026-11-27T22:47:43+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795793904726_57",
-    "timestamp": "2026-11-27T22:38:24+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795793804799_56",
-    "timestamp": "2026-11-27T22:36:44+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795793489612_55",
-    "timestamp": "2026-11-27T22:31:29+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795793485476_54",
-    "timestamp": "2026-11-27T22:31:25+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795793448002_53",
-    "timestamp": "2026-11-27T22:30:48+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795792962473_52",
-    "timestamp": "2026-11-27T22:22:42+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795792789278_51",
-    "timestamp": "2026-11-27T22:19:49+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "POST /api/upload-proof",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/upload-proof (1ms)",
-    "details": {
-      "duration_ms": 1,
-      "error": "",
-      "method": "POST",
-      "path": "/api/upload-proof",
-      "status": 200,
-      "user_agent": "curl/8.21.0"
-    }
-  },
-  {
-    "id": "log_1795792789098_50",
-    "timestamp": "2026-11-27T22:19:49+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "DELETE /api/monitoring/keaktifan",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] DELETE /api/monitoring/keaktifan (130ms)",
-    "details": {
-      "duration_ms": 130,
-      "error": "",
-      "method": "DELETE",
-      "path": "/api/monitoring/keaktifan",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9711"
-    }
-  },
-  {
-    "id": "log_1795792788834_49",
-    "timestamp": "2026-11-27T22:19:48+07:00",
-    "level": "INFO",
-    "category": "HTTP",
-    "action": "POST /api/monitoring/keaktifan",
-    "actor": {
-      "id": "user-superadmin",
-      "name": "admin",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/monitoring/keaktifan (259ms)",
-    "details": {
-      "duration_ms": 259,
-      "error": "",
-      "method": "DELE",
-      "path": "/api/monitoring/keaktifan",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9711"
-    }
-  },
-  {
-    "id": "log_1795792788555_48",
-    "timestamp": "2026-11-27T22:19:48+07:00",
-    "level": "INFO",
-    "category": "AUTH",
-    "action": "POST /api/auth/login",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[200] POST /api/auth/login (127ms)",
-    "details": {
-      "duration_ms": 127,
-      "error": "",
-      "method": "DELE",
-      "path": "/api/monitoring",
-      "status": 200,
-      "user_agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; id-ID) WindowsPowerShell/5.1.26100.9711"
-    }
-  },
-  {
-    "id": "log_1795792774932_47",
-    "timestamp": "2026-11-27T22:19:34+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
-  },
-  {
-    "id": "log_1795791813660_46",
-    "timestamp": "2026-11-27T22:03:33+07:00",
-    "level": "WARN",
-    "category": "HTTP",
-    "action": "PATCH /api/ortu/profile",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[400] PATCH /api/ortu/profile (0ms)",
-    "details": {
-      "duration_ms": 0,
-      "error": "",
-      "method": "PATCH",
-      "path": "/api/ortu/profile",
-      "status": 400,
-      "user_agent": "node"
-    }
-  },
-  {
-    "id": "log_1795791813654_45",
-    "timestamp": "2026-11-27T22:03:33+07:00",
-    "level": "WARN",
-    "category": "AUTH",
-    "action": "POST /api/auth/forgot-password",
-    "actor": {
-      "name": "Guest",
-      "role": "PUBLIC",
-      "ip": "127.0.0.1"
-    },
-    "message": "[401] POST /api/auth/forgot-password (224ms)",
-    "details": {
-      "duration_ms": 224,
-      "error": "",
-      "method": "POST",
-      "path": "/api/ortu/profilepassword",
-      "status": 401,
-      "user_agent": "node"
-    }
-  },
-  {
-    "id": "log_1795791793897_44",
-    "timestamp": "2026-11-27T22:03:13+07:00",
-    "level": "INFO",
-    "category": "SYSTEM",
-    "action": "SERVER_INIT",
-    "actor": {
-      "name": "Mizan Core Engine",
-      "role": "SYSTEM",
-      "ip": "127.0.0.1"
-    },
-    "message": "Backend engine Mizan Go siap melayani"
   }
 ]

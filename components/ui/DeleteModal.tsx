@@ -55,7 +55,7 @@ export function DeleteModal({
           onClick={!isLoading ? onClose : undefined}
         />
 
-        <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-gray-100 flex flex-col items-center text-center space-y-4 animate-in fade-in zoom-in-95 duration-150 z-10">
+        <div className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-[#111a2e] p-6 shadow-2xl border border-gray-100 dark:border-slate-800 flex flex-col items-center text-center space-y-4 animate-in fade-in zoom-in-95 duration-150 z-10">
           <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center border border-red-100 shadow-xs">
             <Trash2 className="w-7 h-7 stroke-[1.8]" />
           </div>

@@ -69,14 +69,14 @@ export function Badge({
       colorClasses = "bg-[#FEFCE8] text-[#854D0E] border border-[#FEF08A]";
       break;
     case "pengembalian":
-      colorClasses = "bg-[#450A0A] text-white border border-[#7F1D1D]";
+      colorClasses = "bg-[#450A0A] text-white border border-[#7F1D1D] dark:bg-rose-950 dark:text-rose-200 dark:border-rose-700";
       break;
     case "gold":
-      colorClasses = "bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/40";
+      colorClasses = "bg-[#FAF7EE] dark:bg-amber-950/40 text-[#A8833E] dark:text-amber-300 border border-[#C5A059]/40 dark:border-amber-700/50";
       break;
     case "neutral":
     default:
-      colorClasses = "bg-[#FAF7F2] text-[#64748B] border border-[#E2EBF4]";
+      colorClasses = "bg-[#FAF7F2] dark:bg-slate-800 text-[#64748B] dark:text-slate-300 border border-[#E2EBF4] dark:border-slate-700";
       break;
   }
 

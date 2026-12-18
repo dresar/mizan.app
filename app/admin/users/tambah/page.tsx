@@ -42,7 +42,7 @@ function TambahUserContent() {
     name: "",
     username: "",
     password: "",
-    role: (roleParam === "PENGASUHAN" ? "PENGASUHAN" : roleParam === "SUPER_ADMIN" ? "SUPER_ADMIN" : roleParam === "SATPAM" ? "SATPAM" : "GURU") as Role,
+    role: (roleParam === "PENGASUHAN" ? "PENGASUHAN" : roleParam === "KMI" ? "KMI" : roleParam === "SUPER_ADMIN" ? "SUPER_ADMIN" : roleParam === "SATPAM" ? "SATPAM" : "GURU") as Role,
     gender: "Putra" as "Putra" | "Putri",
     assignedClass: safeClasses[0] || "1A"
   });
@@ -78,6 +78,8 @@ function TambahUserContent() {
     let roleTitle = "Pembina Santri Putra";
     if (formData.role === "SUPER_ADMIN") {
       roleTitle = "Super Admin Pengasuhan";
+    } else if (formData.role === "KMI") {
+      roleTitle = formData.gender === "Putri" ? "Bagian Kurikulum KMI Putri" : "Bagian Kurikulum KMI Putra";
     } else if (formData.role === "PENGASUHAN") {
       roleTitle = formData.gender === "Putri" ? "Pengasuhan Santriwati P" : "Pengasuhan Santri L";
     } else if (formData.role === "SATPAM") {
@@ -230,6 +232,7 @@ function TambahUserContent() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { key: "GURU", label: "Guru Kelas", icon: GraduationCap },
+                  { key: "KMI", label: "Kurikulum KMI", icon: GraduationCap },
                   { key: "PENGASUHAN", label: "Pengasuhan BK", icon: Shield },
                   { key: "SATPAM", label: "Satpam Gerbang", icon: ShieldCheck },
                   { key: "SUPER_ADMIN", label: "Super Admin", icon: Sparkles }

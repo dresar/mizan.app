@@ -24,6 +24,7 @@ import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { DEFAULT_SETTINGS, AppSettings } from "@/lib/mock-data";
+import { KmiSettingsSection } from "@/components/KmiSettingsSection";
 
 export default function AdminPengaturanNilaiPage() {
   const { settings, updateSettings, userList, santriList, kelasList, showToast, getAuthHeaders } = useMizan();
@@ -1145,6 +1146,11 @@ export default function AdminPengaturanNilaiPage() {
               </label>
             </div>
           </Card>
+
+          <KmiSettingsSection
+            formState={formState}
+            onChange={(patch) => setFormState((prev) => ({ ...prev, ...patch }))}
+          />
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button

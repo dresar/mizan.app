@@ -84,7 +84,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="Sebelumnya"
-          className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-[#E2EBF4] bg-white text-[#172033] text-xs font-bold hover:bg-[#F8FAFC] disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-1"
+          className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-[#E2EBF4] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#172033] dark:text-slate-100 text-xs font-bold hover:bg-[#F8FAFC] dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-1"
         >
           <ChevronLeft className="w-4 h-4" />
           <span className="hidden sm:inline">Sebelumnya</span>
@@ -125,7 +125,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
           aria-label="Selanjutnya"
-          className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-[#E2EBF4] bg-white text-[#172033] text-xs font-bold hover:bg-[#F8FAFC] disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-1"
+          className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-[#E2EBF4] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#172033] dark:text-slate-100 text-xs font-bold hover:bg-[#F8FAFC] dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-1"
         >
           <span className="hidden sm:inline">Selanjutnya</span>
           <ChevronRight className="w-4 h-4" />

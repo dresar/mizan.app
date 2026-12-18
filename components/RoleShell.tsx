@@ -34,9 +34,29 @@ export function RoleShell({ children }: RoleShellProps) {
       return;
     }
 
+    if (activeRole === "KMI") {
+      if (!pathname.startsWith("/kmi")) {
+        router.replace("/kmi/dashboard");
+      }
+      return;
+    }
+
     if (pathname.startsWith("/satpam")) {
       if (activeRole !== "SUPER_ADMIN" && activeRole !== "PENGASUHAN") {
         router.replace("/login");
+      }
+      return;
+    }
+
+    if (pathname.startsWith("/kmi")) {
+      if (activeRole !== "SUPER_ADMIN") {
+        if (activeRole === "PENGASUHAN") {
+          router.replace("/bk/dashboard");
+        } else if (activeRole === "ORTU") {
+          router.replace("/ortu/dashboard");
+        } else {
+          router.replace("/guru/dashboard");
+        }
       }
       return;
     }
@@ -117,12 +137,29 @@ export function RoleShell({ children }: RoleShellProps) {
         "/bk/nilai-materi",
         "/admin/users",
         "/admin/kategori-pelanggaran",
+        "/admin/kmi-kategori",
+        "/kmi/dashboard",
+        "/kmi/absen",
+        "/kmi/izin",
+        "/kmi/penilaian",
+        "/kmi/rekap",
         "/admin/pengaturan-nilai",
         "/admin/notifikasi",
         "/admin/feedback",
         "/admin/logs",
         "/admin/dokumentasi",
         "/admin/profil"
+      );
+    } else if (activeRole === "KMI") {
+      routes.push(
+        "/kmi/dashboard",
+        "/kmi/absen",
+        "/kmi/izin",
+        "/kmi/penilaian",
+        "/kmi/santri",
+        "/kmi/rekap",
+        "/kmi/kategori",
+        "/kmi/profil"
       );
     } else if (activeRole === "PENGASUHAN") {
       routes.push(
@@ -172,6 +209,12 @@ export function RoleShell({ children }: RoleShellProps) {
   const isAuthorized = (() => {
     if (activeRole === "SATPAM") {
       return pathname.startsWith("/satpam");
+    }
+    if (activeRole === "KMI") {
+      return pathname.startsWith("/kmi");
+    }
+    if (pathname.startsWith("/kmi")) {
+      return activeRole === "SUPER_ADMIN";
     }
     if (pathname.startsWith("/satpam")) {
       return activeRole === "SUPER_ADMIN" || activeRole === "PENGASUHAN";

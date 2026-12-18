@@ -398,7 +398,7 @@ export function SantriFormPage({ mode, defaultBackHref }: SantriFormPageProps) {
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2EBF4] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <ShieldCheck className="w-4 h-4 text-[#1B4D3E] shrink-0" />
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold truncate ${autoDiscipline.bg}`} style={{ color: autoDiscipline.color }}>
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold truncate ${autoDiscipline.bg} ${autoDiscipline.textClass}`}>
                         {autoDiscipline.label}
                       </span>
                     </div>
