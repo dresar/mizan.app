@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,91893,e=>{"use strict";var t=e.i(43476),i=e.i(71645),l=e.i(47352);e.s(["default",0,function(){return(0,t.jsx)(i.Suspense,{fallback:null,children:(0,t.jsx)(l.f,{mode:"edit",defaultBackHref:"/bk/santri"})})}])}]);
