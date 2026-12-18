@@ -10,30 +10,43 @@ import (
 )
 
 func registerKmiRoutes(api fiber.Router, realtimeHub *hub.Hub) {
-	kmiReadRoles := middleware.RequireRoles(models.RoleSuperAdmin, models.RoleKMI, models.RoleOrtu)
-	kmiWriteRoles := middleware.RequireRoles(models.RoleSuperAdmin, models.RoleKMI)
-	kmiAllRoles := middleware.RequireRoles(models.RoleSuperAdmin, models.RoleKMI, models.RoleOrtu, models.RolePengasuhan, models.RoleGuru)
+	kmiAdminRoles := middleware.RequireRoles(models.RoleSuperAdmin, models.RoleKMI)
+	kmiReadRoles := middleware.RequireRoles(models.RoleSuperAdmin, models.RoleKMI, models.RoleOrtu, models.RolePengasuhan, models.RoleGuru)
+	kmiInstructionRoles := middleware.RequireRoles(models.RoleSuperAdmin, models.RoleKMI, models.RoleGuru)
+	kmiAllRoles := kmiReadRoles
 
 	api.Get("/kmi/absensi", kmiReadRoles, handlers.GetKmiAbsensi)
-	api.Post("/kmi/absensi", kmiWriteRoles, handlers.CreateKmiAbsensi(realtimeHub))
-	api.Put("/kmi/absensi", kmiWriteRoles, handlers.UpdateKmiAbsensi(realtimeHub))
-	api.Delete("/kmi/absensi", kmiWriteRoles, handlers.DeleteKmiAbsensi(realtimeHub))
+	api.Post("/kmi/absensi", kmiInstructionRoles, handlers.CreateKmiAbsensi(realtimeHub))
+	api.Put("/kmi/absensi", kmiInstructionRoles, handlers.UpdateKmiAbsensi(realtimeHub))
+	api.Delete("/kmi/absensi", kmiInstructionRoles, handlers.DeleteKmiAbsensi(realtimeHub))
 
 	api.Get("/kmi/izin", kmiReadRoles, handlers.GetKmiIzin)
-	api.Post("/kmi/izin", kmiWriteRoles, handlers.CreateKmiIzin(realtimeHub))
-	api.Patch("/kmi/izin/approve", kmiWriteRoles, handlers.ApproveKmiIzin(realtimeHub))
-	api.Delete("/kmi/izin", kmiWriteRoles, handlers.DeleteKmiIzin(realtimeHub))
+	api.Post("/kmi/izin", kmiAdminRoles, handlers.CreateKmiIzin(realtimeHub))
+	api.Patch("/kmi/izin/approve", kmiAdminRoles, handlers.ApproveKmiIzin(realtimeHub))
+	api.Delete("/kmi/izin", kmiAdminRoles, handlers.DeleteKmiIzin(realtimeHub))
 
 	api.Get("/kmi/penilaian", kmiReadRoles, handlers.GetKmiPenilaian)
-	api.Post("/kmi/penilaian", kmiWriteRoles, handlers.CreateKmiPenilaian(realtimeHub))
-	api.Delete("/kmi/penilaian", kmiWriteRoles, handlers.DeleteKmiPenilaian(realtimeHub))
+	api.Post("/kmi/penilaian", kmiInstructionRoles, handlers.CreateKmiPenilaian(realtimeHub))
+	api.Delete("/kmi/penilaian", kmiInstructionRoles, handlers.DeleteKmiPenilaian(realtimeHub))
 
 	api.Get("/kmi/categories", kmiAllRoles, handlers.GetKmiCategories)
-	api.Post("/kmi/categories", kmiWriteRoles, handlers.CreateKmiCategory(realtimeHub))
-	api.Put("/kmi/categories", kmiWriteRoles, handlers.UpdateKmiCategory(realtimeHub))
-	api.Delete("/kmi/categories", kmiWriteRoles, handlers.DeleteKmiCategory(realtimeHub))
+	api.Post("/kmi/categories", kmiAdminRoles, handlers.CreateKmiCategory(realtimeHub))
+	api.Put("/kmi/categories", kmiAdminRoles, handlers.UpdateKmiCategory(realtimeHub))
+	api.Delete("/kmi/categories", kmiAdminRoles, handlers.DeleteKmiCategory(realtimeHub))
 
 	api.Get("/kmi/holidays", kmiAllRoles, handlers.GetKmiHolidays)
-	api.Post("/kmi/holidays", kmiWriteRoles, handlers.CreateKmiHoliday(realtimeHub))
-	api.Delete("/kmi/holidays", kmiWriteRoles, handlers.DeleteKmiHoliday(realtimeHub))
+	api.Post("/kmi/holidays", kmiAdminRoles, handlers.CreateKmiHoliday(realtimeHub))
+	api.Delete("/kmi/holidays", kmiAdminRoles, handlers.DeleteKmiHoliday(realtimeHub))
+
+	api.Get("/kmi/mapel", kmiReadRoles, handlers.GetKmiMapel)
+	api.Post("/kmi/mapel", kmiAdminRoles, handlers.CreateKmiMapel(realtimeHub))
+	api.Put("/kmi/mapel", kmiAdminRoles, handlers.UpdateKmiMapel(realtimeHub))
+	api.Delete("/kmi/mapel", kmiAdminRoles, handlers.DeleteKmiMapel(realtimeHub))
+
+	api.Get("/kmi/jadwal", kmiReadRoles, handlers.GetKmiJadwal)
+	api.Post("/kmi/jadwal", kmiAdminRoles, handlers.CreateKmiJadwal(realtimeHub))
+	api.Put("/kmi/jadwal", kmiAdminRoles, handlers.UpdateKmiJadwal(realtimeHub))
+	api.Delete("/kmi/jadwal", kmiAdminRoles, handlers.DeleteKmiJadwal(realtimeHub))
+
+	api.Get("/kmi/jurnal", kmiReadRoles, handlers.GetKmiJurnal)
 }

@@ -43,6 +43,9 @@ import type {
   KmiCategoryRecord,
   KmiHolidayRecord,
   KmiIzinSekolahRecord,
+  KmiJadwalRecord,
+  KmiJurnalRecord,
+  KmiMapelRecord,
   KmiPenilaianRecord
 } from "./kmi-types";
 import {
@@ -51,6 +54,9 @@ import {
   fetchKmiPenilaian,
   fetchKmiCategories,
   fetchKmiHolidays,
+  fetchKmiMapel,
+  fetchKmiJadwal,
+  fetchKmiJurnal,
   postKmiAbsensiBatch,
   putKmiAbsensi,
   deleteKmiAbsensiApi,
@@ -63,7 +69,13 @@ import {
   putKmiCategory,
   deleteKmiCategoryApi,
   postKmiHoliday,
-  deleteKmiHolidayApi
+  deleteKmiHolidayApi,
+  postKmiMapel,
+  putKmiMapel,
+  deleteKmiMapelApi,
+  postKmiJadwal,
+  putKmiJadwal,
+  deleteKmiJadwalApi
 } from "./kmi-api";
 
 export type { UserProfile, MizanNotification } from "./mock-data";
@@ -228,6 +240,9 @@ interface MizanContextType {
   kmiHolidays: KmiHolidayRecord[];
   kmiCategories: KmiCategoryRecord[];
   kmiPenilaianList: KmiPenilaianRecord[];
+  kmiMapelList: KmiMapelRecord[];
+  kmiJadwalList: KmiJadwalRecord[];
+  kmiJurnalList: KmiJurnalRecord[];
   saveKmiAbsensiBatch: (payload: Parameters<typeof postKmiAbsensiBatch>[0]) => Promise<{ success: boolean; message: string }>;
   updateKmiAbsensiItem: (payload: Parameters<typeof putKmiAbsensi>[0]) => Promise<{ success: boolean; message: string }>;
   deleteKmiAbsensiItem: (id: string) => Promise<{ success: boolean; message: string }>;
@@ -241,6 +256,12 @@ interface MizanContextType {
   deleteKmiCategoryItem: (id: string) => Promise<{ success: boolean; message: string }>;
   addKmiHoliday: (payload: Parameters<typeof postKmiHoliday>[0]) => Promise<{ success: boolean; message: string }>;
   deleteKmiHolidayItem: (id: string) => Promise<{ success: boolean; message: string }>;
+  addKmiMapel: (payload: Parameters<typeof postKmiMapel>[0]) => Promise<{ success: boolean; message: string }>;
+  updateKmiMapelItem: (payload: Parameters<typeof putKmiMapel>[0]) => Promise<{ success: boolean; message: string }>;
+  deleteKmiMapelItem: (id: string) => Promise<{ success: boolean; message: string }>;
+  addKmiJadwal: (payload: Parameters<typeof postKmiJadwal>[0]) => Promise<{ success: boolean; message: string }>;
+  updateKmiJadwalItem: (payload: Parameters<typeof putKmiJadwal>[0]) => Promise<{ success: boolean; message: string }>;
+  deleteKmiJadwalItem: (id: string) => Promise<{ success: boolean; message: string }>;
 }
 
 const MizanContext = createContext<MizanContextType | undefined>(undefined);
@@ -294,6 +315,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const [kmiHolidays, setKmiHolidays] = useState<KmiHolidayRecord[]>([]);
   const [kmiCategories, setKmiCategories] = useState<KmiCategoryRecord[]>([]);
   const [kmiPenilaianList, setKmiPenilaianList] = useState<KmiPenilaianRecord[]>([]);
+  const [kmiMapelList, setKmiMapelList] = useState<KmiMapelRecord[]>([]);
+  const [kmiJadwalList, setKmiJadwalList] = useState<KmiJadwalRecord[]>([]);
+  const [kmiJurnalList, setKmiJurnalList] = useState<KmiJurnalRecord[]>([]);
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
@@ -645,19 +669,25 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
               setGlobalNilaiMateriList(nmData.nilaiMateri);
             }
           }
-          if (authUser && (authUser.role === "SUPER_ADMIN" || authUser.role === "KMI" || authUser.role === "ORTU")) {
-            const [kaRes, kiRes, kpRes, kcRes, khRes] = await Promise.allSettled([
+          if (authUser && authUser.role !== "SATPAM") {
+            const [kaRes, kiRes, kpRes, kcRes, khRes, kmRes, kjRes, kjrRes] = await Promise.allSettled([
               fetchKmiAbsensi(),
               fetchKmiIzin(),
               fetchKmiPenilaian(),
               fetchKmiCategories(),
-              fetchKmiHolidays()
+              fetchKmiHolidays(),
+              fetchKmiMapel(),
+              fetchKmiJadwal(),
+              fetchKmiJurnal()
             ]);
             if (kaRes.status === "fulfilled") setKmiAbsensiList(kaRes.value);
             if (kiRes.status === "fulfilled") setKmiIzinList(kiRes.value);
             if (kpRes.status === "fulfilled") setKmiPenilaianList(kpRes.value);
             if (kcRes.status === "fulfilled") setKmiCategories(kcRes.value);
             if (khRes.status === "fulfilled") setKmiHolidays(khRes.value);
+            if (kmRes.status === "fulfilled") setKmiMapelList(kmRes.value);
+            if (kjRes.status === "fulfilled") setKmiJadwalList(kjRes.value);
+            if (kjrRes.status === "fulfilled") setKmiJurnalList(kjrRes.value);
           }
         } catch {
           void 0;
@@ -2814,6 +2844,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const deleteKmiCategoryItem = (id: string) => runKmiMutation(() => deleteKmiCategoryApi(id));
   const addKmiHoliday = (payload: Parameters<typeof postKmiHoliday>[0]) => runKmiMutation(() => postKmiHoliday(payload));
   const deleteKmiHolidayItem = (id: string) => runKmiMutation(() => deleteKmiHolidayApi(id));
+  const addKmiMapel = (payload: Parameters<typeof postKmiMapel>[0]) => runKmiMutation(() => postKmiMapel(payload));
+  const updateKmiMapelItem = (payload: Parameters<typeof putKmiMapel>[0]) => runKmiMutation(() => putKmiMapel(payload));
+  const deleteKmiMapelItem = (id: string) => runKmiMutation(() => deleteKmiMapelApi(id));
+  const addKmiJadwal = (payload: Parameters<typeof postKmiJadwal>[0]) => runKmiMutation(() => postKmiJadwal(payload));
+  const updateKmiJadwalItem = (payload: Parameters<typeof putKmiJadwal>[0]) => runKmiMutation(() => putKmiJadwal(payload));
+  const deleteKmiJadwalItem = (id: string) => runKmiMutation(() => deleteKmiJadwalApi(id));
 
   return (
     <MizanContext.Provider
@@ -2935,6 +2971,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         kmiHolidays,
         kmiCategories,
         kmiPenilaianList,
+        kmiMapelList,
+        kmiJadwalList,
+        kmiJurnalList,
         saveKmiAbsensiBatch,
         updateKmiAbsensiItem,
         deleteKmiAbsensiItem,
@@ -2948,6 +2987,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         deleteKmiCategoryItem,
         addKmiHoliday,
         deleteKmiHolidayItem,
+        addKmiMapel,
+        updateKmiMapelItem,
+        deleteKmiMapelItem,
+        addKmiJadwal,
+        updateKmiJadwalItem,
+        deleteKmiJadwalItem,
         theme,
         resolvedTheme,
         setTheme,

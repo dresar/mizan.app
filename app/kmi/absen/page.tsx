@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { CalendarOff, CheckCircle2, Search } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { BookOpen, CalendarOff, CheckCircle2, Search } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import type { KmiAbsensiStatus } from "@/lib/kmi-types";
 import { getKmiDayLabel, getWibTodayDate } from "@/lib/kmi-utils";
@@ -9,18 +10,22 @@ import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
 import { KmiAbsenMatriksTable, KmiAbsenSesiGrid } from "@/components/KmiAbsenViews";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
 export default function KmiAbsenPage() {
   const {
     activeRole,
     currentUser,
     santriList,
+    classList,
     kelasList,
     kmiAbsensiList,
+    kmiJadwalList,
+    kmiJurnalList,
     kmiHolidays,
     perizinanList,
     kesehatanList,
+    settings,
     saveKmiAbsensiBatch,
   } = useMizan();
 
@@ -32,38 +37,92 @@ export default function KmiAbsenPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [draftState, setDraftState] = useState<{ scope: string; map: Record<string, KmiAbsensiStatus> }>({ scope: "", map: {} });
+  const [materiState, setMateriState] = useState<{ scope: string; text: string }>({ scope: "", text: "" });
   const [isSaving, setIsSaving] = useState(false);
 
   const effectiveUnit =
-    activeRole === "KMI" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
+    (activeRole === "KMI" || activeRole === "GURU") &&
+    (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
       ? currentUser.gender
       : unitFilter;
 
   const availableClasses = useMemo(() => {
     const set = new Set<string>();
+    classList.forEach((c) => {
+      if (effectiveUnit === "ALL" || c.gender === effectiveUnit) set.add(c.name);
+    });
     santriList.forEach((s) => {
-      if (effectiveUnit === "ALL" || s.gender === effectiveUnit) {
-        set.add(s.class);
-      }
+      if (effectiveUnit === "ALL" || s.gender === effectiveUnit) set.add(s.class);
     });
     if (set.size > 0) return Array.from(set).sort();
     return kelasList;
-  }, [santriList, kelasList, effectiveUnit]);
+  }, [classList, santriList, kelasList, effectiveUnit]);
 
   const activeClass =
     availableClasses.length > 0 && selectedClass && availableClasses.includes(selectedClass)
       ? selectedClass
       : availableClasses[0] || "";
 
-  const draftScope = `${selectedDate}|${effectiveUnit}|${activeClass}`;
-  const draftStatuses = draftState.scope === draftScope ? draftState.map : {};
+  const classGender = useMemo(() => {
+    const cls = classList.find((c) => c.name === activeClass);
+    if (cls?.gender) return cls.gender;
+    const sample = santriList.find((s) => s.class === activeClass);
+    if (sample?.gender) return sample.gender;
+    if (effectiveUnit === "Putra" || effectiveUnit === "Putri") return effectiveUnit;
+    return "Putra";
+  }, [classList, santriList, activeClass, effectiveUnit]);
+
+  const scopedJadwal = useMemo(() => {
+    const activeSemester = settings?.activeSemester || "";
+    const activeYear = settings?.kmiAcademicYear || "";
+    return kmiJadwalList.filter((j) => {
+      if (!j.isActive) return false;
+      if (activeSemester && j.semester && j.semester !== activeSemester) return false;
+      if (activeYear && j.academicYear && j.academicYear !== activeYear) return false;
+      if (activeRole === "GURU") {
+        const assigned = Boolean(j.guruId || j.guruName);
+        if (assigned) {
+          const matchId = Boolean(j.guruId && j.guruId === currentUser?.id);
+          const matchName = Boolean(
+            j.guruName &&
+              (j.guruName.toLowerCase() === (currentUser?.name || "").toLowerCase() ||
+                j.guruName.toLowerCase() === (currentUser?.username || "").toLowerCase())
+          );
+          if (!matchId && !matchName) return false;
+        }
+      }
+      return true;
+    });
+  }, [kmiJadwalList, settings?.activeSemester, settings?.kmiAcademicYear, activeRole, currentUser]);
 
   const dayMeta = useMemo(
-    () => getKmiDayLabel(selectedDate, effectiveUnit === "ALL" ? "Putra" : effectiveUnit, kmiHolidays),
-    [selectedDate, effectiveUnit, kmiHolidays]
+    () => getKmiDayLabel(selectedDate, classGender, kmiHolidays, scopedJadwal, activeClass),
+    [selectedDate, classGender, kmiHolidays, scopedJadwal, activeClass]
   );
 
-  const activeJp = dayMeta.expectedJp > 0 && selectedJp > dayMeta.expectedJp ? 1 : selectedJp;
+  const sessionSlots = useMemo(() => {
+    const slotMap = new Map<number, (typeof dayMeta.sessions)[number]>();
+    dayMeta.sessions.forEach((s) => {
+      if (!slotMap.has(s.jpSlot)) slotMap.set(s.jpSlot, s);
+    });
+    return Array.from(slotMap.keys()).sort((a, b) => a - b);
+  }, [dayMeta.sessions]);
+
+  const activeJp = sessionSlots.includes(selectedJp) ? selectedJp : sessionSlots[0] || 1;
+  const activeSession = dayMeta.sessions.find((s) => s.jpSlot === activeJp) || null;
+
+  const draftScope = `${selectedDate}|${classGender}|${activeClass}`;
+  const draftStatuses = draftState.scope === draftScope ? draftState.map : {};
+
+  const existingJurnal = useMemo(
+    () =>
+      kmiJurnalList.find(
+        (j) => j.date === selectedDate && j.class === activeClass && j.jpSlot === activeJp
+      ) || null,
+    [kmiJurnalList, selectedDate, activeClass, activeJp]
+  );
+  const materiScope = `${draftScope}|${activeJp}`;
+  const materiValue = materiState.scope === materiScope ? materiState.text : existingJurnal?.materi || "";
 
   const classSantri = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -104,7 +163,7 @@ export default function KmiAbsenPage() {
   };
 
   const handleMarkAllHadir = () => {
-    if (dayMeta.expectedJp === 0) return;
+    if (!activeSession) return;
     const next: Record<string, KmiAbsensiStatus> = { ...draftStatuses };
     classSantri.forEach((s) => {
       next[`${s.id}:${activeJp}`] = "Hadir";
@@ -113,8 +172,9 @@ export default function KmiAbsenPage() {
   };
 
   const handleCopyPreviousJp = () => {
-    if (activeJp <= 1 || dayMeta.expectedJp === 0) return;
-    const prevSlot = activeJp - 1;
+    const idx = sessionSlots.indexOf(activeJp);
+    if (idx <= 0) return;
+    const prevSlot = sessionSlots[idx - 1];
     const next: Record<string, KmiAbsensiStatus> = { ...draftStatuses };
     classSantri.forEach((s) => {
       const prevVal = getCellStatus(s.id, prevSlot);
@@ -126,7 +186,7 @@ export default function KmiAbsenPage() {
   };
 
   const handleSave = async () => {
-    if (dayMeta.expectedJp === 0) return;
+    if (!activeSession || dayMeta.expectedJp === 0) return;
     const records: Array<{ santriId: string; jpSlot: number; status: string }> = [];
 
     if (mode === "sesi") {
@@ -138,12 +198,12 @@ export default function KmiAbsenPage() {
       });
     } else {
       classSantri.forEach((s) => {
-        for (let slot = 1; slot <= dayMeta.expectedJp; slot++) {
+        sessionSlots.forEach((slot) => {
           const st = getCellStatus(s.id, slot);
           if (st) {
             records.push({ santriId: s.id, jpSlot: slot, status: st });
           }
-        }
+        });
       });
     }
 
@@ -152,9 +212,15 @@ export default function KmiAbsenPage() {
     try {
       await saveKmiAbsensiBatch({
         date: selectedDate,
-        jpSlot: mode === "sesi" ? activeJp : 1,
+        jpSlot: activeJp,
         class: activeClass,
-        gender: effectiveUnit === "ALL" ? classSantri[0]?.gender || "Putra" : effectiveUnit,
+        gender: classGender,
+        mapelId: activeSession.mapelId,
+        mapelName: activeSession.mapelName,
+        jadwalId: activeSession.id,
+        materi: materiValue,
+        semester: settings?.activeSemester || "",
+        academicYear: settings?.kmiAcademicYear || "",
         petugasId: currentUser?.id || "",
         petugasName: currentUser?.name || "KMI",
         records,
@@ -165,18 +231,16 @@ export default function KmiAbsenPage() {
     }
   };
 
-  const slotsArray = Array.from({ length: dayMeta.expectedJp }, (_, idx) => idx + 1);
-
   return (
     <RoleShell>
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-lg sm:text-xl font-serif font-black text-[#172033] dark:text-slate-100">
-              Absensi Sekolah KMI Per Jam Pelajaran
+              Absensi Sesi KBM KMI Per Mata Pelajaran
             </h1>
             <p className="text-xs text-[#64748B] dark:text-slate-400">
-              Sabtu-Rabu: 6 JP | Kamis: 4 JP | Jumat: Libur. Badge Pengasuhan/Poskestren hanya informasi.
+              Sesi otomatis mengikuti jadwal KBM, kelas, jam pelajaran, dan guru pengampu.
             </p>
           </div>
 
@@ -276,67 +340,103 @@ export default function KmiAbsenPage() {
           </div>
 
           {dayMeta.expectedJp === 0 ? (
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-2.5 text-amber-800">
-              <CalendarOff className="w-5 h-5 shrink-0" />
-              <div className="text-xs font-bold">
-                {dayMeta.dayName}, {selectedDate}: {dayMeta.holidayNote || "Hari Libur KMI"} (0 JP Wajib). Input absensi dinonaktifkan.
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2.5 text-amber-800">
+              <div className="flex items-center gap-2.5">
+                <CalendarOff className="w-5 h-5 shrink-0" />
+                <div className="text-xs font-bold">
+                  {dayMeta.dayName}, {selectedDate}: {dayMeta.holidayNote || "Tidak ada jadwal KBM"} (0 JP). Input absensi dinonaktifkan.
+                </div>
               </div>
+              {(activeRole === "KMI" || activeRole === "SUPER_ADMIN") && (
+                <Link
+                  href="/kmi/kurikulum"
+                  className="px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-[11px] font-bold text-amber-800"
+                >
+                  Atur Jadwal
+                </Link>
+              )}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9] dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-[#1B4D3E] mr-1">
-                  {dayMeta.dayName} ({dayMeta.expectedJp} JP):
-                </span>
-                {mode === "sesi" &&
-                  slotsArray.map((slot) => (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setSelectedJp(slot)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                        activeJp === slot
-                          ? "bg-[#1B4D3E] text-white"
-                          : "bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300"
-                      }`}
-                    >
-                      JP {slot}
-                    </button>
-                  ))}
-              </div>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9] dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#1B4D3E] mr-1">
+                    {dayMeta.dayName} ({dayMeta.expectedJp} JP):
+                  </span>
+                  {sessionSlots.map((slot) => {
+                    const sesi = dayMeta.sessions.find((s) => s.jpSlot === slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setSelectedJp(slot)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                          activeJp === slot
+                            ? "bg-[#1B4D3E] text-white"
+                            : "bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300"
+                        }`}
+                      >
+                        JP {slot}{sesi?.mapelName ? ` • ${sesi.mapelName}` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <div className="flex items-center gap-2">
-                {mode === "sesi" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleMarkAllHadir}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer"
-                    >
-                      Hadir
-                    </button>
-                    {activeJp > 1 && (
+                <div className="flex items-center gap-2">
+                  {mode === "sesi" && (
+                    <>
                       <button
                         type="button"
-                        onClick={handleCopyPreviousJp}
-                        className="px-3 py-1.5 rounded-xl bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/30 text-xs font-bold cursor-pointer"
+                        onClick={handleMarkAllHadir}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer"
                       >
-                        Salin
+                        Hadir
                       </button>
-                    )}
-                  </>
-                )}
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleSave}
-                  className="px-4 py-1.5 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Simpan</span>
-                </button>
+                      {sessionSlots.indexOf(activeJp) > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleCopyPreviousJp}
+                          className="px-3 py-1.5 rounded-xl bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/30 text-xs font-bold cursor-pointer"
+                        >
+                          Salin
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isSaving || !activeSession}
+                    onClick={handleSave}
+                    className="px-4 py-1.5 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{isSaving ? "Menyimpan..." : "Simpan"}</span>
+                  </button>
+                </div>
               </div>
-            </div>
+
+              {activeSession && (
+                <div className="p-3 rounded-2xl bg-[#FAF7EE]/70 dark:bg-slate-800/50 border border-[#C5A059]/25 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#172033] dark:text-slate-200">
+                    <span className="flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 text-[#A8833E]" />
+                      JP {activeJp} • {activeSession.mapelName}
+                      <span className="text-[#64748B] font-medium">({activeSession.class})</span>
+                    </span>
+                    <span className="text-[#64748B] font-medium">
+                      Pengampu: {activeSession.guruName || "Belum ditentukan"}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={materiValue}
+                    onChange={(e) => setMateriState({ scope: materiScope, text: e.target.value })}
+                    placeholder="Jurnal materi / pokok bahasan yang diajarkan pada pertemuan ini..."
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-700 focus:outline-none focus:border-[#1B4D3E]"
+                  />
+                </div>
+              )}
+            </>
           )}
         </Card>
 
@@ -356,7 +456,7 @@ export default function KmiAbsenPage() {
           <KmiAbsenMatriksTable
             santriList={pagedSantri}
             selectedDate={selectedDate}
-            slotsArray={slotsArray}
+            slotsArray={sessionSlots}
             perizinanList={perizinanList}
             kesehatanList={kesehatanList}
             getCellStatus={getCellStatus}

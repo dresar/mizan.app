@@ -504,7 +504,10 @@ func TestPenilaianNullSafeFieldsAndHolidayGuard(t *testing.T) {
 	holidays := []models.KmiHolidayRecord{
 		{ID: "h-libur", Date: "2026-12-05", Keterangan: "Libur Pondok", Scope: "Semua"},
 	}
-	if got := ExpectedKmiJpForDate("2026-12-05", "Putra", holidays); got != 0 {
+	jadwal := []models.KmiJadwalRecord{
+		{ID: "j-1", DayOfWeek: 6, JpSlot: 1, Class: "1A", Gender: "Putra", MapelID: "m-1", MapelName: "Fiqih", IsActive: true},
+	}
+	if got := KmiMaxJpForDate("2026-12-05", "1A", "Putra", holidays, jadwal); got != 0 {
 		t.Fatalf("expected 0 JP on holiday, got %d", got)
 	}
 }

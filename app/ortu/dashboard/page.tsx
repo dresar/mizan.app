@@ -34,7 +34,7 @@ import { generateSantriPdf, previewSantriPdf } from "@/lib/pdf-generator";
 import { formatWIBDate, getWIBDate, isVideoProof } from "@/lib/date-utils";
 import { OrtuShell } from "@/components/OrtuShell";
 import { useOrtuSantri } from "@/lib/use-ortu-santri";
-import { OrtuKmiPanel } from "@/components/OrtuKmiPanel";
+import { OrtuKmiPanel, OrtuKmiPermanentSummary } from "@/components/OrtuKmiPanel";
 
 export default function OrtuDashboardPage() {
   const { settings, showToast } = useMizan();
@@ -57,6 +57,7 @@ export default function OrtuDashboardPage() {
     childKmiIzin,
     childKmiPenilaian,
     kmiHolidays,
+    kmiMapelList,
     childFeedbacks,
     disciplineStatus,
     waContactUrl
@@ -467,6 +468,17 @@ export default function OrtuDashboardPage() {
             </Link>
           </div>
 
+          {selectedSantri && (
+            <OrtuKmiPermanentSummary
+              santri={selectedSantri}
+              kmiAbsensi={childKmiAbsensi}
+              kmiPenilaian={childKmiPenilaian}
+              kmiHolidays={kmiHolidays}
+              kmiMapel={kmiMapelList}
+              settings={settings}
+            />
+          )}
+
           <div className="bg-white rounded-3xl shadow-sm border border-[#E2EBF4] overflow-hidden">
             <div className="flex items-center border-b border-[#E2EBF4] bg-[#F8FAFC] overflow-x-auto p-1.5 gap-1">
               {(["RINGKASAN", "KMI", "KEBAIKAN", "PELANGGARAN", "PRESENSI", "KEAKTIFAN", "NILAI", "RAPOR"] as const).map((tab) => (
@@ -502,6 +514,7 @@ export default function OrtuDashboardPage() {
                   kmiIzin={childKmiIzin}
                   kmiPenilaian={childKmiPenilaian}
                   kmiHolidays={kmiHolidays}
+                  kmiMapel={kmiMapelList}
                   settings={settings}
                 />
               )}

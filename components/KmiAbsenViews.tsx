@@ -7,7 +7,7 @@ import type { KmiAbsensiStatus } from "@/lib/kmi-types";
 import { getKmiStatusBadgeClass, getSantriExternalHints } from "@/lib/kmi-utils";
 import { Card } from "@/components/ui/Card";
 
-const STATUSES: KmiAbsensiStatus[] = ["Hadir", "Izin", "Sakit", "Alpa"];
+const STATUSES: KmiAbsensiStatus[] = ["Hadir", "Terlambat", "Izin", "Sakit", "Alpa"];
 
 interface KmiAbsenSesiGridProps {
   santriList: Santri[];
@@ -65,7 +65,7 @@ export function KmiAbsenSesiGrid({
               </div>
             )}
 
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-5 gap-1">
               {STATUSES.map((st) => {
                 const active = curStatus === st;
                 return (

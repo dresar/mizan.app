@@ -159,6 +159,7 @@ export function Sidebar() {
       { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KMI" },
       { label: "Rekap & Ekspor KMI", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Rekap JP & unduh Excel/PDF" },
       { label: "Kategori KMI", href: "/admin/kmi-kategori", icon: <Sliders className="w-4 h-4" />, description: "Master kategori & libur KMI" },
+      { label: "Kurikulum KMI", href: "/admin/kmi-kurikulum", icon: <BookOpen className="w-4 h-4" />, description: "Mapel, jadwal & guru pengampu" },
       { label: "Pengaturan Nilai", href: "/admin/pengaturan-nilai", icon: <Settings className="w-4 h-4" />, description: "Konfigurasi bobot" },
       { label: "Pusat Notifikasi", href: "/admin/notifikasi", icon: <Bell className="w-4 h-4" />, description: "Kelola peringatan & info" },
       { label: "Feedback & Bug", href: "/admin/feedback", icon: <MessageSquarePlus className="w-4 h-4" />, description: "Masukan & analisis bug" },
@@ -179,16 +180,20 @@ export function Sidebar() {
       { label: "Data Santri", href: "/bk/santri", icon: <GraduationCap className="w-4 h-4" />, description: "Profil & rapor santri" },
       { label: "Absen Sholat", href: "/bk/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Presensi 7 waktu sholat" },
       { label: "Riwayat & Log", href: "/bk/history", icon: <Clock className="w-4 h-4" />, description: "Catatan sikap & presensi" },
+      { label: "Dashboard KMI", href: "/kmi/dashboard", icon: <GraduationCap className="w-4 h-4" />, description: "Monitoring akademik KMI" },
+      { label: "Data Santri KMI", href: "/kmi/santri", icon: <Users className="w-4 h-4" />, description: "Kehadiran & pelanggaran KBM" },
+      { label: "Rekap KMI", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Rekap kelayakan ujian" },
       { label: "Profil Pengasuhan", href: "/bk/profil", icon: <User className="w-4 h-4" />, description: "Data akun BK" }
     ];
   } else if (activeRole === "KMI") {
     navItems = [
-      { label: "Beranda KMI", href: "/kmi/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Ringkasan skor & hadir JP" },
-      { label: "Absen Sekolah JP", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Per sesi JP & matriks" },
+      { label: "Beranda KMI", href: "/kmi/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Ringkasan skor & hadir KBM" },
+      { label: "Kurikulum & Jadwal", href: "/kmi/kurikulum", icon: <BookOpen className="w-4 h-4" />, description: "Mapel, jadwal & guru pengampu" },
+      { label: "Absen KBM", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Presensi per mapel & jurnal" },
       { label: "Izin Sekolah KMI", href: "/kmi/izin", icon: <Ticket className="w-4 h-4" />, description: "Approval izin KMI mandiri" },
-      { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KMI" },
+      { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KBM" },
       { label: "Data Santri KMI", href: "/kmi/santri", icon: <Users className="w-4 h-4" />, description: "Skor KMI & syarat ujian" },
-      { label: "Rekap & Ekspor", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Laporan JP, Excel & PDF" },
+      { label: "Rekap & Ekspor", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Kelengkapan ujian, Excel & PDF" },
       { label: "Kategori & Libur", href: "/kmi/kategori", icon: <Sliders className="w-4 h-4" />, description: "Indikator & kalender KMI" },
       { label: "Profil KMI", href: "/kmi/profil", icon: <User className="w-4 h-4" />, description: "Akun bagian kurikulum" }
     ];
@@ -204,6 +209,11 @@ export function Sidebar() {
       { label: "Keaktifan Santri", href: "/bk/keaktifan", icon: <Sparkles className="w-4 h-4" />, description: "Kegiatan & ekstrakurikuler" },
       { label: "Catatan Musyrif", href: "/bk/catatan-musyrif", icon: <FileText className="w-4 h-4" />, description: "Catatan asrama & kamar" },
       { label: "Riwayat Penilaian", href: "/guru/riwayat", icon: <Clock className="w-4 h-4" />, description: "Daftar catatan santri" },
+      { label: "Dashboard KMI", href: "/kmi/dashboard", icon: <GraduationCap className="w-4 h-4" />, description: "Ringkasan akademik KMI" },
+      { label: "Absen KBM KMI", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Presensi mapel yang diampu" },
+      { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KBM" },
+      { label: "Data Santri KMI", href: "/kmi/santri", icon: <Users className="w-4 h-4" />, description: "Kehadiran & kelayakan ujian" },
+      { label: "Rekap KMI", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Rekap & ekspor akademik" },
       { label: "Profil Pembina", href: "/guru/profil", icon: <User className="w-4 h-4" />, description: "Data akun & tugas" }
     ];
   }

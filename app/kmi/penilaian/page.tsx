@@ -18,13 +18,17 @@ export default function KmiPenilaianPage() {
     santriList,
     kmiCategories,
     kmiPenilaianList,
+    kmiMapelList,
+    kmiJadwalList,
+    settings,
     addKmiPenilaian,
     deleteKmiPenilaianItem,
     showToast,
   } = useMizan();
 
   const effectiveUnit =
-    activeRole === "KMI" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
+    (activeRole === "KMI" || activeRole === "GURU") &&
+    (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
       ? currentUser.gender
       : "ALL";
 
@@ -41,8 +45,10 @@ export default function KmiPenilaianPage() {
   const [tingkat, setTingkat] = useState<KmiTingkat>("Ringan");
   const [score, setScore] = useState("-0.050");
   const [date, setDate] = useState(getWibTodayDate);
+  const [mapelId, setMapelId] = useState("");
   const [jpRange, setJpRange] = useState("");
   const [location, setLocation] = useState("");
+  const [followUp, setFollowUp] = useState("");
   const [notes, setNotes] = useState("");
   const [proofUrl, setProofUrl] = useState("");
   const [proofFileName, setProofFileName] = useState("");
@@ -62,6 +68,41 @@ export default function KmiPenilaianPage() {
     () => scopedSantri.find((s) => s.id === santriId) || scopedSantri[0],
     [scopedSantri, santriId]
   );
+
+  const mapelOptions = useMemo(() => {
+    const base = !activeSantri
+      ? kmiMapelList.filter((m) => m.isActive)
+      : kmiMapelList.filter((m) => {
+          const level = activeSantri.class.match(/^\d+/)?.[0] || "";
+          return (
+            m.isActive &&
+            (!m.gender || m.gender === "Semua" || m.gender === activeSantri.gender) &&
+            (!m.tingkat || m.tingkat === "Semua" || m.tingkat === level)
+          );
+        });
+    if (activeRole !== "GURU" || !activeSantri) return base;
+    const taught = new Set(
+      kmiJadwalList
+        .filter((j) => {
+          if (!j.isActive) return false;
+          if (j.class && activeSantri.class && j.class.toLowerCase() !== activeSantri.class.toLowerCase()) return false;
+          const assigned = Boolean(j.guruId || j.guruName);
+          if (!assigned) return true;
+          const matchId = Boolean(j.guruId && j.guruId === currentUser?.id);
+          const matchName = Boolean(
+            j.guruName &&
+              (j.guruName.toLowerCase() === (currentUser?.name || "").toLowerCase() ||
+                j.guruName.toLowerCase() === (currentUser?.username || "").toLowerCase())
+          );
+          return matchId || matchName;
+        })
+        .map((j) => j.mapelId)
+    );
+    return base.filter((m) => taught.has(m.id));
+  }, [kmiMapelList, activeSantri, activeRole, kmiJadwalList, currentUser]);
+
+  const activeMapelId = mapelOptions.some((m) => m.id === mapelId) ? mapelId : "";
+  const activeMapel = mapelOptions.find((m) => m.id === activeMapelId) || null;
 
   const applyCategoryPreset = (catId: string) => {
     setSelectedCatId(catId);
@@ -106,17 +147,24 @@ export default function KmiPenilaianPage() {
         tingkat,
         score: parseFloat(score) || 0,
         date,
+        mapelId: activeMapel?.id || "",
+        mapelName: activeMapel?.name || "",
         jpRange: jpRange.trim(),
         location: location.trim(),
+        followUp: followUp.trim(),
         notes: notes.trim(),
         proofUrl,
         proofFileName,
+        semester: settings?.activeSemester || "",
+        academicYear: settings?.kmiAcademicYear || "",
       });
       if (res.success) {
         setIndicatorText("");
         setNotes("");
         setJpRange("");
         setLocation("");
+        setFollowUp("");
+        setMapelId("");
         setProofUrl("");
         setProofFileName("");
         setSelectedCatId("");
@@ -194,6 +242,22 @@ export default function KmiPenilaianPage() {
               >
                 <option value="PELANGGARAN">Pelanggaran KMI</option>
                 <option value="PRESTASI">Prestasi Akademik</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Mata Pelajaran KBM</label>
+              <select
+                value={activeMapelId}
+                onChange={(e) => setMapelId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+              >
+                <option value="">-- Umum / Tanpa Mapel --</option>
+                {mapelOptions.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.code} • {m.name} ({m.kelompok})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -304,6 +368,17 @@ export default function KmiPenilaianPage() {
               </label>
             </div>
 
+            <div>
+              <label className="text-[11px] font-bold text-[#64748B] block mb-1">Tindak Lanjut Edukatif</label>
+              <input
+                type="text"
+                value={followUp}
+                onChange={(e) => setFollowUp(e.target.value)}
+                placeholder="Teguran lisan / tugas resume / panggil wali kelas"
+                className="w-full px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+              />
+            </div>
+
             <div className="sm:col-span-2 lg:col-span-3">
               <label className="text-[11px] font-bold text-[#64748B] block mb-1">Catatan</label>
               <input
@@ -385,7 +460,17 @@ export default function KmiPenilaianPage() {
                   {item.santriName} ({item.santriClass})
                 </p>
                 <p className="text-[11px] font-semibold text-[#A8833E]">{item.category}</p>
+                {item.mapelName && (
+                  <p className="text-[10px] font-bold text-[#1B4D3E] dark:text-emerald-300">
+                    Mapel: {item.mapelName}
+                  </p>
+                )}
                 <p className="text-xs text-[#475569] dark:text-slate-300 line-clamp-2">{item.indicatorText}</p>
+                {item.followUp && (
+                  <p className="text-[10px] text-[#64748B] dark:text-slate-400">
+                    Tindak lanjut: {item.followUp}
+                  </p>
+                )}
                 <p className="text-[10px] text-[#64748B]">
                   {item.date} {item.jpRange ? `| ${item.jpRange}` : ""} {item.location ? `| ${item.location}` : ""}
                 </p>

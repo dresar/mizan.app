@@ -10,35 +10,39 @@ import (
 	"gobackend/internal/models"
 )
 
-func TestExpectedKmiJpForDate(t *testing.T) {
+func TestKmiScheduleExpectedJp(t *testing.T) {
 	holidays := []models.KmiHolidayRecord{
-		{ID: "h1", Date: "2026-12-01", Keterangan: "Libur Nasional", Scope: "Semua"},
-		{ID: "h2", Date: "2026-12-02", Keterangan: "Kajian Putri", Scope: "Putri"},
+		{ID: "h1", Date: "2026-12-07", Keterangan: "Libur Nasional", Scope: "Putra"},
+	}
+	jadwal := []models.KmiJadwalRecord{
+		{ID: "j1", DayOfWeek: 1, JpSlot: 1, Class: "1A", Gender: "Putra", MapelID: "m1", MapelName: "Fiqih", IsActive: true},
+		{ID: "j2", DayOfWeek: 1, JpSlot: 2, Class: "1A", Gender: "Putra", MapelID: "m2", MapelName: "Nahwu", IsActive: true},
+		{ID: "j3", DayOfWeek: 2, JpSlot: 1, Class: "1A", Gender: "Putra", MapelID: "m1", MapelName: "Fiqih", IsActive: true},
+		{ID: "j4", DayOfWeek: 5, JpSlot: 1, Class: "1A", Gender: "Putra", MapelID: "m1", MapelName: "Fiqih", IsActive: false},
 	}
 
-	cases := []struct {
-		date   string
-		gender string
-		want   int
-	}{
-		{"2026-11-28", "Putra", 6},
-		{"2026-11-29", "Putri", 6},
-		{"2026-11-30", "Putra", 6},
-		{"2026-12-01", "Putra", 0},
-		{"2026-12-01", "Putri", 0},
-		{"2026-12-02", "Putri", 0},
-		{"2026-12-02", "Putra", 6},
-		{"2026-12-03", "Putra", 4},
-		{"2026-12-03", "Putri", 4},
-		{"2026-12-04", "Putra", 0},
-		{"2026-12-04", "Putri", 0},
+	if got := KmiExpectedJpFromSchedule("2026-12-07", "1A", "Putra", holidays, jadwal); got != 0 {
+		t.Fatalf("holiday Putra: got %d want 0", got)
 	}
-
-	for _, tc := range cases {
-		got := ExpectedKmiJpForDate(tc.date, tc.gender, holidays)
-		if got != tc.want {
-			t.Fatalf("date=%s gender=%s: got %d want %d", tc.date, tc.gender, got, tc.want)
-		}
+	if got := KmiExpectedJpFromSchedule("2026-12-07", "1A", "Putri", holidays, jadwal); got != 0 {
+		t.Fatalf("class 1A Putri no schedule: got %d want 0", got)
+	}
+	noHoliday := []models.KmiHolidayRecord{}
+	if got := KmiExpectedJpFromSchedule("2026-12-07", "1A", "Putra", noHoliday, jadwal); got != 2 {
+		t.Fatalf("monday slots: got %d want 2", got)
+	}
+	if got := KmiExpectedJpFromSchedule("2026-12-08", "1A", "Putra", noHoliday, jadwal); got != 1 {
+		t.Fatalf("tuesday slots: got %d want 1", got)
+	}
+	if got := KmiExpectedJpFromSchedule("2026-12-11", "1A", "Putra", noHoliday, jadwal); got != 0 {
+		t.Fatalf("inactive slot should not count: got %d want 0", got)
+	}
+	sesi, ok := KmiSessionForSlot("2026-12-08", "1A", "Putra", 1, noHoliday, jadwal)
+	if !ok || sesi.MapelName != "Fiqih" {
+		t.Fatalf("session lookup mismatch: ok=%v sesi=%+v", ok, sesi)
+	}
+	if _, ok := KmiSessionForSlot("2026-12-08", "1A", "Putra", 4, noHoliday, jadwal); ok {
+		t.Fatalf("unexpected session for empty slot")
 	}
 }
 
@@ -110,6 +114,9 @@ func TestKmiScoresAndGenderIsolation(t *testing.T) {
 	}
 	if KmiAbsensiScoreForStatus("Alpa", s) != -0.05 {
 		t.Fatalf("alpa score mismatch")
+	}
+	if KmiAbsensiScoreForStatus("Terlambat", s) != -0.01 {
+		t.Fatalf("terlambat score mismatch")
 	}
 
 	app := fiber.New()

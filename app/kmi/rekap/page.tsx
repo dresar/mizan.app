@@ -12,8 +12,18 @@ import { Card } from "@/components/ui/Card";
 const PAGE_SIZE = 20;
 
 export default function KmiRekapPage() {
-  const { activeRole, currentUser, santriList, kelasList, kmiAbsensiList, kmiPenilaianList, kmiHolidays, settings } =
-    useMizan();
+  const {
+    activeRole,
+    currentUser,
+    santriList,
+    kelasList,
+    kmiAbsensiList,
+    kmiPenilaianList,
+    kmiHolidays,
+    kmiMapelList,
+    kmiJurnalList,
+    settings,
+  } = useMizan();
 
   const [unitFilter, setUnitFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [classFilter, setClassFilter] = useState("ALL");
@@ -62,7 +72,7 @@ export default function KmiRekapPage() {
               Rekap & Ekspor Akademik KMI
             </h1>
             <p className="text-xs text-[#64748B] dark:text-slate-400">
-              Laporan lengkap kehadiran per JP, hari efektif, skor KMI, dan syarat ujian.
+              Laporan kehadiran per mata pelajaran, kelayakan ujian, skor KMI, prestasi & pelanggaran KBM.
             </p>
           </div>
 
@@ -70,7 +80,16 @@ export default function KmiRekapPage() {
             <button
               type="button"
               onClick={() =>
-                exportKmiRekapExcel(scopedSantri, scopedAbsensi, scopedPenilaian, kmiHolidays, settings, unitTitle)
+                exportKmiRekapExcel(
+                  scopedSantri,
+                  scopedAbsensi,
+                  scopedPenilaian,
+                  kmiHolidays,
+                  settings,
+                  unitTitle,
+                  kmiMapelList,
+                  kmiJurnalList
+                )
               }
               className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
@@ -79,7 +98,7 @@ export default function KmiRekapPage() {
             </button>
             <button
               type="button"
-              onClick={() => exportKmiRekapPdf(scopedSantri, scopedAbsensi, kmiHolidays, settings, unitTitle)}
+              onClick={() => exportKmiRekapPdf(scopedSantri, scopedAbsensi, kmiHolidays, settings, unitTitle, kmiMapelList)}
               className="px-3.5 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -143,16 +162,16 @@ export default function KmiRekapPage() {
                 <th className="py-2 px-2">Kelas</th>
                 <th className="py-2 px-2">Skor KMI</th>
                 <th className="py-2 px-2">Status KMI</th>
-                <th className="py-2 px-2">H / I / S / A (Wajib)</th>
+                <th className="py-2 px-2">H / T / I / S / A (Total)</th>
                 <th className="py-2 px-2">Hadir %</th>
-                <th className="py-2 px-2">Efektif</th>
+                <th className="py-2 px-2">Mapel Kritis</th>
                 <th className="py-2 px-2">Syarat Ujian</th>
                 <th className="py-2 pl-2 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
               {paged.map((s) => {
-                const st = calculateKmiStatsForSantri(s, kmiAbsensiList, kmiHolidays, settings);
+                const st = calculateKmiStatsForSantri(s, kmiAbsensiList, kmiHolidays, settings, kmiMapelList);
                 return (
                   <tr key={s.id}>
                     <td className="py-2.5 pr-3 font-bold text-[#172033] dark:text-slate-100 whitespace-nowrap">
@@ -169,10 +188,18 @@ export default function KmiRekapPage() {
                       </span>
                     </td>
                     <td className="py-2.5 px-2 font-mono">
-                      {st.hadirJp}/{st.izinJp}/{st.sakitJp}/{st.alpaJp} ({st.wajibJp})
+                      {st.hadirJp}/{st.terlambatJp}/{st.izinJp}/{st.sakitJp}/{st.alpaJp} ({st.wajibJp})
                     </td>
                     <td className="py-2.5 px-2 font-bold">{st.attendancePct.toFixed(1)}%</td>
-                    <td className="py-2.5 px-2">{st.effectiveDays.toFixed(2)} hr</td>
+                    <td className="py-2.5 px-2">
+                      {st.mapelWarnings.length > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          {st.mapelWarnings.length} mapel
+                        </span>
+                      ) : (
+                        <span className="text-[#94A3B8]">-</span>
+                      )}
+                    </td>
                     <td className="py-2.5 px-2">
                       {st.statusInfo.examWarning ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">

@@ -25,6 +25,7 @@ export function useOrtuSantri() {
     kmiIzinList,
     kmiPenilaianList,
     kmiHolidays,
+    kmiMapelList,
     showToast
   } = useMizan();
 
@@ -222,6 +223,7 @@ export function useOrtuSantri() {
     childKmiIzin,
     childKmiPenilaian,
     kmiHolidays,
+    kmiMapelList,
     childFeedbacks,
     disciplineStatus,
     waContactUrl

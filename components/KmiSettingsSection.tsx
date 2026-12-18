@@ -56,16 +56,42 @@ export function KmiSettingsSection({ formState, onChange }: KmiSettingsSectionPr
         {numField("Batas Minimal Aman (< Awal -> Pembinaan)", "kmiPembinaanMin", 55, "0.5")}
         {numField("Batas Minimal Pembinaan (< -> SP 1 KMI)", "kmiSp1Min", 40, "0.5")}
         {numField("Batas Minimal SP 1 KMI (< -> SP 2 KMI)", "kmiSp2Min", 25, "0.5")}
-        {numField("Syarat Hadir Ujian (%)", "kmiMinAttendancePct", 75, "1")}
+        {numField("Syarat Hadir Ujian / Batas Kritis (%)", "kmiMinAttendancePct", 75, "1")}
+        {numField("Ambang Batas Aman Mapel (%)", "kmiSafeAttendancePct", 80, "1")}
         {numField("Maksimal Alpa Ujian (JP)", "kmiMaxAlpaJpUjian", 12, "1")}
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-[#64748B] dark:text-slate-400 uppercase block">
+            Tahun Ajaran KMI
+          </label>
+          <input
+            type="text"
+            value={formState.kmiAcademicYear ?? ""}
+            onChange={(e) => onChange({ kmiAcademicYear: e.target.value })}
+            placeholder="2026/2027"
+            className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700 text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#1B4D3E]"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-[#64748B] dark:text-slate-400 uppercase block">
+            Semester Aktif (Rapor & KMI)
+          </label>
+          <input
+            type="text"
+            value={formState.activeSemester ?? ""}
+            onChange={(e) => onChange({ activeSemester: e.target.value })}
+            placeholder="Ganjil 2026/2027"
+            className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700 text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#1B4D3E]"
+          />
+        </div>
       </div>
 
       <div className="pt-2 border-t border-[#E2EBF4] dark:border-slate-800">
         <p className="text-[11px] font-bold text-[#172033] dark:text-slate-200 mb-2">
           Bobot Poin Per Jam Pelajaran (JP)
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {numField("Hadir / JP", "kmiAbsenHadirScore", 0.01)}
+          {numField("Terlambat / JP", "kmiAbsenTerlambatScore", -0.01)}
           {numField("Izin / JP", "kmiAbsenIzinScore", 0)}
           {numField("Sakit / JP", "kmiAbsenSakitScore", 0)}
           {numField("Alpa / JP", "kmiAbsenAlpaScore", -0.05)}

@@ -1,10 +1,12 @@
-export type KmiAbsensiStatus = "Hadir" | "Izin" | "Sakit" | "Alpa";
+export type KmiAbsensiStatus = "Hadir" | "Terlambat" | "Izin" | "Sakit" | "Alpa";
 
 export type KmiApprovalStatus = "MENUNGGU" | "DISETUJUI" | "DITOLAK";
 
 export type KmiPenilaianType = "PRESTASI" | "PELANGGARAN";
 
 export type KmiTingkat = "Ringan" | "Sedang" | "Berat";
+
+export type KmiAttendanceGrade = "AMAN" | "PERINGATAN" | "KRITIS";
 
 export interface KmiAbsensiRecord {
   id: string;
@@ -16,11 +18,64 @@ export interface KmiAbsensiRecord {
   petugasName: string;
   date: string;
   jpSlot: number;
+  mapelId?: string;
+  mapelName?: string;
+  jadwalId?: string;
+  semester?: string;
+  academicYear?: string;
   status: KmiAbsensiStatus;
   scoreImpact: number;
   izinId?: string;
   notes?: string;
+  updatedBy?: string;
+  updatedAt?: string;
   createdAt: string;
+}
+
+export interface KmiMapelRecord {
+  id: string;
+  code: string;
+  name: string;
+  kelompok: string;
+  tingkat: string;
+  gender: "Semua" | "Putra" | "Putri" | string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface KmiJadwalRecord {
+  id: string;
+  dayOfWeek: number;
+  jpSlot: number;
+  class: string;
+  gender: "Semua" | "Putra" | "Putri" | string;
+  mapelId: string;
+  mapelName: string;
+  guruId?: string;
+  guruName?: string;
+  academicYear?: string;
+  semester?: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface KmiJurnalRecord {
+  id: string;
+  date: string;
+  class: string;
+  gender: "Putra" | "Putri" | string;
+  jpSlot: number;
+  mapelId?: string;
+  mapelName?: string;
+  materi: string;
+  guruId?: string;
+  guruName?: string;
+  semester?: string;
+  academicYear?: string;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export interface KmiIzinSekolahRecord {
@@ -75,11 +130,18 @@ export interface KmiPenilaianRecord {
   tingkat: KmiTingkat | string;
   score: number;
   date: string;
+  mapelId?: string;
+  mapelName?: string;
   jpRange?: string;
   location?: string;
+  followUp?: string;
   notes?: string;
   proofUrl?: string;
   proofFileName?: string;
+  semester?: string;
+  academicYear?: string;
+  updatedBy?: string;
+  updatedAt?: string;
   createdAt: string;
 }
 
@@ -94,16 +156,37 @@ export interface KmiAcademicStatusInfo {
   examWarningReason: string;
 }
 
+export interface KmiMapelAttendanceStat {
+  mapelId: string;
+  mapelName: string;
+  kelompok?: string;
+  totalSessions: number;
+  hadir: number;
+  terlambat: number;
+  izin: number;
+  sakit: number;
+  alpa: number;
+  attendancePct: number;
+  grade: KmiAttendanceGrade;
+  label: string;
+  textClass: string;
+  bg: string;
+  border: string;
+}
+
 export interface KmiComputedStats {
   hadirJp: number;
   izinJp: number;
   sakitJp: number;
   alpaJp: number;
+  terlambatJp: number;
   wajibJp: number;
   attendancePct: number;
   effectiveDays: number;
   kmiScore: number;
   statusInfo: KmiAcademicStatusInfo;
+  perMapel: KmiMapelAttendanceStat[];
+  mapelWarnings: string[];
 }
 
 export interface KmiExternalHint {

@@ -9,8 +9,19 @@ import { Card } from "@/components/ui/Card";
 import { calculateKmiStatsForSantri, formatKmiScore3, getKmiDayLabel, getWibTodayDate } from "@/lib/kmi-utils";
 
 export default function KmiDashboardPage() {
-  const { activeRole, currentUser, santriList, kmiAbsensiList, kmiIzinList, kmiPenilaianList, kmiHolidays, settings } =
-    useMizan();
+  const {
+    activeRole,
+    currentUser,
+    santriList,
+    kmiAbsensiList,
+    kmiIzinList,
+    kmiPenilaianList,
+    kmiHolidays,
+    kmiMapelList,
+    kmiJadwalList,
+    kmiJurnalList,
+    settings,
+  } = useMizan();
 
   const [unitFilter, setUnitFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
 
@@ -28,9 +39,9 @@ export default function KmiDashboardPage() {
     () =>
       scopedSantri.map((s) => ({
         santri: s,
-        stats: calculateKmiStatsForSantri(s, kmiAbsensiList, kmiHolidays, settings),
+        stats: calculateKmiStatsForSantri(s, kmiAbsensiList, kmiHolidays, settings, kmiMapelList),
       })),
-    [scopedSantri, kmiAbsensiList, kmiHolidays, settings]
+    [scopedSantri, kmiAbsensiList, kmiHolidays, settings, kmiMapelList]
   );
 
   const avgScore = useMemo(() => {
@@ -63,8 +74,24 @@ export default function KmiDashboardPage() {
   );
 
   const todayInfo = useMemo(
-    () => getKmiDayLabel(getWibTodayDate(), effectiveUnit === "ALL" ? "Putra" : effectiveUnit, kmiHolidays),
-    [effectiveUnit, kmiHolidays]
+    () =>
+      getKmiDayLabel(
+        getWibTodayDate(),
+        effectiveUnit === "ALL" ? "Putra" : effectiveUnit,
+        kmiHolidays,
+        kmiJadwalList
+      ),
+    [effectiveUnit, kmiHolidays, kmiJadwalList]
+  );
+
+  const recentJurnal = useMemo(
+    () =>
+      kmiJurnalList
+        .filter((j) => effectiveUnit === "ALL" || j.gender === effectiveUnit || j.gender === "Semua")
+        .slice()
+        .sort((a, b) => `${b.date}-${b.jpSlot}`.localeCompare(`${a.date}-${a.jpSlot}`))
+        .slice(0, 10),
+    [kmiJurnalList, effectiveUnit]
   );
 
   return (
@@ -76,7 +103,7 @@ export default function KmiDashboardPage() {
               Dashboard Kurikulum & Akademik KMI
             </h1>
             <p className="text-xs text-[#64748B] dark:text-slate-400">
-              {todayInfo.dayName}, {getWibTodayDate()} ({todayInfo.expectedJp === 0 ? todayInfo.holidayNote || "Libur Sekolah" : `${todayInfo.expectedJp} JP Wajib`})
+              Kulliyyatul Mu&apos;allimin Al-Islamiyyah / Kulliyyatul Mu&apos;allimat Al-Islamiyyah • {todayInfo.dayName}, {getWibTodayDate()} ({todayInfo.expectedJp === 0 ? todayInfo.holidayNote || "Libur Sekolah" : `${todayInfo.expectedJp} JP Terjadwal`})
               {activeRole === "KMI" ? ` | Unit ${effectiveUnit}` : ""}
             </p>
           </div>
@@ -139,28 +166,43 @@ export default function KmiDashboardPage() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-          <Link href="/kmi/absen" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
-            <CalendarCheck className="w-5 h-5 text-[#1B4D3E] shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Absen</p>
-              <p className="text-[10px] text-[#64748B]">Presensi per JP / Matriks</p>
-            </div>
-          </Link>
-          <Link href="/kmi/izin" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
-            <Ticket className="w-5 h-5 text-[#C5A059] shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Izin</p>
-              <p className="text-[10px] text-[#64748B]">Persetujuan KMI mandiri</p>
-            </div>
-          </Link>
-          <Link href="/kmi/penilaian" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
-            <Award className="w-5 h-5 text-amber-600 shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Penilaian</p>
-              <p className="text-[10px] text-[#64748B]">Prestasi & pelanggaran KMI</p>
-            </div>
-          </Link>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3.5">
+          {(activeRole === "KMI" || activeRole === "SUPER_ADMIN") && (
+            <Link href="/kmi/kurikulum" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
+              <GraduationCap className="w-5 h-5 text-[#1B4D3E] shrink-0" />
+              <div>
+                <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Kurikulum</p>
+                <p className="text-[10px] text-[#64748B]">Mapel & Jadwal KBM</p>
+              </div>
+            </Link>
+          )}
+          {(activeRole === "KMI" || activeRole === "SUPER_ADMIN" || activeRole === "GURU") && (
+            <Link href="/kmi/absen" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
+              <CalendarCheck className="w-5 h-5 text-[#1B4D3E] shrink-0" />
+              <div>
+                <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Absen</p>
+                <p className="text-[10px] text-[#64748B]">Presensi per Mapel / JP</p>
+              </div>
+            </Link>
+          )}
+          {(activeRole === "KMI" || activeRole === "SUPER_ADMIN") && (
+            <Link href="/kmi/izin" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
+              <Ticket className="w-5 h-5 text-[#C5A059] shrink-0" />
+              <div>
+                <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Izin</p>
+                <p className="text-[10px] text-[#64748B]">Persetujuan KMI mandiri</p>
+              </div>
+            </Link>
+          )}
+          {(activeRole === "KMI" || activeRole === "SUPER_ADMIN" || activeRole === "GURU") && (
+            <Link href="/kmi/penilaian" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
+              <Award className="w-5 h-5 text-amber-600 shrink-0" />
+              <div>
+                <p className="text-xs font-bold text-[#172033] dark:text-slate-100">Penilaian</p>
+                <p className="text-[10px] text-[#64748B]">Prestasi & pelanggaran KMI</p>
+              </div>
+            </Link>
+          )}
           <Link href="/kmi/rekap" className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2EBF4] dark:border-slate-800 hover:border-[#1B4D3E] transition-colors flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-emerald-700 shrink-0" />
             <div>
@@ -239,6 +281,39 @@ export default function KmiDashboardPage() {
             )}
           </Card>
         </div>
+
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs sm:text-sm font-bold text-[#172033] dark:text-slate-100">
+              Jurnal Materi KBM Terbaru ({recentJurnal.length})
+            </h2>
+            <Link href="/kmi/absen" className="text-[11px] font-bold text-[#1B4D3E] hover:underline">
+              Input / Lihat
+            </Link>
+          </div>
+          {recentJurnal.length === 0 ? (
+            <p className="text-xs text-[#64748B]">Belum ada jurnal materi KBM yang tercatat.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {recentJurnal.map((j) => (
+                <div key={j.id} className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2EBF4] dark:border-slate-700 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#172033] dark:text-slate-100">
+                      {j.date} • Kelas {j.class} • JP {j.jpSlot}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#1B4D3E] dark:text-emerald-300">
+                      {j.mapelName || "-"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#475569] dark:text-slate-300">{j.materi || "Materi belum diisi"}</p>
+                  <p className="text-[10px] text-[#94A3B8]">
+                    {j.guruName || "Guru pengampu"} {j.semester ? `• ${j.semester}` : ""}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
     </RoleShell>
   );

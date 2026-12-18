@@ -379,8 +379,11 @@ export interface AppSettings {
   kmiAbsenIzinScore?: number;
   kmiAbsenSakitScore?: number;
   kmiAbsenAlpaScore?: number;
+  kmiAbsenTerlambatScore?: number;
   kmiMinAttendancePct?: number;
+  kmiSafeAttendancePct?: number;
   kmiMaxAlpaJpUjian?: number;
+  kmiAcademicYear?: string;
   kmiPrestasiRingan?: number;
   kmiPrestasiSedang?: number;
   kmiPrestasiBerat?: number;
@@ -451,8 +454,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   kmiAbsenIzinScore: 0.0,
   kmiAbsenSakitScore: 0.0,
   kmiAbsenAlpaScore: -0.05,
+  kmiAbsenTerlambatScore: -0.01,
   kmiMinAttendancePct: 75,
+  kmiSafeAttendancePct: 80,
   kmiMaxAlpaJpUjian: 12,
+  kmiAcademicYear: "2026/2027",
   kmiPrestasiRingan: 0.05,
   kmiPrestasiSedang: 0.1,
   kmiPrestasiBerat: 0.25,

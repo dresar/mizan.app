@@ -14,6 +14,13 @@ interface RoleShellProps {
   children: React.ReactNode;
 }
 
+const KMI_GURU_ROUTES = ["/kmi/dashboard", "/kmi/absen", "/kmi/penilaian", "/kmi/santri", "/kmi/rekap"];
+const KMI_PENGASUHAN_ROUTES = ["/kmi/dashboard", "/kmi/santri", "/kmi/rekap"];
+
+function matchesRoute(pathname: string, route: string): boolean {
+  return pathname === route || pathname.startsWith(route + "/");
+}
+
 export function RoleShell({ children }: RoleShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -49,14 +56,21 @@ export function RoleShell({ children }: RoleShellProps) {
     }
 
     if (pathname.startsWith("/kmi")) {
-      if (activeRole !== "SUPER_ADMIN") {
-        if (activeRole === "PENGASUHAN") {
-          router.replace("/bk/dashboard");
-        } else if (activeRole === "ORTU") {
-          router.replace("/ortu/dashboard");
-        } else {
-          router.replace("/guru/dashboard");
-        }
+      const allowedGuru = KMI_GURU_ROUTES.some((r) => matchesRoute(pathname, r));
+      const allowedPengasuhan = KMI_PENGASUHAN_ROUTES.some((r) => matchesRoute(pathname, r));
+      if (
+        activeRole === "SUPER_ADMIN" ||
+        (activeRole === "GURU" && allowedGuru) ||
+        (activeRole === "PENGASUHAN" && allowedPengasuhan)
+      ) {
+        return;
+      }
+      if (activeRole === "PENGASUHAN") {
+        router.replace("/bk/dashboard");
+      } else if (activeRole === "ORTU") {
+        router.replace("/ortu/dashboard");
+      } else {
+        router.replace("/guru/dashboard");
       }
       return;
     }
@@ -138,10 +152,13 @@ export function RoleShell({ children }: RoleShellProps) {
         "/admin/users",
         "/admin/kategori-pelanggaran",
         "/admin/kmi-kategori",
+        "/admin/kmi-kurikulum",
         "/kmi/dashboard",
+        "/kmi/kurikulum",
         "/kmi/absen",
         "/kmi/izin",
         "/kmi/penilaian",
+        "/kmi/santri",
         "/kmi/rekap",
         "/admin/pengaturan-nilai",
         "/admin/notifikasi",
@@ -153,6 +170,7 @@ export function RoleShell({ children }: RoleShellProps) {
     } else if (activeRole === "KMI") {
       routes.push(
         "/kmi/dashboard",
+        "/kmi/kurikulum",
         "/kmi/absen",
         "/kmi/izin",
         "/kmi/penilaian",
@@ -173,7 +191,10 @@ export function RoleShell({ children }: RoleShellProps) {
         "/bk/santri",
         "/bk/absen",
         "/bk/history",
-        "/bk/profil"
+        "/bk/profil",
+        "/kmi/dashboard",
+        "/kmi/santri",
+        "/kmi/rekap"
       );
     } else if (activeRole === "GURU") {
       routes.push(
@@ -182,7 +203,12 @@ export function RoleShell({ children }: RoleShellProps) {
         "/guru/input-penilaian",
         "/bk/keaktifan",
         "/guru/riwayat",
-        "/guru/profil"
+        "/guru/profil",
+        "/kmi/dashboard",
+        "/kmi/absen",
+        "/kmi/penilaian",
+        "/kmi/santri",
+        "/kmi/rekap"
       );
     }
 
@@ -214,7 +240,10 @@ export function RoleShell({ children }: RoleShellProps) {
       return pathname.startsWith("/kmi");
     }
     if (pathname.startsWith("/kmi")) {
-      return activeRole === "SUPER_ADMIN";
+      if (activeRole === "SUPER_ADMIN") return true;
+      if (activeRole === "GURU") return KMI_GURU_ROUTES.some((r) => matchesRoute(pathname, r));
+      if (activeRole === "PENGASUHAN") return KMI_PENGASUHAN_ROUTES.some((r) => matchesRoute(pathname, r));
+      return false;
     }
     if (pathname.startsWith("/satpam")) {
       return activeRole === "SUPER_ADMIN" || activeRole === "PENGASUHAN";

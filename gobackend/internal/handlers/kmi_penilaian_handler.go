@@ -50,16 +50,19 @@ func GetKmiPenilaian(c *fiber.Ctx) error {
 		SELECT
 			id, santri_id, santri_name, COALESCE(santri_class, ''), COALESCE(gender, 'Putra'),
 			COALESCE(petugas_id, ''), COALESCE(petugas_name, ''), type, category,
-			indicator_text, tingkat, score, date, COALESCE(jp_range, ''),
-			COALESCE(location, ''), COALESCE(notes, ''), COALESCE(proof_url, ''),
-			COALESCE(proof_file_name, ''),
+			indicator_text, tingkat, score, date,
+			COALESCE(mapel_id, ''), COALESCE(mapel_name, ''), COALESCE(jp_range, ''),
+			COALESCE(location, ''), COALESCE(follow_up, ''), COALESCE(notes, ''),
+			COALESCE(proof_url, ''), COALESCE(proof_file_name, ''),
+			COALESCE(semester, ''), COALESCE(academic_year, ''), COALESCE(updated_by, ''),
+			COALESCE(to_char(updated_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI'), ''),
 			to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI')
 		FROM kmi_penilaian
 		WHERE 1=1
 	`
 	var args []interface{}
 
-	actorGender := ResolveKmiActorGender(ctx, pool, c)
+	actorGender := ResolveStaffGender(ctx, pool, c)
 	genderFilter := strings.TrimSpace(c.Query("gender"))
 	if actorGender != "" {
 		genderFilter = actorGender
@@ -71,6 +74,10 @@ func GetKmiPenilaian(c *fiber.Ctx) error {
 	if pType := strings.TrimSpace(c.Query("type")); pType != "" && pType != "ALL" {
 		args = append(args, pType)
 		sql += fmt.Sprintf(" AND type = $%d", len(args))
+	}
+	if mid := strings.TrimSpace(c.Query("mapelId")); mid != "" {
+		args = append(args, mid)
+		sql += fmt.Sprintf(" AND mapel_id = $%d", len(args))
 	}
 	if sid := strings.TrimSpace(c.Query("santriId")); sid != "" {
 		args = append(args, sid)
@@ -97,8 +104,12 @@ func GetKmiPenilaian(c *fiber.Ctx) error {
 		if err := rows.Scan(
 			&r.ID, &r.SantriID, &r.SantriName, &r.SantriClass, &r.Gender,
 			&r.PetugasID, &r.PetugasName, &r.Type, &r.Category, &r.IndicatorText,
-			&r.Tingkat, &r.Score, &r.Date, &r.JpRange, &r.Location,
-			&r.Notes, &r.ProofURL, &r.ProofFileName, &r.CreatedAt,
+			&r.Tingkat, &r.Score, &r.Date,
+			&r.MapelID, &r.MapelName, &r.JpRange,
+			&r.Location, &r.FollowUp, &r.Notes,
+			&r.ProofURL, &r.ProofFileName,
+			&r.Semester, &r.AcademicYear, &r.UpdatedBy,
+			&r.UpdatedAt, &r.CreatedAt,
 		); err == nil {
 			list = append(list, r)
 		}
@@ -142,7 +153,8 @@ func CreateKmiPenilaian(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
+		userID, userName, _, role := ResolveActorIdentity(ctx, pool, c)
 		holidays := LoadKmiHolidays(ctx, pool)
 		settings := LoadKmiSettings(ctx, pool)
 
@@ -172,6 +184,40 @@ func CreateKmiPenilaian(h *hub.Hub) fiber.Handler {
 			return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak untuk unit "+sGender)
 		}
 
+		mapelID := strings.TrimSpace(body.MapelID)
+		mapelName := strings.TrimSpace(body.MapelName)
+		if mapelID != "" {
+			if err := tx.QueryRow(ctx, "SELECT name FROM kmi_mapel WHERE id = $1", mapelID).Scan(&mapelName); err != nil {
+				return utils.SendError(c, fiber.StatusBadRequest, "Mapel KMI tidak ditemukan")
+			}
+			if role == models.RoleGuru {
+				var taught int
+				_ = tx.QueryRow(ctx, `
+					SELECT COUNT(*)::int FROM kmi_jadwal
+					WHERE mapel_id = $1 AND (class = $2 OR class = '')
+						AND (COALESCE(guru_id, '') = '' OR guru_id = $3 OR LOWER(COALESCE(guru_name, '')) = LOWER($4))
+				`, mapelID, sClass, userID, userName).Scan(&taught)
+				if taught == 0 {
+					return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Anda tidak mengampu mapel ini pada kelas santri")
+				}
+			}
+		} else if role == models.RoleGuru && strings.EqualFold(actorGender, sGender) {
+			mapelID = ""
+		}
+
+		semester := strings.TrimSpace(body.Semester)
+		if semester == "" {
+			semester = settings.ActiveSemester
+		}
+		year := strings.TrimSpace(body.AcademicYear)
+		if year == "" {
+			year = settings.AcademicYear
+		}
+		updatedBy := userName
+		if updatedBy == "" {
+			updatedBy = body.PetugasName
+		}
+
 		id := fmt.Sprintf("kmip-%d-%s", time.Now().UnixNano(), body.SantriID)
 		category := strings.TrimSpace(body.Category)
 		if category == "" {
@@ -192,24 +238,32 @@ func CreateKmiPenilaian(h *hub.Hub) fiber.Handler {
 			Tingkat:       tingkat,
 			Score:         score,
 			Date:          tgl,
+			MapelID:       mapelID,
+			MapelName:     mapelName,
 			JpRange:       strings.TrimSpace(body.JpRange),
 			Location:      strings.TrimSpace(body.Location),
+			FollowUp:      strings.TrimSpace(body.FollowUp),
 			Notes:         strings.TrimSpace(body.Notes),
 			ProofURL:      strings.TrimSpace(body.ProofURL),
 			ProofFileName: strings.TrimSpace(body.ProofFileName),
+			Semester:      semester,
+			AcademicYear:  year,
+			UpdatedBy:     updatedBy,
 		}
 
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO kmi_penilaian (
 				id, santri_id, santri_name, santri_class, gender,
 				petugas_id, petugas_name, type, category, indicator_text,
-				tingkat, score, date, jp_range, location, notes,
-				proof_url, proof_file_name, created_at
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
+				tingkat, score, date, mapel_id, mapel_name, jp_range, location,
+				follow_up, notes, proof_url, proof_file_name,
+				semester, academic_year, updated_by, updated_at, created_at
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,NOW(),NOW())
 		`, rec.ID, rec.SantriID, rec.SantriName, rec.SantriClass, rec.Gender,
 			rec.PetugasID, rec.PetugasName, rec.Type, rec.Category, rec.IndicatorText,
-			rec.Tingkat, rec.Score, rec.Date, rec.JpRange, rec.Location, rec.Notes,
-			rec.ProofURL, rec.ProofFileName); err != nil {
+			rec.Tingkat, rec.Score, rec.Date, rec.MapelID, rec.MapelName, rec.JpRange, rec.Location,
+			rec.FollowUp, rec.Notes, rec.ProofURL, rec.ProofFileName,
+			rec.Semester, rec.AcademicYear, rec.UpdatedBy); err != nil {
 			return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 		}
 
@@ -245,7 +299,7 @@ func DeleteKmiPenilaian(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
 		holidays := LoadKmiHolidays(ctx, pool)
 		settings := LoadKmiSettings(ctx, pool)
 

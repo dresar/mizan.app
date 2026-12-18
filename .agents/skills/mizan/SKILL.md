@@ -27,6 +27,7 @@ Pesantren Modern Raudhatussalam Mahato (Gambangan, Mahato, Tambusai Utara, Rokan
 - **`GURU`** (`agung` Putra / `annurul` Putri, `RDS123`) → `/guru/dashboard`
   - Menu: Beranda, Daftar Santri (`/guru/santri` & `/guru/santri/[id]`), Input Penilaian (`/guru/input-penilaian`), Keaktifan (`/bk/keaktifan`), Riwayat Penilaian (`/guru/riwayat`), Profil (`/guru/absen` diarahkan ke `/bk/absen`).
 - **`SATPAM`** (`satpam` / `password123`) → `/satpam` (Scan QR Keluar & Kembali Gerbang).
+- **`KMI`** (`kmi_putra` / `kmi_putri`, `RDS123`) → `/kmi/dashboard` (Bagian Kurikulum Kulliyyatul Mu'allimin/mu'allimat Al-Islamiyyah; isolasi gender ketat; master mapel/jadwal, absensi KBM per mapel + Terlambat + jurnal, prestasi & pelanggaran KBM, rekap kelayakan ujian). `GURU` pengampu & `PENGASUHAN` (wali kelas/musyrif akademik) dapat mengakses monitoring/input KMI terbatas sesuai gender.
 - **`ORTU`** (`ortu` atau No. Stambuk/NIS santri, `RDS1234` / `password123`) → `/ortu/dashboard`, `/ortu/pelanggaran` (detail pelanggaran & sanggahan), `/ortu/tahfidz`, `/ortu/perizinan`, `/ortu/masukan`, `/ortu/akun`.
 - **Isolasi Gender Ketat**: Akun `PENGASUHAN` dan `GURU` Putra hanya mengakses santri Putra; akun Putri hanya santriwati Putri (divalidasi di frontend dan Go API).
 - **Peta Sistem Lengkap**: Lihat `docs/AI_SYSTEM_MAP.md` untuk daftar lengkap rute, endpoint API, 20 tabel DB aktif (`schema.sql`), dan checklist debugging.
@@ -52,6 +53,12 @@ Pesantren Modern Raudhatussalam Mahato (Gambangan, Mahato, Tambusai Utara, Rokan
 - **Rapor Mental PDF & Nilai Materi**:
   - Tombol **Lihat PDF** (tab baru / `#mizan-pdf-preview-overlay`) & **Unduh**.
   - Nilai Materi (`/bk/nilai-materi`) otomatis dilampirkan sebagai halaman tambahan pada Rapor PDF.
+- **Modul Kurikulum & KBM KMI (v2.0)**:
+  - Master `kmi_mapel` (kitab/agama/umum), `kmi_jadwal` (hari, JP, kelas, mapel, guru pengampu), `kmi_jurnal` (materi KBM per sesi).
+  - Absensi sesi KBM per mapel: status `Hadir`, `Terlambat`, `Izin`, `Sakit`, `Alpa`; persentase per mapel = `(Total Sesi Hadir / Total Sesi Terlaksana) × 100%`; ambang batas dari pengaturan (`kmiSafeAttendancePct` default 80 untuk Aman, `kmiMinAttendancePct` default 75 untuk Kritis).
+  - Prestasi akademik & pelanggaran KBM terhubung mapel, semester/tahun ajaran aktif (`activeSemester`, `kmiAcademicYear`), tindak lanjut edukatif, dan audit `updated_by/updated_at`.
+  - Dashboard wali santri menampilkan kartu kehadiran per mata pelajaran secara permanen di beranda + log prestasi/pelanggaran KBM.
+  - Rekap kelayakan ujian per mapel + ekspor Excel (rekap, per mapel, absensi, penilaian, jurnal) & PDF.
 - **Data Santri & Absensi (Excel Only)**: Impor dan ekspor wajib format Excel (`.xlsx` / `.xls`) via `xlsx` (tanpa CSV); JSON tetap didukung untuk impor santri.
 - **Konvensi Waktu & UI**: Gunakan `getWIBDate()` (`lib/date-utils.ts`) untuk tanggal lokal WIB; modal maksimal 4 input / konfirmasi singkat (detail/tabel memakai halaman `page.tsx`).
 

@@ -189,21 +189,71 @@ func seedKmiDefaults(ctx context.Context, pool *pgxpool.Pool) {
 		ON CONFLICT DO NOTHING
 	`)
 
+	_, _ = pool.Exec(ctx, `
+		INSERT INTO kmi_mapel (id, code, name, kelompok, tingkat, gender, is_active)
+		VALUES
+			('kmi-mapel-1', 'FIQIH', 'Fiqih', 'Kitab', 'Semua', 'Semua', true),
+			('kmi-mapel-2', 'NAHWU', 'Nahwu', 'Kitab', 'Semua', 'Semua', true),
+			('kmi-mapel-3', 'SHARAF', 'Sharaf', 'Kitab', 'Semua', 'Semua', true),
+			('kmi-mapel-4', 'B-ARAB', 'Bahasa Arab', 'Agama', 'Semua', 'Semua', true),
+			('kmi-mapel-5', 'B-INGGRIS', 'Bahasa Inggris', 'Umum', 'Semua', 'Semua', true),
+			('kmi-mapel-6', 'MATH', 'Matematika', 'Umum', 'Semua', 'Semua', true),
+			('kmi-mapel-7', 'IPA', 'Ilmu Pengetahuan Alam', 'Umum', 'Semua', 'Semua', true),
+			('kmi-mapel-8', 'TAFSIR', 'Tafsir & Hadits', 'Kitab', 'Semua', 'Semua', true)
+		ON CONFLICT DO NOTHING
+	`)
+
+	var jadwalCount int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM kmi_jadwal`).Scan(&jadwalCount); err == nil && jadwalCount == 0 {
+		_, _ = pool.Exec(ctx, `
+			WITH mapel AS (
+				SELECT id, name, ROW_NUMBER() OVER (ORDER BY code) - 1 AS idx, COUNT(*) OVER () AS total
+				FROM kmi_mapel
+				WHERE is_active = true
+			)
+			INSERT INTO kmi_jadwal (
+				id, day_of_week, jp_slot, class, gender, mapel_id, mapel_name,
+				guru_id, guru_name, academic_year, semester, is_active
+			)
+			SELECT
+				'kmi-jad-' || c.name || '-' || d.dow || '-' || s.slot,
+				d.dow,
+				s.slot,
+				c.name,
+				COALESCE(c.gender, 'Putra'),
+				m.id,
+				m.name,
+				'',
+				'',
+				COALESCE((SELECT value->>'kmiAcademicYear' FROM app_settings WHERE key = 'general'), ''),
+				COALESCE((SELECT value->>'activeSemester' FROM app_settings WHERE key = 'general'), ''),
+				true
+			FROM classes c
+			JOIN (VALUES (1),(2),(3),(4),(6)) AS d(dow) ON true
+			JOIN (VALUES (1),(2),(3),(4),(5),(6)) AS s(slot) ON (d.dow <> 4 OR s.slot <= 4)
+			JOIN mapel m ON m.total > 0 AND m.idx = (d.dow * 6 + s.slot - 1) % m.total
+			ON CONFLICT DO NOTHING
+		`)
+	}
+
 	var catCount int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM kmi_categories`).Scan(&catCount); err == nil && catCount == 0 {
 		_, _ = pool.Exec(ctx, `
 			INSERT INTO kmi_categories (id, type, category, indicator_text, tingkat, default_score)
 			VALUES
-				('kmi-cat-1', 'PRESTASI', 'Prestasi Akademik', 'Juara 1-3 Peringkat Kelas KMI', 'Berat', 0.250),
-				('kmi-cat-2', 'PRESTASI', 'Tahfidz & Bahasa', 'Khatam Target Hafalan / Mufradat Mingguan', 'Sedang', 0.100),
-				('kmi-cat-3', 'PRESTASI', 'Aktivitas Kelas', 'Aktif Mutholaah & Bertanya di Kelas', 'Ringan', 0.050),
-				('kmi-cat-4', 'PRESTASI', 'Karya & Lomba', 'Juara Lomba Akademik / Pidato Bahasa', 'Berat', 0.250),
-				('kmi-cat-5', 'PELANGGARAN', 'Disiplin Kelas', 'Terlambat Masuk Kelas Tanpa Keterangan', 'Ringan', -0.050),
-				('kmi-cat-6', 'PELANGGARAN', 'Tugas & Belajar', 'Tidak Mengerjakan PR / Mutholaah', 'Ringan', -0.050),
-				('kmi-cat-7', 'PELANGGARAN', 'Bahasa & Adab', 'Berbicara Bahasa Daerah Saat Jam Sekolah', 'Sedang', -0.100),
-				('kmi-cat-8', 'PELANGGARAN', 'Disiplin Sekolah', 'Meninggalkan Kelas Tanpa Izin Guru / KMI', 'Sedang', -0.100),
-				('kmi-cat-9', 'PELANGGARAN', 'Integritas Ujian', 'Menyontek / Pelanggaran Tata Tertib Ujian KMI', 'Berat', -0.250),
-				('kmi-cat-10', 'PELANGGARAN', 'Seragam & Buku', 'Tidak Membawa Kitab Pelajaran / Seragam Tidak Lengkap', 'Ringan', -0.050)
+				('kmi-cat-1', 'PRESTASI', 'Capaian Evaluasi & Ujian', 'Nilai Tinggi Evaluasi Harian / Ujian Tengah Semester', 'Berat', 0.250),
+				('kmi-cat-2', 'PRESTASI', 'Ketuntasan Target Kurikulum', 'Khatam Hafalan Nadhom / Setoran Muthala''ah', 'Sedang', 0.100),
+				('kmi-cat-3', 'PRESTASI', 'Keaktifan & Kontribusi Akademik', 'Aktif Diskusi & Praktik Kelas', 'Ringan', 0.050),
+				('kmi-cat-4', 'PRESTASI', 'Prestasi Kompetisi Akademik', 'Juara Olimpiade / Lomba Cerdas Cermat / Pidato', 'Berat', 0.250),
+				('kmi-cat-5', 'PELANGGARAN', 'Disiplin Kelas', 'Terlambat Masuk Kelas (> 5 Menit)', 'Ringan', -0.050),
+				('kmi-cat-6', 'PELANGGARAN', 'Perlengkapan Belajar', 'Tidak Membawa Kitab / Modul Pelajaran', 'Ringan', -0.050),
+				('kmi-cat-7', 'PELANGGARAN', 'Fokus Belajar', 'Mengantuk / Tidak Fokus Saat KBM', 'Ringan', -0.050),
+				('kmi-cat-8', 'PELANGGARAN', 'Tugas Akademik', 'Tidak Mengerjakan Tugas / PR Akademik', 'Sedang', -0.100),
+				('kmi-cat-9', 'PELANGGARAN', 'Ketertiban Kelas', 'Gaduh dan Mengganggu Konsentrasi Kelas', 'Sedang', -0.100),
+				('kmi-cat-10', 'PELANGGARAN', 'Seragam Sekolah', 'Tidak Menggunakan Atribut Seragam Sesuai Ketentuan KBM', 'Sedang', -0.100),
+				('kmi-cat-11', 'PELANGGARAN', 'Kehadiran KBM', 'Membolos Pada Jam Pelajaran Berlangsung', 'Berat', -0.250),
+				('kmi-cat-12', 'PELANGGARAN', 'Integritas Akademik', 'Menyontek / Ketidakjujuran Akademik Saat Evaluasi', 'Berat', -0.250),
+				('kmi-cat-13', 'PELANGGARAN', 'Adab Kepada Guru', 'Membantah / Bersikap Tidak Sopan Kepada Guru Saat KBM', 'Berat', -0.250)
 			ON CONFLICT (id) DO NOTHING
 		`)
 	}

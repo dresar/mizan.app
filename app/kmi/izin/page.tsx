@@ -17,6 +17,7 @@ export default function KmiIzinPage() {
     santriList,
     kmiIzinList,
     kmiHolidays,
+    kmiJadwalList,
     perizinanList,
     kesehatanList,
     addKmiIzin,
@@ -38,7 +39,7 @@ export default function KmiIzinPage() {
   const [date, setDate] = useState(getWibTodayDate);
   const [mode, setMode] = useState<"harian" | "jp">("harian");
   const [jpStart, setJpStart] = useState(1);
-  const [jpEnd, setJpEnd] = useState(6);
+  const [jpEnd, setJpEnd] = useState(0);
   const [status, setStatus] = useState<"Izin" | "Sakit">("Izin");
   const [approvalStatus, setApprovalStatus] = useState<KmiApprovalStatus>("DISETUJUI");
   const [alasan, setAlasan] = useState("");
@@ -55,8 +56,15 @@ export default function KmiIzinPage() {
   );
 
   const dayMeta = useMemo(
-    () => getKmiDayLabel(date, selectedSantri?.gender || "Putra", kmiHolidays),
-    [date, selectedSantri, kmiHolidays]
+    () =>
+      getKmiDayLabel(
+        date,
+        selectedSantri?.gender || "Putra",
+        kmiHolidays,
+        kmiJadwalList,
+        selectedSantri?.class || ""
+      ),
+    [date, selectedSantri, kmiHolidays, kmiJadwalList]
   );
 
   const externalInfos = useMemo(() => {
@@ -122,14 +130,17 @@ export default function KmiIzinPage() {
     [filteredIzin, page]
   );
 
+  const maxJp = Math.max(1, dayMeta.expectedJp);
+  const effectiveJpStart = Math.max(1, Math.min(jpStart, maxJp));
+  const effectiveJpEnd = jpEnd > 0 ? Math.max(effectiveJpStart, Math.min(jpEnd, maxJp)) : maxJp;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSantri || dayMeta.expectedJp === 0) return;
     setIsSaving(true);
     try {
-      const clampedStart = mode === "harian" ? 1 : Math.max(1, Math.min(jpStart, dayMeta.expectedJp));
-      const clampedEnd =
-        mode === "harian" ? dayMeta.expectedJp : Math.max(clampedStart, Math.min(jpEnd, dayMeta.expectedJp));
+      const clampedStart = mode === "harian" ? 1 : effectiveJpStart;
+      const clampedEnd = mode === "harian" ? dayMeta.expectedJp : effectiveJpEnd;
       const res = await addKmiIzin({
         santriId: selectedSantri.id,
         date,
@@ -236,16 +247,16 @@ export default function KmiIzinPage() {
                     <input
                       type="number"
                       min={1}
-                      max={Math.max(1, dayMeta.expectedJp)}
-                      value={jpStart}
+                      max={maxJp}
+                      value={effectiveJpStart}
                       onChange={(e) => setJpStart(Number(e.target.value) || 1)}
                       className="w-12 px-2 py-2 rounded-xl text-xs text-center bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4]"
                     />
                     <input
                       type="number"
                       min={1}
-                      max={Math.max(1, dayMeta.expectedJp)}
-                      value={jpEnd}
+                      max={maxJp}
+                      value={effectiveJpEnd}
                       onChange={(e) => setJpEnd(Number(e.target.value) || 1)}
                       className="w-12 px-2 py-2 rounded-xl text-xs text-center bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4]"
                     />

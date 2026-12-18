@@ -18,8 +18,19 @@ import (
 func applyKmiIzinSlotsInTx(ctx context.Context, tx pgx.Tx, rec models.KmiIzinSekolahRecord, settings models.KmiSettings, holidays []models.KmiHolidayRecord) error {
 	impact := KmiAbsensiScoreForStatus(rec.Status, settings)
 	totalDelta := 0.0
+	wd := ParseKmiWeekday(rec.Date)
 
 	for slot := rec.JpStart; slot <= rec.JpEnd; slot++ {
+		var mapelID, mapelName, jadwalID, semester, academicYear string
+		if wd >= 0 {
+			_ = tx.QueryRow(ctx, `
+				SELECT COALESCE(id, ''), COALESCE(mapel_id, ''), COALESCE(mapel_name, ''),
+					COALESCE(semester, ''), COALESCE(academic_year, '')
+				FROM kmi_jadwal
+				WHERE day_of_week = $1 AND jp_slot = $2 AND class = $3 AND COALESCE(is_active, true) = true
+				LIMIT 1
+			`, wd, slot, rec.SantriClass).Scan(&jadwalID, &mapelID, &mapelName, &semester, &academicYear)
+		}
 		var existID string
 		var existImpact float64
 		errExist := tx.QueryRow(ctx, `
@@ -34,9 +45,16 @@ func applyKmiIzinSlotsInTx(ctx context.Context, tx pgx.Tx, rec models.KmiIzinSek
 			if _, err := tx.Exec(ctx, `
 				UPDATE kmi_absensi SET
 					petugas_id = $1, petugas_name = $2, status = $3,
-					score_impact = $4, izin_id = $5, notes = $6
-				WHERE id = $7
-			`, rec.PetugasID, rec.PetugasName, rec.Status, impact, rec.ID, rec.Alasan, existID); err != nil {
+					score_impact = $4, izin_id = $5, notes = $6,
+					mapel_id = COALESCE(NULLIF(mapel_id, ''), $7),
+					mapel_name = COALESCE(NULLIF(mapel_name, ''), $8),
+					jadwal_id = COALESCE(NULLIF(jadwal_id, ''), $9),
+					semester = COALESCE(NULLIF(semester, ''), $10),
+					academic_year = COALESCE(NULLIF(academic_year, ''), $11),
+					updated_by = $2, updated_at = NOW()
+				WHERE id = $12
+			`, rec.PetugasID, rec.PetugasName, rec.Status, impact, rec.ID, rec.Alasan,
+				mapelID, mapelName, jadwalID, semester, academicYear, existID); err != nil {
 				return err
 			}
 		} else {
@@ -45,12 +63,14 @@ func applyKmiIzinSlotsInTx(ctx context.Context, tx pgx.Tx, rec models.KmiIzinSek
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO kmi_absensi (
 					id, santri_id, santri_name, santri_class, gender,
-					petugas_id, petugas_name, date, jp_slot, status,
-					score_impact, izin_id, notes, created_at
-				) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW())
+					petugas_id, petugas_name, date, jp_slot,
+					mapel_id, mapel_name, jadwal_id, semester, academic_year,
+					status, score_impact, izin_id, notes, updated_by, updated_at, created_at
+				) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NOW(),NOW())
 			`, absID, rec.SantriID, rec.SantriName, rec.SantriClass, rec.Gender,
-				rec.PetugasID, rec.PetugasName, rec.Date, slot, rec.Status,
-				impact, rec.ID, rec.Alasan); err != nil {
+				rec.PetugasID, rec.PetugasName, rec.Date, slot,
+				mapelID, mapelName, jadwalID, semester, academicYear,
+				rec.Status, impact, rec.ID, rec.Alasan, rec.PetugasName); err != nil {
 				return err
 			}
 		}
@@ -107,7 +127,7 @@ func GetKmiIzin(c *fiber.Ctx) error {
 	`
 	var args []interface{}
 
-	actorGender := ResolveKmiActorGender(ctx, pool, c)
+	actorGender := ResolveStaffGender(ctx, pool, c)
 	genderFilter := strings.TrimSpace(c.Query("gender"))
 	if actorGender != "" {
 		genderFilter = actorGender
@@ -196,9 +216,10 @@ func CreateKmiIzin(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
 		holidays := LoadKmiHolidays(ctx, pool)
 		settings := LoadKmiSettings(ctx, pool)
+		jadwal := FilterKmiJadwalForSettings(LoadKmiJadwal(ctx, pool), settings)
 
 		tx, err := pool.Begin(ctx)
 		if err != nil {
@@ -214,9 +235,9 @@ func CreateKmiIzin(h *hub.Hub) fiber.Handler {
 			return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak untuk unit "+sGender)
 		}
 
-		expectedJp := ExpectedKmiJpForDate(tgl, sGender, holidays)
+		expectedJp := KmiMaxJpForDate(tgl, sClass, sGender, holidays, jadwal)
 		if expectedJp == 0 {
-			return utils.SendError(c, fiber.StatusBadRequest, "Tanggal "+tgl+" merupakan hari libur KMI")
+			return utils.SendError(c, fiber.StatusBadRequest, "Tidak ada jadwal KBM untuk tanggal "+tgl)
 		}
 
 		jpStart, jpEnd := 1, expectedJp
@@ -302,9 +323,10 @@ func ApproveKmiIzin(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
 		holidays := LoadKmiHolidays(ctx, pool)
 		settings := LoadKmiSettings(ctx, pool)
+		jadwal := FilterKmiJadwalForSettings(LoadKmiJadwal(ctx, pool), settings)
 
 		tx, err := pool.Begin(ctx)
 		if err != nil {
@@ -336,9 +358,9 @@ func ApproveKmiIzin(h *hub.Hub) fiber.Handler {
 		}
 
 		if body.ApprovalStatus == "DISETUJUI" {
-			expectedJp := ExpectedKmiJpForDate(rec.Date, rec.Gender, holidays)
+			expectedJp := KmiMaxJpForDate(rec.Date, rec.SantriClass, rec.Gender, holidays, jadwal)
 			if expectedJp == 0 {
-				return utils.SendError(c, fiber.StatusBadRequest, "Tanggal "+rec.Date+" merupakan hari libur KMI")
+				return utils.SendError(c, fiber.StatusBadRequest, "Tidak ada jadwal KBM untuk tanggal "+rec.Date)
 			}
 			if rec.JpEnd > expectedJp {
 				rec.JpEnd = expectedJp
@@ -380,7 +402,7 @@ func DeleteKmiIzin(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
 		holidays := LoadKmiHolidays(ctx, pool)
 		settings := LoadKmiSettings(ctx, pool)
 

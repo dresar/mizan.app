@@ -19,23 +19,25 @@ import (
 
 func DefaultKmiSettings() models.KmiSettings {
 	return models.KmiSettings{
-		MaxScore:          100,
-		BaseScore:         70,
-		PembinaanMin:      55,
-		Sp1Min:            40,
-		Sp2Min:            25,
-		AbsenHadirScore:   0.01,
-		AbsenIzinScore:    0,
-		AbsenSakitScore:   0,
-		AbsenAlpaScore:    -0.05,
-		MinAttendancePct:  75,
-		MaxAlpaJpUjian:    12,
-		PrestasiRingan:    0.05,
-		PrestasiSedang:    0.1,
-		PrestasiBerat:     0.25,
-		PelanggaranRingan: -0.05,
-		PelanggaranSedang: -0.1,
-		PelanggaranBerat:  -0.25,
+		MaxScore:            100,
+		BaseScore:           70,
+		PembinaanMin:        55,
+		Sp1Min:              40,
+		Sp2Min:              25,
+		AbsenHadirScore:     0.01,
+		AbsenIzinScore:      0,
+		AbsenSakitScore:     0,
+		AbsenAlpaScore:      -0.05,
+		AbsenTerlambatScore: -0.01,
+		MinAttendancePct:    75,
+		SafeAttendancePct:   80,
+		MaxAlpaJpUjian:      12,
+		PrestasiRingan:      0.05,
+		PrestasiSedang:      0.1,
+		PrestasiBerat:       0.25,
+		PelanggaranRingan:   -0.05,
+		PelanggaranSedang:   -0.1,
+		PelanggaranBerat:    -0.25,
 	}
 }
 
@@ -71,8 +73,20 @@ func ParseKmiSettingsMap(sm map[string]interface{}) models.KmiSettings {
 	if v, ok := sm["kmiAbsenAlpaScore"].(float64); ok {
 		s.AbsenAlpaScore = v
 	}
+	if v, ok := sm["kmiAbsenTerlambatScore"].(float64); ok {
+		s.AbsenTerlambatScore = v
+	}
 	if v, ok := sm["kmiMinAttendancePct"].(float64); ok && v > 0 {
 		s.MinAttendancePct = v
+	}
+	if v, ok := sm["kmiSafeAttendancePct"].(float64); ok && v > 0 {
+		s.SafeAttendancePct = v
+	}
+	if v, ok := sm["kmiAcademicYear"].(string); ok {
+		s.AcademicYear = v
+	}
+	if v, ok := sm["activeSemester"].(string); ok {
+		s.ActiveSemester = v
 	}
 	if v, ok := sm["kmiMaxAlpaJpUjian"].(float64); ok && v > 0 {
 		s.MaxAlpaJpUjian = int(v)
@@ -115,6 +129,8 @@ func KmiAbsensiScoreForStatus(status string, s models.KmiSettings) float64 {
 	switch status {
 	case "Hadir":
 		return s.AbsenHadirScore
+	case "Terlambat":
+		return s.AbsenTerlambatScore
 	case "Izin":
 		return s.AbsenIzinScore
 	case "Sakit":
@@ -131,18 +147,7 @@ func ResolveKmiActorGender(ctx context.Context, pool *pgxpool.Pool, c *fiber.Ctx
 	if role != models.RoleKMI {
 		return ""
 	}
-	userID, _ := c.Locals("user_id").(string)
-	username, _ := c.Locals("username").(string)
-	if pool != nil && userID != "" {
-		var gender string
-		if err := pool.QueryRow(ctx, "SELECT COALESCE(gender, '') FROM users WHERE id = $1 LIMIT 1", userID).Scan(&gender); err == nil && gender != "" {
-			return gender
-		}
-	}
-	if strings.Contains(strings.ToLower(username), "putri") || strings.Contains(strings.ToLower(userID), "putri") {
-		return "Putri"
-	}
-	return "Putra"
+	return ResolveStaffGender(ctx, pool, c)
 }
 
 func ParseOrtuKmiFilter(c *fiber.Ctx) (bool, string, string) {
@@ -178,26 +183,135 @@ func LoadKmiHolidays(ctx context.Context, q interface {
 	return list
 }
 
-func ExpectedKmiJpForDate(dateStr string, gender string, holidays []models.KmiHolidayRecord) int {
+func LoadKmiJadwal(ctx context.Context, q interface {
+	Query(context.Context, string, ...interface{}) (pgx.Rows, error)
+}) []models.KmiJadwalRecord {
+	rows, err := q.Query(ctx, `
+		SELECT id, day_of_week, jp_slot, class, COALESCE(gender, 'Putra'),
+			COALESCE(mapel_id, ''), COALESCE(mapel_name, ''),
+			COALESCE(guru_id, ''), COALESCE(guru_name, ''),
+			COALESCE(academic_year, ''), COALESCE(semester, ''),
+			COALESCE(is_active, true),
+			COALESCE(to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI'), '')
+		FROM kmi_jadwal
+		WHERE COALESCE(is_active, true) = true
+		ORDER BY day_of_week ASC, jp_slot ASC, class ASC
+	`)
+	list := make([]models.KmiJadwalRecord, 0)
+	if err != nil {
+		return list
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r models.KmiJadwalRecord
+		if err := rows.Scan(
+			&r.ID, &r.DayOfWeek, &r.JpSlot, &r.Class, &r.Gender,
+			&r.MapelID, &r.MapelName, &r.GuruID, &r.GuruName,
+			&r.AcademicYear, &r.Semester, &r.IsActive, &r.CreatedAt,
+		); err == nil {
+			list = append(list, r)
+		}
+	}
+	return list
+}
+
+func FilterKmiJadwalForSettings(jadwal []models.KmiJadwalRecord, settings models.KmiSettings) []models.KmiJadwalRecord {
+	result := make([]models.KmiJadwalRecord, 0, len(jadwal))
+	for _, j := range jadwal {
+		if settings.ActiveSemester != "" && j.Semester != "" && j.Semester != settings.ActiveSemester {
+			continue
+		}
+		if settings.AcademicYear != "" && j.AcademicYear != "" && j.AcademicYear != settings.AcademicYear {
+			continue
+		}
+		result = append(result, j)
+	}
+	return result
+}
+
+func ParseKmiWeekday(dateStr string) int {
 	t, err := time.Parse("2006-01-02", strings.TrimSpace(dateStr))
 	if err != nil {
-		return 6
+		return -1
 	}
+	return int(t.Weekday())
+}
+
+func IsKmiHoliday(dateStr string, gender string, holidays []models.KmiHolidayRecord) bool {
 	for _, h := range holidays {
 		if h.Date == dateStr {
 			if h.Scope == "" || strings.EqualFold(h.Scope, "Semua") || strings.EqualFold(h.Scope, gender) {
-				return 0
+				return true
 			}
 		}
 	}
-	switch t.Weekday() {
-	case time.Friday:
-		return 0
-	case time.Thursday:
-		return 4
-	default:
-		return 6
+	return false
+}
+
+func KmiSessionsForDate(dateStr string, class string, gender string, holidays []models.KmiHolidayRecord, jadwal []models.KmiJadwalRecord) []models.KmiJadwalRecord {
+	result := make([]models.KmiJadwalRecord, 0)
+	if IsKmiHoliday(dateStr, gender, holidays) {
+		return result
 	}
+	wd := ParseKmiWeekday(dateStr)
+	if wd < 0 {
+		return result
+	}
+	for _, j := range jadwal {
+		if !j.IsActive || j.DayOfWeek != wd {
+			continue
+		}
+		if class != "" && j.Class != "" && !strings.EqualFold(j.Class, class) {
+			continue
+		}
+		if gender != "" && j.Gender != "" && !strings.EqualFold(j.Gender, "Semua") && !strings.EqualFold(j.Gender, gender) {
+			continue
+		}
+		result = append(result, j)
+	}
+	return result
+}
+
+func KmiSessionForSlot(dateStr string, class string, gender string, jpSlot int, holidays []models.KmiHolidayRecord, jadwal []models.KmiJadwalRecord) (models.KmiJadwalRecord, bool) {
+	if IsKmiHoliday(dateStr, gender, holidays) {
+		return models.KmiJadwalRecord{}, false
+	}
+	wd := ParseKmiWeekday(dateStr)
+	if wd < 0 {
+		return models.KmiJadwalRecord{}, false
+	}
+	for _, j := range jadwal {
+		if !j.IsActive || j.DayOfWeek != wd || j.JpSlot != jpSlot {
+			continue
+		}
+		if class != "" && j.Class != "" && !strings.EqualFold(j.Class, class) {
+			continue
+		}
+		if gender != "" && j.Gender != "" && !strings.EqualFold(j.Gender, "Semua") && !strings.EqualFold(j.Gender, gender) {
+			continue
+		}
+		return j, true
+	}
+	return models.KmiJadwalRecord{}, false
+}
+
+func KmiExpectedJpFromSchedule(dateStr string, class string, gender string, holidays []models.KmiHolidayRecord, jadwal []models.KmiJadwalRecord) int {
+	sessions := KmiSessionsForDate(dateStr, class, gender, holidays, jadwal)
+	seen := make(map[int]bool)
+	for _, s := range sessions {
+		seen[s.JpSlot] = true
+	}
+	return len(seen)
+}
+
+func KmiMaxJpForDate(dateStr string, class string, gender string, holidays []models.KmiHolidayRecord, jadwal []models.KmiJadwalRecord) int {
+	maxSlot := 0
+	for _, s := range KmiSessionsForDate(dateStr, class, gender, holidays, jadwal) {
+		if s.JpSlot > maxSlot {
+			maxSlot = s.JpSlot
+		}
+	}
+	return maxSlot
 }
 
 func CalculateKmiDayFraction(hadirOnDate int, expectedOnDate int) float64 {
@@ -246,12 +360,11 @@ func GetKmiAcademicStatus(kmiScore float64, hadirJp int, alpaJp int, wajibJp int
 }
 
 func RecalcKmiSantriInTx(ctx context.Context, tx pgx.Tx, santriID string, scoreDelta float64, settings models.KmiSettings, holidays []models.KmiHolidayRecord) error {
-	var gender string
 	var curScore float64
 	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(gender, 'Putra'), COALESCE(kmi_score, 70.000)
+		SELECT COALESCE(kmi_score, 70.000)
 		FROM santri WHERE id = $1 FOR UPDATE
-	`, santriID).Scan(&gender, &curScore); err != nil {
+	`, santriID).Scan(&curScore); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -261,7 +374,7 @@ func RecalcKmiSantriInTx(ctx context.Context, tx pgx.Tx, santriID string, scoreD
 	newScore := clampScoreWithMax(curScore+scoreDelta, settings.MaxScore)
 
 	rows, err := tx.Query(ctx, `
-		SELECT date, status
+		SELECT status
 		FROM kmi_absensi
 		WHERE santri_id = $1
 	`, santriID)
@@ -269,12 +382,11 @@ func RecalcKmiSantriInTx(ctx context.Context, tx pgx.Tx, santriID string, scoreD
 		return err
 	}
 
-	hadirJp, izinJp, sakitJp, alpaJp := 0, 0, 0, 0
-	activeDates := make(map[string]bool)
+	hadirJp, izinJp, sakitJp, alpaJp, wajibJp := 0, 0, 0, 0, 0
 	for rows.Next() {
-		var dt, st string
-		if err := rows.Scan(&dt, &st); err == nil {
-			activeDates[dt] = true
+		var st string
+		if err := rows.Scan(&st); err == nil {
+			wajibJp++
 			switch st {
 			case "Hadir":
 				hadirJp++
@@ -288,11 +400,6 @@ func RecalcKmiSantriInTx(ctx context.Context, tx pgx.Tx, santriID string, scoreD
 		}
 	}
 	rows.Close()
-
-	wajibJp := 0
-	for dt := range activeDates {
-		wajibJp += ExpectedKmiJpForDate(dt, gender, holidays)
-	}
 
 	res := GetKmiAcademicStatus(newScore, hadirJp, alpaJp, wajibJp, settings)
 

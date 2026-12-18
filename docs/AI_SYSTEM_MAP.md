@@ -1,6 +1,6 @@
 # MIZAN — AI System & Architecture Map
 
-> **Tujuan Dokumen Ini:** Peta arsitektur aktual, rute halaman, endpoint Go Fiber API, tabel PostgreSQL, aturan peran (RBAC 5 role), dan checklist debugging cepat MIZAN sesuai kondisi nyata codebase.
+> **Tujuan Dokumen Ini:** Peta arsitektur aktual, rute halaman, endpoint Go Fiber API, tabel PostgreSQL, aturan peran (RBAC 6 role termasuk KMI), dan checklist debugging cepat MIZAN sesuai kondisi nyata codebase.
 
 ---
 
@@ -24,13 +24,14 @@ flowchart LR
 
 ---
 
-## 2. Peran Pengguna (5 Role Aktif) & Isolasi Data
+## 2. Peran Pengguna (6 Role Aktif) & Isolasi Data
 
 | Role | Deskripsi | Home Route | Isolasi Gender / Cakupan |
 | :--- | :--- | :--- | :--- |
 | `SUPER_ADMIN` | Pimpinan / Admin Pondok | `/admin/dashboard` | Semua (`Putra` & `Putri`) |
 | `PENGASUHAN` | Guru BK / Pengasuhan Santri | `/bk/dashboard` | Ketat (`Putra` atau `Putri`) |
-| `GURU` | Dewan Guru / Pembina | `/guru/dashboard` | Ketat (`Putra` atau `Putri`) |
+| `GURU` | Dewan Guru / Pembina / Pengampu KMI | `/guru/dashboard` | Ketat (`Putra` atau `Putri`) |
+| `KMI` | Bagian Kurikulum Kulliyyatul Mu'allimin Al-Islamiyyah | `/kmi/dashboard` | Ketat (`Putra` atau `Putri`) |
 | `SATPAM` | Petugas Pos Gerbang | `/satpam` | Verifikasi QR Perizinan |
 | `ORTU` | Wali Santri (via Stambuk/NIS) | `/ortu/dashboard` | Hanya santri terkait (`santri_id`) |
 
@@ -79,7 +80,18 @@ flowchart LR
 ### D. Pembina / Guru (`/guru/*`)
 - `/guru/dashboard`, `/guru/santri`, `/guru/santri/[id]`, `/guru/santri/edit`, `/guru/input-penilaian`, `/guru/riwayat`, `/guru/absen` (redirect `/bk/absen`), `/guru/profil`
 
-### E. Satpam & Orang Tua (`/satpam`, `/ortu/*`)
+### E. KMI — Modul Kurikulum & KBM (`/kmi/*`)
+- `/kmi/dashboard` — Ringkasan akademik, kehadiran, peringatan ujian & pembinaan
+- `/kmi/kurikulum` — Master mata pelajaran (kitab/agama/umum), jadwal KBM per hari/JP/kelas & guru pengampu
+- `/kmi/absen` — Absensi sesi KBM per mapel (Hadir/Terlambat/Izin/Sakit/Alpa), jurnal materi & matriks
+- `/kmi/penilaian` — Prestasi akademik & pelanggaran KBM terhubung mapel, tindak lanjut edukatif
+- `/kmi/izin` — Persetujuan izin sekolah KMI mandiri
+- `/kmi/santri`, `/kmi/santri/detail` — Data akademik & detail per mata pelajaran
+- `/kmi/rekap` — Rekap kelayakan ujian per mapel, ekspor Excel/PDF
+- `/kmi/kategori` — Kategori prestasi/pelanggaran KBM & kalender libur
+- `/kmi/profil` — Profil bagian kurikulum
+
+### F. Satpam & Orang Tua (`/satpam`, `/ortu/*`)
 - `/satpam` — Scanner QR keluar/kembali gerbang
 - `/ortu`, `/ortu/dashboard`, `/ortu/pelanggaran` (detail pelanggaran & pengajuan sanggahan wali santri), `/ortu/tahfidz`, `/ortu/perizinan`, `/ortu/masukan`, `/ortu/akun`
 
@@ -97,13 +109,14 @@ flowchart LR
 - `gobackend/internal/mcp/` — `server.go`, `tools_santri.go`, `tools_records.go`, `tools_sql.go` (memakai bobot dinamis `app_settings` dan upsert absensi/penilaian konsisten).
 - `gobackend/internal/models/` — `absensi.go`, `feedback.go`, `monitoring.go`, `nilai_materi.go`, `notification.go`, `penilaian.go`, `santri.go`, `user.go`.
 - `gobackend/internal/utils/` — `response.go`, `score.go` (perhitungan status disiplin & pembulatan skor).
-- `gobackend/internal/handlers/` — `auth_handler.go`, `avatar_handler.go`, `backup_handler.go`, `categories_handler.go`, `classes_handler.go`, `data_handler.go`, `feedback_handler.go`, `logs_handler.go`, `monitoring_handler.go`, `nilai_materi_handler.go`, `notification_handler.go`, `penilaian_handler.go`, `absensi_handler.go`, `santri_handler.go`, `settings_handler.go`, `share_handler.go`, `users_handler.go`.
+- `gobackend/internal/handlers/` — `auth_handler.go`, `avatar_handler.go`, `backup_handler.go`, `categories_handler.go`, `classes_handler.go`, `data_handler.go`, `feedback_handler.go`, `logs_handler.go`, `monitoring_handler.go`, `nilai_materi_handler.go`, `notification_handler.go`, `penilaian_handler.go`, `absensi_handler.go`, `santri_handler.go`, `settings_handler.go`, `share_handler.go`, `users_handler.go`, `gender_scope.go`, `kmi_kurikulum_handler.go`, `kmi_absensi_handler.go`, `kmi_izin_handler.go`, `kmi_penilaian_handler.go`, `kmi_categories_handler.go`, `kmi_helpers.go`.
 
 ### Endpoint API Utama (`/api/*`)
 - **Auth & Ortu:** `POST /auth/login`, `POST/GET /auth/logout`, `GET /auth/me`, `POST /auth/update-password`, `POST /auth/forgot-password`, `PATCH /ortu/profile`
 - **Core & Rekap:** `GET/PATCH /data`, `GET /rekap/summary`, `GET/POST/PATCH/PUT/DELETE /users`, `GET/POST/PATCH/PUT/DELETE /santri`, `GET/POST/PATCH/PUT/DELETE /classes`, `GET/POST /categories` (+ `/categories/unsur`, `/categories/indicator`), `GET/POST/PUT/DELETE /absensi`, `GET/POST/PUT/PATCH/DELETE /penilaian`, `GET/POST/PUT /settings`
 - **Monitoring & Nilai Materi:** `/monitoring/tahfidz`, `/monitoring/kesehatan`, `/monitoring/perizinan` (+ `/approve`, `/settings`, `/santri-lock`, `/verify`), `/monitoring/sambangan` (+ `/approve`), `/monitoring/catatan-musyrif`, `/monitoring/keaktifan`, `/monitoring/nilai-materi/config`, `/monitoring/nilai-materi` (+ `/batch`)
 - **Upload, Logs, Feedback & Share:** `POST /upload-avatar`, `POST /upload-proof`, `GET/POST /share`, `GET/POST/PATCH/DELETE /feedback` (+ `POST /feedback/analyze`), `GET/POST/PATCH/DELETE /notifications`, `GET/POST/DELETE /logs` (+ `/logs/stats`), `GET /admin/backup`, `POST /broadcast`
+- **KMI Kurikulum & KBM:** `GET/POST/PUT/DELETE /kmi/mapel`, `GET/POST/PUT/DELETE /kmi/jadwal`, `GET /kmi/jurnal`, `GET/POST/PUT/DELETE /kmi/absensi`, `GET/POST/PATCH/DELETE /kmi/izin`, `GET/POST/DELETE /kmi/penilaian`, `GET/POST/PUT/DELETE /kmi/categories`, `GET/POST/DELETE /kmi/holidays`
 
 ---
 
@@ -112,6 +125,7 @@ flowchart LR
 - **Core & Auth:** `users`, `santri`, `classes`, `app_settings`
 - **Adab & Sholat:** `absensi` (`score_impact NUMERIC(6,3)`, `proof_url TEXT`, unique `(santri_id, date, waktu_sholat)`), `penilaian`, `categories`, `unsurs`, `indicators` (`default_score NUMERIC(6,3)`), `guru_monitoring`
 - **Pengasuhan & Rapor:** `tahfidz_records`, `kesehatan_records`, `perizinan_records`, `sambangan_records`, `catatan_musyrif`, `keaktifan_records`, `nilai_materi_records` (unique `(santri_id, semester, materi, sub_materi)`)
+- **Kurikulum KMI:** `kmi_mapel`, `kmi_jadwal`, `kmi_jurnal`, `kmi_absensi` (status Hadir/Terlambat/Izin/Sakit/Alpa + mapel/jadwal/semester), `kmi_izin_sekolah`, `kmi_penilaian` (mapel, tindak lanjut, semester), `kmi_categories`, `kmi_holidays`
 - **Sistem:** `feedbacks`, `public_shares`, `notifications`
 - **Legacy (`migrations_legacy.sql`):** `transaksi_keuangan`, `tagihan_spp`, `audit_logs`, `system_backups`, `user_sessions` (disimpan terpisah dan tidak dimuat ke runtime utama).
 

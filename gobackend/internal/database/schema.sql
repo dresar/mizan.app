@@ -342,13 +342,77 @@ CREATE TABLE IF NOT EXISTS kmi_absensi (
     petugas_name VARCHAR(128) NOT NULL DEFAULT '',
     date VARCHAR(16) NOT NULL,
     jp_slot INTEGER NOT NULL,
+    mapel_id VARCHAR(64) DEFAULT '',
+    mapel_name VARCHAR(128) DEFAULT '',
+    jadwal_id VARCHAR(64) DEFAULT '',
+    semester VARCHAR(64) DEFAULT '',
+    academic_year VARCHAR(32) DEFAULT '',
     status VARCHAR(16) NOT NULL,
     score_impact NUMERIC(6,3) NOT NULL DEFAULT 0,
     izin_id VARCHAR(64) DEFAULT '',
     notes TEXT DEFAULT '',
+    updated_by VARCHAR(128) DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE (santri_id, date, jp_slot)
 );
+
+CREATE TABLE IF NOT EXISTS kmi_mapel (
+    id VARCHAR(64) PRIMARY KEY,
+    code VARCHAR(32) NOT NULL UNIQUE,
+    name VARCHAR(128) NOT NULL,
+    kelompok VARCHAR(32) NOT NULL DEFAULT 'Kitab',
+    tingkat VARCHAR(32) NOT NULL DEFAULT 'Semua',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Semua',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS kmi_jadwal (
+    id VARCHAR(64) PRIMARY KEY,
+    day_of_week INTEGER NOT NULL,
+    jp_slot INTEGER NOT NULL,
+    class VARCHAR(32) NOT NULL,
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    mapel_id VARCHAR(64) NOT NULL DEFAULT '',
+    mapel_name VARCHAR(128) NOT NULL DEFAULT '',
+    guru_id VARCHAR(64) DEFAULT '',
+    guru_name VARCHAR(128) DEFAULT '',
+    academic_year VARCHAR(32) DEFAULT '',
+    semester VARCHAR(64) DEFAULT '',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (day_of_week, jp_slot, class, semester, academic_year)
+);
+
+CREATE TABLE IF NOT EXISTS kmi_jurnal (
+    id VARCHAR(64) PRIMARY KEY,
+    date VARCHAR(16) NOT NULL,
+    class VARCHAR(32) NOT NULL DEFAULT '',
+    gender VARCHAR(16) NOT NULL DEFAULT 'Putra',
+    jp_slot INTEGER NOT NULL,
+    mapel_id VARCHAR(64) DEFAULT '',
+    mapel_name VARCHAR(128) DEFAULT '',
+    materi TEXT DEFAULT '',
+    guru_id VARCHAR(64) DEFAULT '',
+    guru_name VARCHAR(128) DEFAULT '',
+    semester VARCHAR(64) DEFAULT '',
+    academic_year VARCHAR(32) DEFAULT '',
+    updated_by VARCHAR(128) DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (date, class, jp_slot)
+);
+
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS mapel_id VARCHAR(64) DEFAULT '';
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS mapel_name VARCHAR(128) DEFAULT '';
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS jadwal_id VARCHAR(64) DEFAULT '';
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS semester VARCHAR(64) DEFAULT '';
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS academic_year VARCHAR(32) DEFAULT '';
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS updated_by VARCHAR(128) DEFAULT '';
+ALTER TABLE kmi_absensi ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS kmi_izin_sekolah (
     id VARCHAR(64) PRIMARY KEY,
@@ -403,20 +467,40 @@ CREATE TABLE IF NOT EXISTS kmi_penilaian (
     tingkat VARCHAR(16) NOT NULL DEFAULT 'Ringan',
     score NUMERIC(6,3) NOT NULL DEFAULT 0,
     date VARCHAR(16) NOT NULL,
+    mapel_id VARCHAR(64) DEFAULT '',
+    mapel_name VARCHAR(128) DEFAULT '',
     jp_range VARCHAR(32) DEFAULT '',
     location VARCHAR(128) DEFAULT '',
+    follow_up TEXT DEFAULT '',
     notes TEXT DEFAULT '',
     proof_url TEXT DEFAULT '',
     proof_file_name VARCHAR(255) DEFAULT '',
+    semester VARCHAR(64) DEFAULT '',
+    academic_year VARCHAR(32) DEFAULT '',
+    updated_by VARCHAR(128) DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS mapel_id VARCHAR(64) DEFAULT '';
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS mapel_name VARCHAR(128) DEFAULT '';
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS follow_up TEXT DEFAULT '';
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS semester VARCHAR(64) DEFAULT '';
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS academic_year VARCHAR(32) DEFAULT '';
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS updated_by VARCHAR(128) DEFAULT '';
+ALTER TABLE kmi_penilaian ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
 CREATE INDEX IF NOT EXISTS idx_kmi_absensi_date ON kmi_absensi(date);
 CREATE INDEX IF NOT EXISTS idx_kmi_absensi_santri_date ON kmi_absensi(santri_id, date);
+CREATE INDEX IF NOT EXISTS idx_kmi_absensi_mapel ON kmi_absensi(mapel_id);
+CREATE INDEX IF NOT EXISTS idx_kmi_jadwal_day_class ON kmi_jadwal(day_of_week, class, jp_slot);
+CREATE INDEX IF NOT EXISTS idx_kmi_mapel_code ON kmi_mapel(code);
+CREATE INDEX IF NOT EXISTS idx_kmi_jurnal_date_class ON kmi_jurnal(date, class, jp_slot);
 CREATE INDEX IF NOT EXISTS idx_kmi_izin_date ON kmi_izin_sekolah(date);
 CREATE INDEX IF NOT EXISTS idx_kmi_izin_santri ON kmi_izin_sekolah(santri_id);
 CREATE INDEX IF NOT EXISTS idx_kmi_penilaian_santri ON kmi_penilaian(santri_id);
 CREATE INDEX IF NOT EXISTS idx_kmi_penilaian_date ON kmi_penilaian(date);
+CREATE INDEX IF NOT EXISTS idx_kmi_penilaian_mapel ON kmi_penilaian(mapel_id);
 CREATE INDEX IF NOT EXISTS idx_kmi_holidays_date ON kmi_holidays(date);
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_wali VARCHAR(128) DEFAULT '';
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS pendamping_id VARCHAR(64) DEFAULT '';

@@ -28,6 +28,7 @@ function KmiSantriDetailInner() {
     kmiIzinList,
     kmiPenilaianList,
     kmiHolidays,
+    kmiMapelList,
     perizinanList,
     kesehatanList,
     settings,
@@ -43,8 +44,8 @@ function KmiSantriDetailInner() {
     santri.gender !== currentUser.gender;
 
   const stats = useMemo(
-    () => (santri ? calculateKmiStatsForSantri(santri, kmiAbsensiList, kmiHolidays, settings) : null),
-    [santri, kmiAbsensiList, kmiHolidays, settings]
+    () => (santri ? calculateKmiStatsForSantri(santri, kmiAbsensiList, kmiHolidays, settings, kmiMapelList) : null),
+    [santri, kmiAbsensiList, kmiHolidays, settings, kmiMapelList]
   );
 
   const santriAbsensi = useMemo(
@@ -99,7 +100,7 @@ function KmiSantriDetailInner() {
 
         <button
           type="button"
-          onClick={() => exportKmiRekapPdf([santri], santriAbsensi, kmiHolidays, settings, santri.name)}
+          onClick={() => exportKmiRekapPdf([santri], santriAbsensi, kmiHolidays, settings, santri.name, kmiMapelList)}
           className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
@@ -162,6 +163,38 @@ function KmiSantriDetailInner() {
         </Card>
       </div>
 
+      <Card className="p-4 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-slate-100">
+          <CalendarCheck className="w-4 h-4 text-[#1B4D3E]" />
+          <span>Kehadiran per Mata Pelajaran ({stats.perMapel.length})</span>
+        </div>
+        {stats.perMapel.length === 0 ? (
+          <p className="text-xs text-[#64748B]">Belum ada data kehadiran per mata pelajaran.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {stats.perMapel.map((m) => (
+              <div key={m.mapelId || m.mapelName} className={`p-3 rounded-2xl border ${m.bg} ${m.border} space-y-1`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#172033] dark:text-slate-100 truncate">{m.mapelName}</p>
+                    {m.kelompok && <p className="text-[10px] text-[#64748B]">{m.kelompok}</p>}
+                  </div>
+                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border bg-white/70 ${m.textClass} ${m.border} shrink-0`}>
+                    {m.label}
+                  </span>
+                </div>
+                <p className={`text-lg font-black font-mono ${m.textClass}`}>
+                  {m.totalSessions > 0 ? `${m.attendancePct.toFixed(1)}%` : "-"}
+                </p>
+                <p className="text-[10px] text-[#64748B] font-mono">
+                  ({m.hadir}/{m.totalSessions}) sesi hadir × 100%
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-[#172033]">
@@ -177,18 +210,24 @@ function KmiSantriDetailInner() {
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#172033] truncate">{p.indicatorText}</p>
                     <p className="text-[10px] text-[#64748B]">
-                      {p.date} | {p.category} | {p.score > 0 ? "+" : ""}
+                      {p.date} | {p.category}
+                      {p.mapelName ? ` | ${p.mapelName}` : ""} | {p.score > 0 ? "+" : ""}
                       {formatKmiScore3(p.score)}
                     </p>
+                    {p.followUp && (
+                      <p className="text-[10px] text-[#64748B]">Tindak lanjut: {p.followUp}</p>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteKmiPenilaianItem(p.id)}
-                    className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Hapus</span>
-                  </button>
+                  {activeRole !== "PENGASUHAN" && (
+                    <button
+                      type="button"
+                      onClick={() => deleteKmiPenilaianItem(p.id)}
+                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -217,7 +256,7 @@ function KmiSantriDetailInner() {
             {santriAbsensi.slice(0, 30).map((a) => (
               <div key={a.id} className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E2EBF4] flex items-center justify-between gap-2 text-xs">
                 <span>
-                  {a.date} - JP {a.jpSlot}
+                  {a.date} - JP {a.jpSlot}{a.mapelName ? ` • ${a.mapelName}` : ""}
                 </span>
                 <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${getKmiStatusBadgeClass(a.status)}`}>
                   {a.status} ({a.scoreImpact > 0 ? "+" : ""}

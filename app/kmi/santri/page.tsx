@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/Card";
 const PAGE_SIZE = 20;
 
 export default function KmiSantriPage() {
-  const { activeRole, currentUser, santriList, kelasList, kmiAbsensiList, kmiHolidays, settings } = useMizan();
+  const { activeRole, currentUser, santriList, kelasList, kmiAbsensiList, kmiHolidays, kmiMapelList, settings } = useMizan();
 
   const [unitFilter, setUnitFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [classFilter, setClassFilter] = useState("ALL");
@@ -35,14 +35,14 @@ export default function KmiSantriPage() {
       })
       .map((s) => ({
         santri: s,
-        stats: calculateKmiStatsForSantri(s, kmiAbsensiList, kmiHolidays, settings),
+        stats: calculateKmiStatsForSantri(s, kmiAbsensiList, kmiHolidays, settings, kmiMapelList),
       }))
       .filter((item) => {
         if (statusFilter === "PERINGATAN") return item.stats.statusInfo.examWarning;
         if (statusFilter === "PEMBINAAN") return item.stats.statusInfo.status !== "Aman";
         return true;
       });
-  }, [santriList, effectiveUnit, classFilter, search, kmiAbsensiList, kmiHolidays, settings, statusFilter]);
+  }, [santriList, effectiveUnit, classFilter, search, kmiAbsensiList, kmiHolidays, kmiMapelList, settings, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = useMemo(() => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filtered, page]);
@@ -158,10 +158,11 @@ export default function KmiSantriPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-1 text-[11px] text-[#475569] dark:text-slate-300 pt-1">
-                  <span>Hadir: {stats.hadirJp}/{stats.wajibJp} JP</span>
+                  <span>Hadir: {stats.hadirJp}/{stats.wajibJp} Sesi</span>
                   <span>Pct: {stats.attendancePct.toFixed(1)}%</span>
-                  <span>Alpa: {stats.alpaJp} JP</span>
-                  <span>Efektif: {stats.effectiveDays.toFixed(2)} hr</span>
+                  <span>Terlambat: {stats.terlambatJp}</span>
+                  <span>Alpa: {stats.alpaJp}</span>
+                  <span className="col-span-2">Mapel kritis: {stats.mapelWarnings.length}</span>
                 </div>
               </div>
 

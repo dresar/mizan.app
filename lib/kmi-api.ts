@@ -4,6 +4,9 @@ import type {
   KmiCategoryRecord,
   KmiHolidayRecord,
   KmiIzinSekolahRecord,
+  KmiJadwalRecord,
+  KmiJurnalRecord,
+  KmiMapelRecord,
   KmiPenilaianRecord,
 } from "./kmi-types";
 
@@ -58,12 +61,14 @@ export async function fetchKmiAbsensi(params?: {
   date?: string;
   className?: string;
   santriId?: string;
+  mapelId?: string;
 }): Promise<KmiAbsensiRecord[]> {
   const qs = new URLSearchParams();
   if (params?.gender) qs.set("gender", params.gender);
   if (params?.date) qs.set("date", params.date);
   if (params?.className) qs.set("class", params.className);
   if (params?.santriId) qs.set("santriId", params.santriId);
+  if (params?.mapelId) qs.set("mapelId", params.mapelId);
   const res = await kmiRequest<{ kmiAbsensi?: KmiAbsensiRecord[] }>(
     `/api/kmi/absensi${qs.toString() ? `?${qs.toString()}` : ""}`
   );
@@ -89,15 +94,60 @@ export async function fetchKmiPenilaian(params?: {
   gender?: string;
   type?: string;
   santriId?: string;
+  mapelId?: string;
 }): Promise<KmiPenilaianRecord[]> {
   const qs = new URLSearchParams();
   if (params?.gender) qs.set("gender", params.gender);
   if (params?.type) qs.set("type", params.type);
   if (params?.santriId) qs.set("santriId", params.santriId);
+  if (params?.mapelId) qs.set("mapelId", params.mapelId);
   const res = await kmiRequest<{ kmiPenilaian?: KmiPenilaianRecord[] }>(
     `/api/kmi/penilaian${qs.toString() ? `?${qs.toString()}` : ""}`
   );
   return res.data?.kmiPenilaian || [];
+}
+
+export async function fetchKmiMapel(params?: {
+  gender?: string;
+  kelompok?: string;
+}): Promise<KmiMapelRecord[]> {
+  const qs = new URLSearchParams();
+  if (params?.gender) qs.set("gender", params.gender);
+  if (params?.kelompok) qs.set("kelompok", params.kelompok);
+  const res = await kmiRequest<{ kmiMapel?: KmiMapelRecord[] }>(
+    `/api/kmi/mapel${qs.toString() ? `?${qs.toString()}` : ""}`
+  );
+  return res.data?.kmiMapel || [];
+}
+
+export async function fetchKmiJadwal(params?: {
+  gender?: string;
+  className?: string;
+  mapelId?: string;
+  guruId?: string;
+}): Promise<KmiJadwalRecord[]> {
+  const qs = new URLSearchParams();
+  if (params?.gender) qs.set("gender", params.gender);
+  if (params?.className) qs.set("class", params.className);
+  if (params?.mapelId) qs.set("mapelId", params.mapelId);
+  if (params?.guruId) qs.set("guruId", params.guruId);
+  const res = await kmiRequest<{ kmiJadwal?: KmiJadwalRecord[] }>(
+    `/api/kmi/jadwal${qs.toString() ? `?${qs.toString()}` : ""}`
+  );
+  return res.data?.kmiJadwal || [];
+}
+
+export async function fetchKmiJurnal(params?: {
+  date?: string;
+  className?: string;
+}): Promise<KmiJurnalRecord[]> {
+  const qs = new URLSearchParams();
+  if (params?.date) qs.set("date", params.date);
+  if (params?.className) qs.set("class", params.className);
+  const res = await kmiRequest<{ kmiJurnal?: KmiJurnalRecord[] }>(
+    `/api/kmi/jurnal${qs.toString() ? `?${qs.toString()}` : ""}`
+  );
+  return res.data?.kmiJurnal || [];
 }
 
 export async function fetchKmiCategories(): Promise<KmiCategoryRecord[]> {
@@ -115,6 +165,12 @@ export async function postKmiAbsensiBatch(payload: {
   jpSlot?: number;
   class: string;
   gender: string;
+  mapelId?: string;
+  mapelName?: string;
+  jadwalId?: string;
+  materi?: string;
+  semester?: string;
+  academicYear?: string;
   petugasId: string;
   petugasName: string;
   records: Array<{ santriId: string; jpSlot?: number; status: string; notes?: string }>;
@@ -180,11 +236,16 @@ export async function postKmiPenilaian(payload: {
   tingkat: string;
   score: number;
   date: string;
+  mapelId?: string;
+  mapelName?: string;
   jpRange?: string;
   location?: string;
+  followUp?: string;
   notes?: string;
   proofUrl?: string;
   proofFileName?: string;
+  semester?: string;
+  academicYear?: string;
 }) {
   return kmiRequest("/api/kmi/penilaian", {
     method: "POST",
@@ -232,6 +293,46 @@ export async function postKmiHoliday(payload: {
 
 export async function deleteKmiHolidayApi(id: string) {
   return kmiRequest(`/api/kmi/holidays?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function postKmiMapel(payload: Omit<KmiMapelRecord, "id" | "createdAt" | "updatedAt">) {
+  return kmiRequest("/api/kmi/mapel", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function putKmiMapel(payload: KmiMapelRecord) {
+  return kmiRequest("/api/kmi/mapel", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteKmiMapelApi(id: string) {
+  return kmiRequest(`/api/kmi/mapel?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function postKmiJadwal(payload: Omit<KmiJadwalRecord, "id" | "createdAt" | "updatedAt">) {
+  return kmiRequest("/api/kmi/jadwal", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function putKmiJadwal(payload: KmiJadwalRecord) {
+  return kmiRequest("/api/kmi/jadwal", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteKmiJadwalApi(id: string) {
+  return kmiRequest(`/api/kmi/jadwal?id=${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
