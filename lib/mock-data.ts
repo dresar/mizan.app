@@ -353,6 +353,9 @@ export interface AppSettings {
   pengembalianThreshold?: number;
   inputTimeLimitHours?: number;
   sanggahanTimeLimitHours?: number;
+  thresholdAlpa?: number;
+  notificationReminderHours?: number;
+  notificationReminderEnabled?: boolean;
   sp1Action?: string;
   sp2Action?: string;
   sp3Action?: string;
@@ -428,6 +431,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pengembalianThreshold: 5.0,
   inputTimeLimitHours: 48,
   sanggahanTimeLimitHours: 24,
+  thresholdAlpa: 3,
+  notificationReminderHours: 24,
+  notificationReminderEnabled: true,
   sp1Action: "Pemanggilan santri, penulisan surat pengakuan & surat perjanjian, wali santri diinformasikan via WA",
   sp2Action: "Pemanggilan orangtua/wali ke pesantren, hukuman khidmat/kebersihan khusus 3 hari",
   sp3Action: "Surat peringatan terakhir, sanksi botak (putra)/khimar (putri), hafalan Yasin, Al-Waqiah, Ar-Rahman, perjanjian bermaterai",
@@ -681,7 +687,7 @@ export interface FeedbackRecord {
 }
 
 export type NotificationType = "urgent" | "warning" | "success" | "info";
-export type NotificationCategory = "Evaluasi Rapor" | "Presensi Sholat" | "Peringatan Disiplin" | "Pengumuman Pondok" | "Sistem";
+export type NotificationCategory = "Evaluasi Rapor" | "Presensi Sholat" | "Peringatan Disiplin" | "Pengumuman Pondok" | "Sistem" | "Pengingat";
 
 export interface MizanNotification {
   id: string;
@@ -692,7 +698,8 @@ export interface MizanNotification {
   category?: NotificationCategory;
   link?: string;
   isActive?: boolean;
-  targetRole?: "ALL" | "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "ORTU";
+  targetRole?: "ALL" | "SUPER_ADMIN" | "PENGASUHAN" | "GURU" | "ORTU" | "KMI";
+  targetUserId?: string;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -102,6 +102,7 @@ func main() {
 		},
 		Message: "Backend engine Mizan Go siap melayani",
 	})
+	handlers.StartNotificationReminderScheduler(realtimeHub)
 
 	app.Use(func(c *fiber.Ctx) error {
 		start := time.Now()
@@ -410,6 +411,7 @@ func main() {
 	api.Post("/feedback/analyze", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.AnalyzeFeedback(cfg))
 
 	api.Post("/notifications", middleware.RequireRoles(models.RoleSuperAdmin), handlers.CreateNotification(realtimeHub))
+	api.Post("/notifications/reminders", middleware.RequireRoles(models.RoleSuperAdmin), handlers.RunNotificationReminders(realtimeHub))
 	api.Patch("/notifications", middleware.RequireRoles(models.RoleSuperAdmin), handlers.UpdateNotification)
 	api.Delete("/notifications", middleware.RequireRoles(models.RoleSuperAdmin), handlers.DeleteNotification)
 

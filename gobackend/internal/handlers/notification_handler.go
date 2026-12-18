@@ -27,20 +27,39 @@ func GetNotifications(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"success": true, "data": []models.MizanNotification{}})
 	}
 
-	showAll := c.Query("all") == "1"
+	role := fmt.Sprintf("%v", roleVal)
+	userID, _ := c.Locals("user_id").(string)
+	isAdmin := role == string(models.RoleSuperAdmin)
+	includeAll := isAdmin && c.Query("all") == "1"
 	pool := database.GetPool()
 
 	if pool != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 
-		query := `SELECT id, title, message, COALESCE(time, ''), category, type, COALESCE(link, ''), is_active, COALESCE(target_role, 'ALL'), to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), to_char(updated_at, 'YYYY-MM-DD HH24:MI:SS') FROM notifications`
-		if !showAll {
-			query += ` WHERE is_active = true`
+		query := `SELECT id, title, message, COALESCE(time, ''), category, type, COALESCE(link, ''), is_active, COALESCE(target_role, 'ALL'), COALESCE(target_user_id, ''), to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), to_char(updated_at, 'YYYY-MM-DD HH24:MI:SS') FROM notifications`
+		args := make([]interface{}, 0, 2)
+		conditions := make([]string, 0, 4)
+		if !includeAll {
+			conditions = append(conditions, "is_active = true")
+			if isAdmin {
+				conditions = append(conditions, "COALESCE(target_role, 'ALL') IN ('ALL', 'SUPER_ADMIN')")
+				conditions = append(conditions, "COALESCE(target_user_id, '') = ''")
+			} else {
+				args = append(args, role)
+				conditions = append(conditions, fmt.Sprintf("(COALESCE(target_role, 'ALL') = 'ALL' OR target_role = $%d)", len(args)))
+				args = append(args, userID)
+				conditions = append(conditions, fmt.Sprintf("(COALESCE(target_user_id, '') = '' OR target_user_id = $%d)", len(args)))
+			}
+		} else {
+			conditions = append(conditions, "COALESCE(target_user_id, '') = ''")
+		}
+		if len(conditions) > 0 {
+			query += " WHERE " + strings.Join(conditions, " AND ")
 		}
 		query += ` ORDER BY created_at DESC`
 
-		rows, err := pool.Query(ctx, query)
+		rows, err := pool.Query(ctx, query, args...)
 		if err == nil {
 			defer rows.Close()
 			list := make([]models.MizanNotification, 0)
@@ -48,7 +67,7 @@ func GetNotifications(c *fiber.Ctx) error {
 				var n models.MizanNotification
 				if err := rows.Scan(
 					&n.ID, &n.Title, &n.Message, &n.Time, &n.Category,
-					&n.Type, &n.Link, &n.IsActive, &n.TargetRole,
+					&n.Type, &n.Link, &n.IsActive, &n.TargetRole, &n.TargetUserID,
 					&n.CreatedAt, &n.UpdatedAt,
 				); err == nil {
 					list = append(list, n)
@@ -66,9 +85,22 @@ func GetNotifications(c *fiber.Ctx) error {
 
 	result := make([]models.MizanNotification, 0)
 	for _, n := range memNotifs {
-		if showAll || n.IsActive {
-			result = append(result, n)
+		if !includeAll && !n.IsActive {
+			continue
 		}
+		if !isAdmin {
+			if n.TargetRole != "" && n.TargetRole != "ALL" && n.TargetRole != role {
+				continue
+			}
+			if n.TargetUserID != "" && n.TargetUserID != userID {
+				continue
+			}
+		} else if !includeAll {
+			if n.TargetUserID != "" || (n.TargetRole != "" && n.TargetRole != "ALL" && n.TargetRole != "SUPER_ADMIN") {
+				continue
+			}
+		}
+		result = append(result, n)
 	}
 
 	return c.JSON(fiber.Map{
@@ -106,6 +138,7 @@ func CreateNotification(h *hub.Hub) fiber.Handler {
 		if req.TargetRole == "" {
 			req.TargetRole = "ALL"
 		}
+		req.TargetUserID = strings.TrimSpace(req.TargetUserID)
 		nowStr := utils.NowWIB().Format("2006-01-02 15:04:05")
 		req.CreatedAt = nowStr
 		req.UpdatedAt = nowStr
@@ -116,11 +149,11 @@ func CreateNotification(h *hub.Hub) fiber.Handler {
 			defer cancel()
 
 			_, _ = pool.Exec(ctx, `
-				INSERT INTO notifications (id, title, message, time, category, type, link, is_active, target_role, created_at, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+				INSERT INTO notifications (id, title, message, time, category, type, link, is_active, target_role, target_user_id, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
 				ON CONFLICT (id) DO UPDATE 
-				SET title = EXCLUDED.title, message = EXCLUDED.message, category = EXCLUDED.category, type = EXCLUDED.type, link = EXCLUDED.link, is_active = EXCLUDED.is_active, target_role = EXCLUDED.target_role, updated_at = NOW()
-			`, req.ID, req.Title, req.Message, req.Time, req.Category, req.Type, req.Link, req.IsActive, req.TargetRole)
+				SET title = EXCLUDED.title, message = EXCLUDED.message, category = EXCLUDED.category, type = EXCLUDED.type, link = EXCLUDED.link, is_active = EXCLUDED.is_active, target_role = EXCLUDED.target_role, target_user_id = EXCLUDED.target_user_id, updated_at = NOW()
+			`, req.ID, req.Title, req.Message, req.Time, req.Category, req.Type, req.Link, req.IsActive, req.TargetRole, req.TargetUserID)
 		}
 
 		memNotifsLock.Lock()
@@ -162,7 +195,7 @@ func UpdateNotification(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 
-		var title, message, category, notifType, link, targetRole *string
+		var title, message, category, notifType, link, targetRole, targetUserID *string
 		var isActive *bool
 
 		if v, exists := body["title"]; exists && v != nil {
@@ -189,6 +222,10 @@ func UpdateNotification(c *fiber.Ctx) error {
 			s := fmt.Sprintf("%v", v)
 			targetRole = &s
 		}
+		if v, exists := body["targetUserId"]; exists && v != nil {
+			s := fmt.Sprintf("%v", v)
+			targetUserID = &s
+		}
 		if v, exists := body["isActive"]; exists && v != nil {
 			b := v == true
 			isActive = &b
@@ -203,9 +240,10 @@ func UpdateNotification(c *fiber.Ctx) error {
 			    link = COALESCE($5, link),
 			    is_active = COALESCE($6, is_active),
 			    target_role = COALESCE($7, target_role),
+			    target_user_id = COALESCE($8, target_user_id),
 			    updated_at = NOW()
-			WHERE id = $8
-		`, title, message, category, notifType, link, isActive, targetRole, id)
+			WHERE id = $9
+		`, title, message, category, notifType, link, isActive, targetRole, targetUserID, id)
 	}
 
 	memNotifsLock.Lock()
@@ -228,6 +266,9 @@ func UpdateNotification(c *fiber.Ctx) error {
 			}
 			if v, exists := body["targetRole"]; exists && v != nil {
 				memNotifs[i].TargetRole = fmt.Sprintf("%v", v)
+			}
+			if v, exists := body["targetUserId"]; exists && v != nil {
+				memNotifs[i].TargetUserID = fmt.Sprintf("%v", v)
 			}
 			if v, exists := body["isActive"]; exists && v != nil {
 				memNotifs[i].IsActive = v == true

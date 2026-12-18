@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Bell,
+  BellRing,
   Plus,
   RefreshCw,
   Search,
@@ -46,7 +47,9 @@ const CATEGORIES: NotificationCategory[] = [
   "Evaluasi Rapor",
   "Presensi Sholat",
   "Peringatan Disiplin",
-  "Pengumuman Pondok"
+  "Pengumuman Pondok",
+  "Pengingat",
+  "Sistem"
 ];
 
 const INITIAL_FORM_DATA: NotificationFormData = {
@@ -70,6 +73,7 @@ export default function AdminNotificationPage() {
     refreshData,
     settings,
     updateSettings,
+    getAuthHeaders,
     showToast
   } = useMizan();
 
@@ -82,8 +86,11 @@ export default function AdminNotificationPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [thresholdScore, setThresholdScore] = useState<number>(settings?.minScorePerhatian ?? 65);
-  const [thresholdAlpa, setThresholdAlpa] = useState<number>(3);
+  const [thresholdAlpa, setThresholdAlpa] = useState<number>(settings?.thresholdAlpa ?? 3);
+  const [reminderHours, setReminderHours] = useState<number>(settings?.notificationReminderHours ?? 24);
+  const [reminderEnabled, setReminderEnabled] = useState<boolean>(settings?.notificationReminderEnabled ?? true);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isRunningReminders, setIsRunningReminders] = useState(false);
 
   const stats = useMemo(() => {
     const total = notificationList.length;
@@ -127,11 +134,40 @@ export default function AdminNotificationPage() {
     setIsSavingSettings(true);
     try {
       await updateSettings({
-        minScorePerhatian: thresholdScore
+        minScorePerhatian: thresholdScore,
+        thresholdAlpa,
+        notificationReminderHours: reminderHours,
+        notificationReminderEnabled: reminderEnabled
       });
       showToast("Pengaturan disimpan", "success");
     } finally {
       setIsSavingSettings(false);
+    }
+  };
+
+  const handleRunReminders = async () => {
+    setIsRunningReminders(true);
+    try {
+      const res = await fetch("/api/notifications/reminders", {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const result = data.data || {};
+        showToast(
+          `Pengingat dijalankan: ${result.userNotifications ?? 0} user, ${result.adminNotifications ?? 0} admin`,
+          "success"
+        );
+        await refreshData();
+      } else {
+        showToast(data.message || "Gagal menjalankan pengingat", "error");
+      }
+    } catch {
+      showToast("Gagal menjalankan pengingat", "error");
+    } finally {
+      setIsRunningReminders(false);
     }
   };
 
@@ -492,9 +528,62 @@ export default function AdminNotificationPage() {
                 </span>
               </div>
             </div>
+
+            <div className="md:col-span-2 p-3.5 rounded-xl bg-[#FAF7EE]/60 border border-[#C5A059]/20 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#172033] block">
+                    Pengingat Aktivitas Otomatis
+                  </label>
+                  <p className="text-[11px] text-[#64748B] mt-0.5">
+                    User menerima pengingat pribadi jika belum mengisi laporan/aktivitas. Admin menerima ringkasan keaktifan staff.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderEnabled}
+                  onClick={() => setReminderEnabled((value) => !value)}
+                  className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
+                    reminderEnabled ? "bg-[#1B4D3E]" : "bg-[#CBD5E1]"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                      reminderEnabled ? "translate-x-[22px]" : "translate-x-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-[#64748B]">Batas waktu</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="168"
+                  value={reminderHours}
+                  onChange={(e) => setReminderHours(Number(e.target.value))}
+                  disabled={!reminderEnabled}
+                  className="w-24 px-3 py-1.5 text-xs font-mono font-bold rounded-lg border border-[#D4C9B5] bg-white text-[#172033] disabled:opacity-50"
+                />
+                <span className="text-xs text-[#64748B]">jam tanpa input apa pun</span>
+              </div>
+              <p className="text-[10px] text-[#94A3B8]">
+                Notifikasi dikirim paling banyak sekali per {reminderHours} jam untuk setiap user. Data aktivitas diambil dari absensi, penilaian, KMI, dan keaktifan.
+              </p>
+            </div>
           </div>
 
-          <div className="flex justify-end pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              disabled={isRunningReminders}
+              onClick={handleRunReminders}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C5A059]/40 bg-[#FAF7EE] text-[#854D0E] hover:bg-[#FEFCE8] text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>{isRunningReminders ? "Memindai..." : "Jalankan Pengingat"}</span>
+            </button>
             <button
               type="button"
               disabled={isSavingSettings}

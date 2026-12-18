@@ -190,6 +190,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     link VARCHAR(255),
     is_active BOOLEAN DEFAULT true,
     target_role VARCHAR(32) DEFAULT 'ALL',
+    target_user_id VARCHAR(64) DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -574,6 +575,7 @@ CREATE INDEX IF NOT EXISTS idx_feedbacks_status ON feedbacks (status);
 CREATE INDEX IF NOT EXISTS idx_feedbacks_user_id ON feedbacks (user_id);
 CREATE INDEX IF NOT EXISTS idx_public_shares_expires_at ON public_shares (expires_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_target_role ON notifications (target_role);
+CREATE INDEX IF NOT EXISTS idx_notifications_target_user ON notifications (target_user_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_is_active ON notifications (is_active);
 CREATE INDEX IF NOT EXISTS idx_tahfidz_santri_id ON tahfidz_records (santri_id);
 CREATE INDEX IF NOT EXISTS idx_kesehatan_santri_id ON kesehatan_records (santri_id);

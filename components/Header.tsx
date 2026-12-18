@@ -52,11 +52,12 @@ export default function Header() {
   const notifications: MizanNotification[] = useMemo(() => {
     return (notificationList || []).filter((item) => {
       if (!item.isActive) return false;
+      if (item.targetUserId && item.targetUserId !== currentUser?.id) return false;
       if (!item.targetRole || item.targetRole === "ALL") return true;
-      if (activeRole === "SUPER_ADMIN") return true;
+      if (activeRole === "SUPER_ADMIN") return item.targetRole === "SUPER_ADMIN";
       return item.targetRole === activeRole;
     });
-  }, [notificationList, activeRole]);
+  }, [notificationList, activeRole, currentUser?.id]);
 
   const unreadCount = notifications.filter((n) => !readNotifIds.includes(n.id)).length;
 

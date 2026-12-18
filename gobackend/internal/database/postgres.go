@@ -148,6 +148,9 @@ func ensureTables(_ context.Context, pool *pgxpool.Pool) error {
 		`ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS sanggahan_decision_by VARCHAR(128);`,
 		`ALTER TABLE penilaian ADD COLUMN IF NOT EXISTS sanggahan_notes TEXT;`,
 		`ALTER TABLE santri ALTER COLUMN total_hadir SET DEFAULT 0;`,
+		`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS target_user_id VARCHAR(64) DEFAULT '';`,
+		`CREATE INDEX IF NOT EXISTS idx_notifications_target_user ON notifications (target_user_id);`,
+		`DELETE FROM notifications WHERE COALESCE(target_user_id, '') = '' AND title = 'Pengingat Aktivitas 24 Jam';`,
 		`CREATE TABLE IF NOT EXISTS keaktifan_records (
 			id VARCHAR(64) PRIMARY KEY,
 			santri_id VARCHAR(64) NOT NULL,
@@ -176,6 +179,10 @@ func ensureTables(_ context.Context, pool *pgxpool.Pool) error {
 		_, _ = br.Exec()
 	}
 	_ = br.Close()
+	if _, err := pool.Exec(migCtx, `ALTER TABLE notifications ADD COLUMN IF NOT EXISTS target_user_id VARCHAR(64) DEFAULT '';`); err == nil {
+		_, _ = pool.Exec(migCtx, `CREATE INDEX IF NOT EXISTS idx_notifications_target_user ON notifications (target_user_id);`)
+		_, _ = pool.Exec(migCtx, `DELETE FROM notifications WHERE COALESCE(target_user_id, '') = '' AND title = 'Pengingat Aktivitas 24 Jam';`)
+	}
 	seedKmiDefaults(migCtx, pool)
 	return nil
 }
