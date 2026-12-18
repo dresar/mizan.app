@@ -25,10 +25,7 @@ export default function KmiIzinPage() {
     deleteKmiIzinItem,
   } = useMizan();
 
-  const effectiveUnit =
-    activeRole === "KMI" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
-      ? currentUser.gender
-      : "ALL";
+  const effectiveUnit = "ALL";
 
   const scopedSantri = useMemo(
     () => (effectiveUnit === "ALL" ? santriList : santriList.filter((s) => s.gender === effectiveUnit)),

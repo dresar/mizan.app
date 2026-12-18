@@ -11,7 +11,6 @@ const DAY_NAMES = ["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 export function KmiKurikulumView() {
   const {
     activeRole,
-    currentUser,
     classList,
     santriList,
     kelasList,
@@ -27,11 +26,7 @@ export function KmiKurikulumView() {
     deleteKmiJadwalItem,
   } = useMizan();
 
-  const isKmiRole = activeRole === "KMI";
-  const lockedGender =
-    isKmiRole && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
-      ? currentUser.gender
-      : "";
+  const lockedGender: string = "";
 
   const [tab, setTab] = useState<"mapel" | "jadwal">("mapel");
 

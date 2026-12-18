@@ -219,7 +219,7 @@ func CreateKmiHoliday(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
 		scope := strings.TrimSpace(body.Scope)
 		if actorGender != "" {
 			scope = actorGender
@@ -277,7 +277,7 @@ func DeleteKmiHoliday(h *hub.Hub) fiber.Handler {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		actorGender := ResolveKmiActorGender(ctx, pool, c)
+		actorGender := ResolveStaffGender(ctx, pool, c)
 		settings := LoadKmiSettings(ctx, pool)
 
 		tx, err := pool.Begin(ctx)

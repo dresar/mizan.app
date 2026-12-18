@@ -37,11 +37,7 @@ export function KmiCategoriesView() {
 
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayKet, setHolidayKet] = useState("");
-  const [holidayScope, setHolidayScope] = useState<"Semua" | "Putra" | "Putri">(
-    activeRole === "KMI" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
-      ? currentUser.gender
-      : "Semua"
-  );
+  const [holidayScope, setHolidayScope] = useState<"Semua" | "Putra" | "Putri">("Semua");
 
   const filteredCats = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -104,7 +100,7 @@ export function KmiCategoriesView() {
     const res = await addKmiHoliday({
       date: holidayDate,
       keterangan: holidayKet.trim(),
-      scope: activeRole === "KMI" ? currentUser?.gender || "Putra" : holidayScope,
+      scope: holidayScope,
       createdBy: currentUser?.name || "KMI",
     });
     if (res.success) {
@@ -391,17 +387,15 @@ export function KmiCategoriesView() {
                 />
               </div>
               <div className="flex items-end gap-2">
-                {activeRole !== "KMI" && (
-                  <select
-                    value={holidayScope}
-                    onChange={(e) => setHolidayScope(e.target.value as "Semua" | "Putra" | "Putri")}
-                    className="flex-1 px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
-                  >
-                    <option value="Semua">Semua</option>
-                    <option value="Putra">Putra</option>
-                    <option value="Putri">Putri</option>
-                  </select>
-                )}
+                <select
+                  value={holidayScope}
+                  onChange={(e) => setHolidayScope(e.target.value as "Semua" | "Putra" | "Putri")}
+                  className="flex-1 px-3 py-2 rounded-xl text-xs bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700"
+                >
+                  <option value="Semua">Semua</option>
+                  <option value="Putra">Putra</option>
+                  <option value="Putri">Putri</option>
+                </select>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer"

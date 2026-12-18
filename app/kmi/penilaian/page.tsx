@@ -27,7 +27,7 @@ export default function KmiPenilaianPage() {
   } = useMizan();
 
   const effectiveUnit =
-    (activeRole === "KMI" || activeRole === "GURU") &&
+    activeRole === "GURU" &&
     (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
       ? currentUser.gender
       : "ALL";

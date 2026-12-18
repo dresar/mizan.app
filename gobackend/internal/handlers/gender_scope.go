@@ -43,7 +43,7 @@ func KmiGuruCanAccessJadwal(c *fiber.Ctx, j models.KmiJadwalRecord, userID strin
 
 func ResolveStaffGender(ctx context.Context, pool *pgxpool.Pool, c *fiber.Ctx) string {
 	role, _ := c.Locals("role").(models.Role)
-	if role != models.RoleKMI && role != models.RoleGuru && role != models.RolePengasuhan {
+	if role != models.RoleGuru && role != models.RolePengasuhan {
 		return ""
 	}
 	userID, _ := c.Locals("user_id").(string)

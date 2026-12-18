@@ -30,10 +30,7 @@ export default function KmiRekapPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const effectiveUnit =
-    activeRole === "KMI" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
-      ? currentUser.gender
-      : unitFilter;
+  const effectiveUnit = activeRole === "SUPER_ADMIN" ? unitFilter : "ALL";
 
   const scopedSantri = useMemo(() => {
     const q = search.trim().toLowerCase();

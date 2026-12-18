@@ -30,7 +30,7 @@ export default function KmiAbsenPage() {
   } = useMizan();
 
   const [selectedDate, setSelectedDate] = useState(getWibTodayDate);
-  const [unitFilter, setUnitFilter] = useState<"ALL" | "Putra" | "Putri">("Putra");
+  const [unitFilter, setUnitFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [selectedClass, setSelectedClass] = useState("");
   const [mode, setMode] = useState<"sesi" | "matriks">("sesi");
   const [selectedJp, setSelectedJp] = useState(1);
@@ -41,7 +41,7 @@ export default function KmiAbsenPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const effectiveUnit =
-    (activeRole === "KMI" || activeRole === "GURU") &&
+    activeRole === "GURU" &&
     (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
       ? currentUser.gender
       : unitFilter;

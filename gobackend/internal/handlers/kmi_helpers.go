@@ -147,7 +147,18 @@ func ResolveKmiActorGender(ctx context.Context, pool *pgxpool.Pool, c *fiber.Ctx
 	if role != models.RoleKMI {
 		return ""
 	}
-	return ResolveStaffGender(ctx, pool, c)
+	userID, _ := c.Locals("user_id").(string)
+	username, _ := c.Locals("username").(string)
+	if pool != nil && userID != "" {
+		var gender string
+		if err := pool.QueryRow(ctx, "SELECT COALESCE(gender, '') FROM users WHERE id = $1 LIMIT 1", userID).Scan(&gender); err == nil && gender != "" {
+			return gender
+		}
+	}
+	if strings.Contains(strings.ToLower(username), "putri") || strings.Contains(strings.ToLower(userID), "putri") {
+		return "Putri"
+	}
+	return "Putra"
 }
 
 func ParseOrtuKmiFilter(c *fiber.Ctx) (bool, string, string) {

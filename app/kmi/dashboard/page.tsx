@@ -25,10 +25,7 @@ export default function KmiDashboardPage() {
 
   const [unitFilter, setUnitFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
 
-  const effectiveUnit =
-    activeRole === "KMI" && (currentUser?.gender === "Putra" || currentUser?.gender === "Putri")
-      ? currentUser.gender
-      : unitFilter;
+  const effectiveUnit = unitFilter;
 
   const scopedSantri = useMemo(() => {
     if (effectiveUnit === "ALL") return santriList;
