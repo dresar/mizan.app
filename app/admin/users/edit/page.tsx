@@ -15,7 +15,7 @@ function AdminUserEditContent() {
   const userId = searchParams.get("id") || "";
   const backHref = searchParams.get("back") || "/admin/users";
 
-  const { userList, kelasList, updateUser, refreshData, showToast } = useMizan();
+  const { userList, santriList, kelasList, updateUser, refreshData, showToast } = useMizan();
   const targetUser = userList.find((u) => u.id === userId);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -24,6 +24,7 @@ function AdminUserEditContent() {
   const [roleTitle, setRoleTitle] = useState("");
   const [gender, setGender] = useState<"Putra" | "Putri">("Putra");
   const [assignedClass, setAssignedClass] = useState("");
+  const [santriId, setSantriId] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [newPassword, setNewPassword] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
@@ -39,9 +40,45 @@ function AdminUserEditContent() {
     setRoleTitle(targetUser.roleTitle || "");
     setGender(targetUser.gender === "Putri" ? "Putri" : "Putra");
     setAssignedClass(targetUser.assignedClass || "");
+    setSantriId(targetUser.santriId || "");
     setIsActive(targetUser.isActive ?? true);
     setAvatarUrl(targetUser.avatarUrl || "");
   }
+
+  const linkedByOther = new Set(
+    userList
+      .filter((u) => u.role === "ORTU" && u.id !== targetUser?.id && u.santriId)
+      .map((u) => u.santriId as string)
+  );
+
+  const selectedSantri = santriList.find((s) => s.id === santriId) || null;
+
+  const handleRoleChange = (nextRole: Role) => {
+    setRole(nextRole);
+    if (nextRole === "ORTU") {
+      const s = santriList.find((item) => item.id === santriId);
+      if (s) {
+        setGender(s.gender === "Putri" ? "Putri" : "Putra");
+        setAssignedClass(s.class);
+        if (!roleTitle.trim() || roleTitle.startsWith("Wali Santri")) {
+          setRoleTitle(`Wali Santri (${s.name})`);
+        }
+      }
+    } else {
+      setSantriId("");
+    }
+  };
+
+  const handleSantriPick = (nextSantriId: string) => {
+    setSantriId(nextSantriId);
+    const s = santriList.find((item) => item.id === nextSantriId);
+    if (!s) return;
+    const waliName = s.waliName && s.waliName.trim() ? s.waliName.trim() : `Wali ${s.name}`;
+    setName(waliName);
+    setGender(s.gender === "Putri" ? "Putri" : "Putra");
+    setAssignedClass(s.class);
+    setRoleTitle(`Wali Santri (${s.name})`);
+  };
 
   useEffect(() => {
     return () => {
@@ -68,6 +105,10 @@ function AdminUserEditContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetUser || !name.trim()) return;
+    if (role === "ORTU" && !santriId) {
+      showToast("Pilih santri untuk akun wali santri", "error");
+      return;
+    }
     setIsSaving(true);
     try {
       let finalAvatar = avatarUrl;
@@ -91,21 +132,28 @@ function AdminUserEditContent() {
         finalAvatar = upJson.data?.avatarUrl || upJson.avatarUrl || finalAvatar;
       }
 
+      const resolvedRoleTitle =
+        role === "ORTU"
+          ? `Wali Santri (${selectedSantri?.name || name.trim()})`
+          : roleTitle.trim();
+
       const payload: {
         name: string;
         role: Role;
         roleTitle: string;
         gender: "Putra" | "Putri";
         assignedClass: string;
+        santriId?: string;
         isActive: boolean;
         avatarUrl: string;
         password?: string;
       } = {
         name: name.trim(),
         role,
-        roleTitle: roleTitle.trim(),
+        roleTitle: resolvedRoleTitle,
         gender,
-        assignedClass,
+        assignedClass: role === "ORTU" ? selectedSantri?.class || assignedClass : assignedClass,
+        santriId: role === "ORTU" ? santriId : "",
         isActive,
         avatarUrl: finalAvatar
       };
@@ -171,10 +219,10 @@ function AdminUserEditContent() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-serif font-black text-[#172033]">
-                Ubah Akun & Foto Profil Guru / Pembina
+                Ubah Akun Pengguna Semua Peran
               </h1>
               <p className="text-xs text-[#64748B]">
-                @{targetUser?.username || "pengguna"} • Perbarui biodata, peran, atau foto profil
+                @{targetUser?.username || "pengguna"} • Perbarui biodata, peran, tautan santri, atau foto profil
               </p>
             </div>
           </div>
@@ -192,7 +240,7 @@ function AdminUserEditContent() {
                 />
               </div>
               <div className="flex-1 text-center sm:text-left space-y-2">
-                <p className="text-xs font-bold text-[#172033]">Foto Profil Ustadz / Pembina</p>
+                <p className="text-xs font-bold text-[#172033]">Foto Profil Pengguna</p>
                 <p className="text-[11px] text-[#64748B]">
                   Format JPG/PNG/WebP maksimal 5 MB.
                 </p>
@@ -241,7 +289,7 @@ function AdminUserEditContent() {
                   type="text"
                   value={roleTitle}
                   onChange={(e) => setRoleTitle(e.target.value)}
-                  placeholder="Wali Kelas / Musyrif"
+                  placeholder="Wali Kelas / Musyrif / Wali Santri"
                   className="w-full p-2.5 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E] outline-none"
                 />
               </div>
@@ -252,7 +300,7 @@ function AdminUserEditContent() {
                 </label>
                 <select
                   value={role}
-                  onChange={(e) => setRole(e.target.value as Role)}
+                  onChange={(e) => handleRoleChange(e.target.value as Role)}
                   className="w-full p-2.5 text-xs bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E] outline-none"
                 >
                   <option value="GURU">Asatidzah / Guru</option>
@@ -260,8 +308,40 @@ function AdminUserEditContent() {
                   <option value="PENGASUHAN">Pengasuhan / BK</option>
                   <option value="SATPAM">Satpam Gerbang</option>
                   <option value="SUPER_ADMIN">Super Admin</option>
+                  <option value="ORTU">Wali Santri / Orang Tua</option>
                 </select>
               </div>
+
+              {role === "ORTU" && (
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
+                    Santri Terkait *
+                  </label>
+                  <select
+                    required
+                    value={santriId}
+                    onChange={(e) => handleSantriPick(e.target.value)}
+                    className="w-full p-2.5 text-xs bg-[#FDF2F8] border border-[#FBCFE8] rounded-xl text-[#172033] focus:bg-white focus:border-[#BE185D] outline-none"
+                  >
+                    <option value="">-- Pilih Santri --</option>
+                    {[...santriList]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((s) => {
+                        const linked = linkedByOther.has(s.id);
+                        return (
+                          <option key={s.id} value={s.id} disabled={linked}>
+                            {s.name} • NIS {s.nis} • {s.class} • {s.gender}{linked ? " (sudah ada akun wali)" : ""}
+                          </option>
+                        );
+                      })}
+                  </select>
+                  <p className="text-[10px] text-[#64748B] mt-1">
+                    {selectedSantri
+                      ? `Wali ${selectedSantri.name} • NIS ${selectedSantri.nis} • Kelas ${selectedSantri.class}`
+                      : "Akun wali santri wajib terhubung ke satu santri."}
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
@@ -277,6 +357,7 @@ function AdminUserEditContent() {
                 </select>
               </div>
 
+              {role !== "ORTU" && (
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">
                   Kelas Binaan
@@ -292,6 +373,7 @@ function AdminUserEditContent() {
                   ))}
                 </select>
               </div>
+              )}
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] uppercase mb-1">

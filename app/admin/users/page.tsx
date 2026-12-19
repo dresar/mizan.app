@@ -19,17 +19,34 @@ import {
   Edit2
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
+import { Role } from "@/lib/mock-data";
 import { RoleShell } from "@/components/RoleShell";
 import { Card, CardSub } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { DeleteModal } from "@/components/ui/DeleteModal";
 import { Pagination } from "@/components/ui/Pagination";
 
+type AdminRoleFilter = Role | "ALL";
+
+const ROLE_ORDER: Role[] = ["SUPER_ADMIN", "PENGASUHAN", "GURU", "KMI", "SATPAM", "ORTU"];
+
+const ROLE_META: Record<Role, { label: string; badge: string; accent: string }> = {
+  SUPER_ADMIN: { label: "Super Admin", badge: "bg-[#FEF3C7] text-[#92400E]", accent: "text-[#A8833E]" },
+  PENGASUHAN: { label: "Pengasuhan / BK", badge: "bg-[#EFF6FF] text-[#1D4ED8]", accent: "text-[#1D4ED8]" },
+  GURU: { label: "Guru / Pembina", badge: "bg-[#ECFDF5] text-[#065F46]", accent: "text-[#065F46]" },
+  KMI: { label: "Kurikulum KMI", badge: "bg-[#F5F3FF] text-[#6D28D9]", accent: "text-[#6D28D9]" },
+  SATPAM: { label: "Satpam Gerbang", badge: "bg-[#EEF2FF] text-[#3730A3]", accent: "text-[#3730A3]" },
+  ORTU: { label: "Wali Santri", badge: "bg-[#FDF2F8] text-[#BE185D]", accent: "text-[#BE185D]" }
+};
+
+const ROLE_FALLBACK = { label: "Pengguna", badge: "bg-[#EEF2F6] text-[#475569]", accent: "text-[#475569]" };
+
 export default function AdminUsersPage() {
-  const { userList, updateUser, deleteUser, deleteUserBulk, showToast } = useMizan();
+  const { userList, santriList, updateUser, deleteUser, deleteUserBulk, showToast } = useMizan();
 
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<AdminRoleFilter>("ALL");
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [isBulkDeleteMode, setIsBulkDeleteMode] = useState(false);
   const [deleteModalState, setDeleteModalState] = useState<{
@@ -46,20 +63,40 @@ export default function AdminUsersPage() {
   const [editingPasswordUserId, setEditingPasswordUserId] = useState<string | null>(null);
   const [newPasswordVal, setNewPasswordVal] = useState("");
 
-  const totalTeachersPutra = userList.filter((u) => u.role === "GURU" && u.gender === "Putra").length;
-  const totalTeachersPutri = userList.filter((u) => u.role === "GURU" && u.gender === "Putri").length;
-  const totalAdmins = userList.filter((u) => u.role === "SUPER_ADMIN").length;
+  const roleCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: userList.length };
+    for (const role of ROLE_ORDER) counts[role] = 0;
+    for (const u of userList) {
+      if (counts[u.role] !== undefined) counts[u.role] += 1;
+    }
+    return counts;
+  }, [userList]);
+
+  const santriById = useMemo(() => {
+    const map: Record<string, { name: string; nis: string; class: string }> = {};
+    for (const s of santriList) {
+      map[s.id] = { name: s.name, nis: s.nis, class: s.class };
+    }
+    return map;
+  }, [santriList]);
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return userList;
-    return userList.filter(
-      (u) =>
+    const byRole = roleFilter === "ALL" ? userList : userList.filter((u) => u.role === roleFilter);
+    if (!q) return byRole;
+    return byRole.filter((u) => {
+      const meta = ROLE_META[u.role] ?? ROLE_FALLBACK;
+      const linked = u.role === "ORTU" && u.santriId ? santriById[u.santriId] : null;
+      return (
         u.name.toLowerCase().includes(q) ||
         (u.username && u.username.toLowerCase().includes(q)) ||
-        (u.assignedClass && u.assignedClass.toLowerCase().includes(q))
-    );
-  }, [userList, searchQuery]);
+        (u.assignedClass && u.assignedClass.toLowerCase().includes(q)) ||
+        (u.roleTitle && u.roleTitle.toLowerCase().includes(q)) ||
+        meta.label.toLowerCase().includes(q) ||
+        (linked && (linked.name.toLowerCase().includes(q) || linked.nis.toLowerCase().includes(q)))
+      );
+    });
+  }, [userList, searchQuery, roleFilter, santriById]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
@@ -149,16 +186,16 @@ export default function AdminUsersPage() {
               </Link>
             </div>
             <h1 className="text-xl sm:text-2xl font-serif font-black text-[#172033] tracking-tight mt-1">
-              Manajemen Pengguna & Akun Pembina
+              Manajemen Akun Semua Peran
             </h1>
             <p className="text-xs text-[#64748B]">
-              Pembuatan akun hanya dapat dilakukan melalui admin panel
+              Kelola akun Super Admin, Pengasuhan, Guru, KMI, Satpam, dan Wali Santri
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <Link
-              href="/admin/users/tambah?returnUrl=/admin/users"
+              href={roleFilter === "ALL" ? "/admin/users/tambah?returnUrl=/admin/users" : `/admin/users/tambah?role=${roleFilter}&returnUrl=/admin/users`}
               className="px-4 py-2.5 rounded-2xl bg-[#1B4D3E] text-white text-xs font-bold flex items-center gap-2 shadow-sm hover:bg-[#153e32] transition-all self-start sm:self-auto cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
@@ -167,42 +204,17 @@ export default function AdminUsersPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-          <CardSub className="p-3.5 text-center">
-            <span className="text-xl sm:text-2xl font-black font-mono text-[#172033] block">
-              {userList.length}
-            </span>
-            <span className="text-[10px] text-[#64748B] font-bold block mt-0.5">
-              Total Pengguna
-            </span>
-          </CardSub>
-
-          <CardSub className="p-3.5 text-center">
-            <span className="text-xl sm:text-2xl font-black font-mono text-[#065F46] block">
-              {totalTeachersPutra}
-            </span>
-            <span className="text-[10px] text-[#64748B] font-bold block mt-0.5">
-              Pembina L
-            </span>
-          </CardSub>
-
-          <CardSub className="p-3.5 text-center">
-            <span className="text-xl sm:text-2xl font-black font-mono text-[#BE185D] block">
-              {totalTeachersPutri}
-            </span>
-            <span className="text-[10px] text-[#64748B] font-bold block mt-0.5">
-              Pembina P
-            </span>
-          </CardSub>
-
-          <CardSub className="p-3.5 text-center">
-            <span className="text-xl sm:text-2xl font-black font-mono text-[#A8833E] block">
-              {totalAdmins}
-            </span>
-            <span className="text-[10px] text-[#64748B] font-bold block mt-0.5">
-              Super Admin
-            </span>
-          </CardSub>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+          {ROLE_ORDER.map((role) => (
+            <CardSub key={role} className="p-3.5 text-center">
+              <span className={`text-xl sm:text-2xl font-black font-mono block ${ROLE_META[role].accent}`}>
+                {roleCounts[role]}
+              </span>
+              <span className="text-[10px] text-[#64748B] font-bold block mt-0.5">
+                {ROLE_META[role].label}
+              </span>
+            </CardSub>
+          ))}
         </div>
 
         <Card className="p-4 sm:p-5 space-y-3 bg-white">
@@ -276,7 +288,7 @@ export default function AdminUsersPage() {
                 Daftar Semua Akun Terdaftar ({filteredUsers.length})
               </h2>
               <span className="text-[10px] text-[#64748B]">
-                Username bersifat tetap, kata sandi dapat diatur ulang
+                Username bersifat tetap, kata sandi dapat diatur ulang, akun nonaktif tetap tampil untuk diaktifkan kembali
               </span>
             </div>
 
@@ -360,13 +372,43 @@ export default function AdminUsersPage() {
             </div>
           </div>
 
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {(["ALL", ...ROLE_ORDER] as AdminRoleFilter[]).map((role) => {
+              const isActive = roleFilter === role;
+              const label = role === "ALL" ? "Semua Peran" : ROLE_META[role].label;
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => {
+                    setRoleFilter(role);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition-all shrink-0 flex items-center gap-1 cursor-pointer ${
+                    isActive
+                      ? "bg-[#1B4D3E] text-white shadow-2xs"
+                      : "bg-[#F1F5F9] text-[#64748B] hover:text-[#172033]"
+                  }`}
+                >
+                  <span>{label}</span>
+                  <span className={`text-[9px] px-1 rounded-full ${isActive ? "bg-white/20 text-white" : "bg-[#E2E8F0] text-[#475569]"}`}>
+                    {roleCounts[role]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#94A3B8]" />
             <input
               type="text"
-              placeholder="Cari pengguna berdasarkan nama, username, atau kelas..."
+              placeholder="Cari nama, username, peran, atau kelas..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full pl-10 pr-4 py-2 text-xs font-semibold bg-[#EEF2F6] border border-transparent rounded-xl text-[#172033] focus:bg-white focus:border-[#1B4D3E] focus:outline-none transition-colors"
             />
           </div>
@@ -392,6 +434,9 @@ export default function AdminUsersPage() {
                   {paginatedUsers.map((user) => {
                     const isSuper = user.role === "SUPER_ADMIN";
                     const isPutri = user.gender === "Putri";
+                    const meta = ROLE_META[user.role] ?? ROLE_FALLBACK;
+                    const linkedSantri = user.role === "ORTU" && user.santriId ? santriById[user.santriId] : null;
+                    const displayClass = linkedSantri?.class || user.assignedClass;
                     const isEditingThisPwd = editingPasswordUserId === user.id;
                     const isSelected = selectedUserIds.includes(user.id);
 
@@ -400,7 +445,7 @@ export default function AdminUsersPage() {
                         key={user.id}
                         className={`hover:bg-[#FAF7EE]/60 transition-colors ${
                           isSelected ? "bg-red-50/20" : ""
-                        }`}
+                        } ${user.isActive === false ? "opacity-75" : ""}`}
                       >
                         {isBulkDeleteMode && (
                           <td className="py-3 px-3 text-center animate-in fade-in duration-150">
@@ -427,8 +472,18 @@ export default function AdminUsersPage() {
                                 {user.name}
                               </p>
                               <p className="text-[11px] text-[#64748B]">
-                                {user.roleTitle || "Pembina"}
+                                {user.roleTitle || meta.label}
                               </p>
+                              {linkedSantri && (
+                                <p className="text-[10px] text-[#BE185D] font-semibold">
+                                  Wali: {linkedSantri.name} ({linkedSantri.nis})
+                                </p>
+                              )}
+                              {user.isActive === false && (
+                                <span className="inline-flex mt-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200">
+                                  Nonaktif
+                                </span>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -436,22 +491,25 @@ export default function AdminUsersPage() {
                           @{user.username || "user"}
                         </td>
                         <td className="py-3 px-3.5">
-                          <span
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                              isSuper
-                                ? "bg-[#FEF3C7] text-[#92400E]"
-                                : isPutri
-                                ? "bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/40"
-                                : "bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]"
-                            }`}
-                          >
-                            {isSuper ? "Super Admin" : isPutri ? "P" : "L"}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${meta.badge}`}>
+                              {meta.label}
+                            </span>
+                            <span
+                              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                                isPutri
+                                  ? "bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/40"
+                                  : "bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]"
+                              }`}
+                            >
+                              {isPutri ? "P" : "L"}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3 px-3.5 font-bold text-[#172033]">
-                          {!isSuper && user.assignedClass ? (
+                          {!isSuper && displayClass ? (
                             <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#EEF2F6] text-[#475569] whitespace-nowrap">
-                              {user.assignedClass}
+                              {displayClass}
                             </span>
                           ) : (
                             <span className="text-[#94A3B8]">-</span>
@@ -522,7 +580,7 @@ export default function AdminUsersPage() {
                   {filteredUsers.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-12 text-center text-xs text-[#94A3B8]">
-                        Tidak ada pengguna yang cocok dengan pencarian
+                        Tidak ada pengguna yang cocok dengan pencarian atau filter peran
                       </td>
                     </tr>
                   )}
@@ -534,6 +592,9 @@ export default function AdminUsersPage() {
               {paginatedUsers.map((user) => {
                 const isSuper = user.role === "SUPER_ADMIN";
                 const isPutri = user.gender === "Putri";
+                const meta = ROLE_META[user.role] ?? ROLE_FALLBACK;
+                const linkedSantri = user.role === "ORTU" && user.santriId ? santriById[user.santriId] : null;
+                const displayClass = linkedSantri?.class || user.assignedClass;
                 const isEditingThisPwd = editingPasswordUserId === user.id;
                 const isSelected = selectedUserIds.includes(user.id);
 
@@ -542,7 +603,7 @@ export default function AdminUsersPage() {
                     key={user.id}
                     className={`p-3.5 rounded-2xl mizan-card-sub space-y-3 hover:border-[#1B4D3E]/40 transition-all ${
                       isSelected ? "ring-2 ring-red-400 bg-red-50/20" : ""
-                    }`}
+                    } ${user.isActive === false ? "opacity-75" : ""}`}
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-3 min-w-0">
@@ -569,21 +630,37 @@ export default function AdminUsersPage() {
                           <p className="text-[10px] font-mono text-[#64748B]">
                             @{user.username || "user"}
                           </p>
+                          <p className="text-[10px] text-[#64748B] truncate">
+                            {user.roleTitle || meta.label}
+                          </p>
+                          {linkedSantri && (
+                            <p className="text-[9px] text-[#BE185D] font-semibold truncate">
+                              Wali: {linkedSantri.name} ({linkedSantri.nis})
+                            </p>
+                          )}
                           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                             <span
+                              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${meta.badge}`}
+                            >
+                              {meta.label}
+                            </span>
+                            <span
                               className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                                isSuper
-                                  ? "bg-[#FEF3C7] text-[#92400E]"
-                                  : isPutri
+                                isPutri
                                   ? "bg-[#FAF7EE] text-[#A8833E] border border-[#C5A059]/40"
                                   : "bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]"
                               }`}
                             >
-                              {isSuper ? "Super Admin" : isPutri ? "P" : "L"}
+                              {isPutri ? "P" : "L"}
                             </span>
-                            {!isSuper && user.assignedClass && (
+                            {user.isActive === false && (
+                              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200">
+                                Nonaktif
+                              </span>
+                            )}
+                            {!isSuper && displayClass && (
                               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[#EEF2F6] text-[#475569] whitespace-nowrap">
-                                {user.assignedClass}
+                                {displayClass}
                               </span>
                             )}
                           </div>
@@ -661,7 +738,7 @@ export default function AdminUsersPage() {
               })}
               {filteredUsers.length === 0 && (
                 <div className="col-span-full py-12 text-center text-xs text-[#94A3B8]">
-                  Tidak ada pengguna yang cocok dengan pencarian
+                  Tidak ada pengguna yang cocok dengan pencarian atau filter peran
                 </div>
               )}
             </div>

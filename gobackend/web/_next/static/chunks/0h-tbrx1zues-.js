@@ -1,1 +1,0 @@
-(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,77962,e=>{"use strict";var t=e.i(43476),u=e.i(71645),i=e.i(47352);e.s(["default",0,function(){return(0,t.jsx)(u.Suspense,{fallback:null,children:(0,t.jsx)(i.f,{mode:"edit",defaultBackHref:"/guru/santri"})})}])}]);

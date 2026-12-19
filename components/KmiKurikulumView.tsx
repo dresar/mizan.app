@@ -98,6 +98,7 @@ export function KmiKurikulumView() {
       userList.filter(
         (u) =>
           (u.role === "GURU" || u.role === "KMI" || u.role === "PENGASUHAN") &&
+          u.isActive !== false &&
           (!u.gender || u.gender === selectedClassGender)
       ),
     [userList, selectedClassGender]

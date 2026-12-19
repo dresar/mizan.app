@@ -304,7 +304,7 @@ export default function AdminPengaturanNilaiPage() {
                     >
                       <option value="">-- Pilih dari Akun BK Putra --</option>
                       {userList
-                        .filter((u) => u.role === "PENGASUHAN" && u.gender === "Putra")
+                        .filter((u) => u.role === "PENGASUHAN" && u.gender === "Putra" && u.isActive !== false)
                         .map((u) => (
                           <option key={u.id} value={u.name}>
                             {u.name}
@@ -364,7 +364,7 @@ export default function AdminPengaturanNilaiPage() {
                     >
                       <option value="">-- Pilih dari Akun BK Putri --</option>
                       {userList
-                        .filter((u) => u.role === "PENGASUHAN" && u.gender === "Putri")
+                        .filter((u) => u.role === "PENGASUHAN" && u.gender === "Putri" && u.isActive !== false)
                         .map((u) => (
                           <option key={u.id} value={u.name}>
                             {u.name}

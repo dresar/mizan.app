@@ -249,15 +249,17 @@ func GetData(c *fiber.Ctx) error {
 		}
 	}
 
-	userRows, _ := pool.Query(ctx, `
+	userSQL := `
 		SELECT 
 			id, username, name, role, COALESCE(role_title, ''), 
 			COALESCE(avatar_initials, ''), COALESCE(avatar_url, ''), 
-			gender, COALESCE(assigned_class, ''), is_active
-		FROM users 
-		WHERE is_active = true 
-		ORDER BY name ASC
-	`)
+			gender, COALESCE(assigned_class, ''), is_active, COALESCE(santri_id, '')
+		FROM users`
+	if role != models.RoleSuperAdmin {
+		userSQL += " WHERE is_active = true"
+	}
+	userSQL += " ORDER BY name ASC"
+	userRows, _ := pool.Query(ctx, userSQL)
 	userList := make([]models.UserProfile, 0)
 	if userRows != nil {
 		defer userRows.Close()
@@ -265,7 +267,7 @@ func GetData(c *fiber.Ctx) error {
 			var u models.UserProfile
 			if err := userRows.Scan(
 				&u.ID, &u.Username, &u.Name, &u.Role, &u.RoleTitle,
-				&u.AvatarInitials, &u.AvatarURL, &u.Gender, &u.AssignedClass, &u.IsActive,
+				&u.AvatarInitials, &u.AvatarURL, &u.Gender, &u.AssignedClass, &u.IsActive, &u.SantriID,
 			); err == nil {
 				userList = append(userList, u)
 			}

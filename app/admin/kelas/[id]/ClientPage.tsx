@@ -56,7 +56,7 @@ export default function ClassDetailPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const availableTeachers = useMemo(() => {
-    return userList.filter((u) => u.role === "GURU" || u.role === "PENGASUHAN");
+    return userList.filter((u) => (u.role === "GURU" || u.role === "PENGASUHAN") && u.isActive !== false);
   }, [userList]);
 
   const currentClass = useMemo(() => {

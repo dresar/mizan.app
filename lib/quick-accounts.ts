@@ -5,7 +5,7 @@ export interface QuickAccount {
   name: string;
   role: Role;
   gender: "Putra" | "Putri";
-  category: "Admin" | "KMI" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri";
+  category: "Admin" | "KMI" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri" | "Wali Santri";
   password?: string;
   roleTitle?: string;
 }
@@ -52,7 +52,7 @@ export const QUICK_ACCOUNTS: QuickAccount[] = [
     "name": "Wali Santri Demo",
     "role": "ORTU",
     "gender": "Putra",
-    "category": "Admin",
+    "category": "Wali Santri",
     "password": "password123",
     "roleTitle": "Wali Santri / Orang Tua"
   },

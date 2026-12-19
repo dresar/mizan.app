@@ -35,7 +35,7 @@ export default function LoginPage() {
   const [selectedDevUser, setSelectedDevUser] = useState("");
   const [showAppModal, setShowAppModal] = useState(false);
   const [appTab, setAppTab] = useState<"android" | "ios">("android");
-  const [devCategory, setDevCategory] = useState<"Semua" | "KMI" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri" | "Admin">("Semua");
+  const [devCategory, setDevCategory] = useState<"Semua" | "KMI" | "BK Putra" | "BK Putri" | "Guru Putra" | "Guru Putri" | "Wali Santri" | "Admin">("Semua");
   const [quickSearch, setQuickSearch] = useState("");
 
   const appLogo = settings?.appLogoUrl || "/logo.png";
@@ -48,6 +48,7 @@ export default function LoginPage() {
       "BK Putri": 0,
       "Guru Putra": 0,
       "Guru Putri": 0,
+      "Wali Santri": 0,
       "Admin": 0
     };
     for (const a of QUICK_ACCOUNTS) {
@@ -60,13 +61,13 @@ export default function LoginPage() {
     return QUICK_ACCOUNTS.filter((a) => {
       const matchCat = devCategory === "Semua" || a.category === devCategory;
       const q = quickSearch.trim().toLowerCase();
-      const matchSearch = !q || a.name.toLowerCase().includes(q) || a.username.toLowerCase().includes(q);
+      const matchSearch = !q || a.name.toLowerCase().includes(q) || a.username.toLowerCase().includes(q) || a.role.toLowerCase().includes(q) || a.category.toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
   }, [devCategory, quickSearch]);
 
   const handleQuickLogin = async (acc: QuickAccount) => {
-    const pwd = acc.password || (acc.category === "Admin" ? "password123" : "RDS123");
+    const pwd = acc.password || (acc.role === "ORTU" ? "RDS1234" : acc.category === "Admin" ? "password123" : "RDS123");
     setUsername(acc.username);
     setPassword(pwd);
     setSelectedDevUser(acc.username);
@@ -304,12 +305,12 @@ export default function LoginPage() {
             <div className="relative flex items-center justify-center">
               <div className="border-t border-[#E2E8F0] w-full" />
               <span className="bg-white dark:bg-[#111a2e] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] shrink-0">
-                Pilih Akun Cepat
+                Development • Akun Cepat
               </span>
             </div>
 
             <div className="flex items-center justify-start gap-1 mt-2.5 overflow-x-auto pb-1 no-scrollbar">
-              {(["Semua", "KMI", "BK Putra", "BK Putri", "Guru Putra", "Guru Putri", "Admin"] as const).map((cat) => (
+              {(["Semua", "KMI", "BK Putra", "BK Putri", "Guru Putra", "Guru Putri", "Wali Santri", "Admin"] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -334,7 +335,7 @@ export default function LoginPage() {
                 type="text"
                 value={quickSearch}
                 onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="Cari nama Ustadz / Ustadzah..."
+                placeholder="Cari nama / username / peran akun development..."
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-[#F8FAFC] border border-[#E2EBF4] text-[#172033] placeholder-[#94A3B8] focus:bg-white focus:border-[#1B4D3E] focus:outline-none"
               />
             </div>
@@ -344,6 +345,7 @@ export default function LoginPage() {
                 const isSelected = selectedDevUser === acc.username;
                 const getTheme = () => {
                   if (acc.category === "Admin") return { bg: "bg-[#FEF3C7]", text: "text-[#92400E]", icon: <ShieldCheck className="w-3.5 h-3.5" /> };
+                  if (acc.category === "Wali Santri") return { bg: "bg-[#E0F2FE]", text: "text-[#0369A1]", icon: <HeartHandshake className="w-3.5 h-3.5" /> };
                   if (acc.category === "BK Putra") return { bg: "bg-[#EFF6FF]", text: "text-[#1D4ED8]", icon: <CalendarCheck className="w-3.5 h-3.5" /> };
                   if (acc.category === "BK Putri") return { bg: "bg-[#FDF2F8]", text: "text-[#BE185D]", icon: <HeartHandshake className="w-3.5 h-3.5" /> };
                   if (acc.category === "Guru Putra") return { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", icon: <BookOpen className="w-3.5 h-3.5" /> };

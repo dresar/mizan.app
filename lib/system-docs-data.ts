@@ -371,7 +371,7 @@ export const DOC_MODULES: DocModuleGuide[] = [
     role: "SUPER_ADMIN",
     summary: "Pengelolaan akun seluruh role, siaran notifikasi resmi, analisis bug/masukan pengguna, dan audit log real-time backend.",
     functions: [
-      "Kelola Pengguna (/admin/users): tambah/edit/nonaktifkan akun Admin, Pengasuhan BK, Guru/Pembina, Satpam, serta reset password.",
+      "Manajemen Akun (/admin/users): tambah/edit/nonaktifkan akun semua peran (Super Admin, Pengasuhan BK, Guru/Pembina, Kurikulum KMI, Satpam, Wali Santri/ORTU), atur tautan santri wali, serta reset password.",
       "Pusat Notifikasi (/admin/notifikasi): kirim informasi/peringatan bertarget per role atau semua pengguna.",
       "Feedback & Bug (/admin/feedback) & Log Real-Time (/admin/logs): tindak lanjuti laporan kendala dan pantau log API server."
     ],

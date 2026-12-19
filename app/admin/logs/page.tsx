@@ -123,6 +123,7 @@ export default function AdminLogsPage() {
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
       try {
         const token = localStorage.getItem("mizan_token") || "";
+        if (!token) return;
         const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
         const wsUrl = `${proto}//${window.location.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ""}`;
         const ws = new WebSocket(wsUrl);

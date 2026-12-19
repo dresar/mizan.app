@@ -151,7 +151,7 @@ export function Sidebar() {
       { label: "Keaktifan Santri", href: "/bk/keaktifan", icon: <Sparkles className="w-4 h-4" />, description: "Kegiatan & ekstrakurikuler" },
       { label: "Catatan Musyrif", href: "/bk/catatan-musyrif", icon: <FileText className="w-4 h-4" />, description: "Catatan asrama & kamar" },
       { label: "Nilai Materi Rapor", href: "/bk/nilai-materi", icon: <BookMarked className="w-4 h-4" />, description: "Ibadah, Bahasa, Pidato, Pramuka" },
-      { label: "Kelola Pengguna", href: "/admin/users", icon: <User className="w-4 h-4" />, description: "Akun pembina & admin" },
+      { label: "Manajemen Akun", href: "/admin/users", icon: <User className="w-4 h-4" />, description: "Semua peran termasuk guru & wali santri" },
       { label: "Master Kategori", href: "/admin/kategori-pelanggaran", icon: <Sliders className="w-4 h-4" />, description: "Hasanah & Sayyi'ah" },
       { label: "Dashboard KMI", href: "/kmi/dashboard", icon: <GraduationCap className="w-4 h-4" />, description: "Pantau akademik & JP KMI" },
       { label: "Absen Sekolah KMI", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Absensi JP KMI Putra/Putri" },

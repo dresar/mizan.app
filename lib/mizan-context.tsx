@@ -753,36 +753,40 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
-    let ws: WebSocket | null = null;
-    if (typeof window !== "undefined") {
-      try {
-        const tok = localStorage.getItem("mizan_token") || "";
-        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const wsUrl = `${proto}//${window.location.host}/ws${tok ? `?token=${encodeURIComponent(tok)}` : ""}`;
-        ws = new WebSocket(wsUrl);
-        ws.onmessage = (ev) => {
-          try {
-            const msg = JSON.parse(ev.data);
-            if (typeof msg?.channel === "string" && msg.channel.startsWith("kmi:")) {
-              void refreshData();
-            }
-          } catch {
-            void 0;
-          }
-        };
-      } catch {
-        ws = null;
-      }
-    }
     return () => {
       clearTimeout(initTimer);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || typeof window === "undefined") return;
+    const tok = localStorage.getItem("mizan_token") || "";
+    if (!tok) return;
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(`${proto}//${window.location.host}/ws?token=${encodeURIComponent(tok)}`);
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (typeof msg?.channel === "string" && msg.channel.startsWith("kmi:")) {
+            void refreshData();
+          }
+        } catch {
+          void 0;
+        }
+      };
+    } catch {
+      ws = null;
+    }
+    return () => {
       if (ws && ws.readyState < WebSocket.CLOSING) {
         ws.close();
       }
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const accessibleSantriList = useMemo(() => {
     if (activeRole === "SUPER_ADMIN" || currentUser?.role === "SUPER_ADMIN") return santriList;
