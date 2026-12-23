@@ -227,6 +227,7 @@ export async function deleteKmiIzinApi(id: string) {
 }
 
 export async function postKmiPenilaian(payload: {
+  id?: string;
   santriId: string;
   petugasId: string;
   petugasName: string;
@@ -364,7 +365,7 @@ export async function uploadKmiProofFile(
     }
     return {
       success: true,
-      url: json.url || json.data?.url || "",
+      url: json.data?.proofUrl || json.proofUrl || json.data?.url || json.url || "",
       fileName: file.name,
     };
   } catch (err) {

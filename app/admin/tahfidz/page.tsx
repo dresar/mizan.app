@@ -526,7 +526,7 @@ export default function AdminTahfidzPage() {
                           )}
                           {visibleColumns.aksi && (
                             <td className="py-3.5 px-3.5 text-center relative">
-                              <div className="relative inline-block text-left" ref={actionMenuRef}>
+                              <div className="relative inline-block text-left" ref={activeActionMenuId === t.id ? actionMenuRef : null}>
                                 <button
                                   type="button"
                                   onClick={() => setActiveActionMenuId(activeActionMenuId === t.id ? null : t.id)}

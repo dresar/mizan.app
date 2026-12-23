@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Award, CalendarCheck, FileSpreadsheet, GraduationCap, Ticket, Users } from "lucide-react";
+import { AlertTriangle, Award, CalendarCheck, FileSpreadsheet, GraduationCap, Ticket, TrendingUp, Users } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
@@ -11,7 +11,6 @@ import { calculateKmiStatsForSantri, formatKmiScore3, getKmiDayLabel, getWibToda
 export default function KmiDashboardPage() {
   const {
     activeRole,
-    currentUser,
     santriList,
     kmiAbsensiList,
     kmiIzinList,
@@ -74,7 +73,7 @@ export default function KmiDashboardPage() {
     () =>
       getKmiDayLabel(
         getWibTodayDate(),
-        effectiveUnit === "ALL" ? "Putra" : effectiveUnit,
+        effectiveUnit === "ALL" ? "" : effectiveUnit,
         kmiHolidays,
         kmiJadwalList
       ),
@@ -91,6 +90,8 @@ export default function KmiDashboardPage() {
     [kmiJurnalList, effectiveUnit]
   );
 
+  const unitLabel = effectiveUnit === "ALL" ? "Putra & Putri" : `Unit ${effectiveUnit}`;
+
   return (
     <RoleShell>
       <div className="space-y-5">
@@ -100,29 +101,37 @@ export default function KmiDashboardPage() {
               Dashboard Kurikulum & Akademik KMI
             </h1>
             <p className="text-xs text-[#64748B] dark:text-slate-400">
-              Kulliyyatul Mu&apos;allimin Al-Islamiyyah / Kulliyyatul Mu&apos;allimat Al-Islamiyyah • {todayInfo.dayName}, {getWibTodayDate()} ({todayInfo.expectedJp === 0 ? todayInfo.holidayNote || "Libur Sekolah" : `${todayInfo.expectedJp} JP Terjadwal`})
-              {activeRole === "KMI" ? ` | Unit ${effectiveUnit}` : ""}
+              Kulliyyatul Mu&apos;allimin Al-Islamiyyah / Kulliyyatul Mu&apos;allimat Al-Islamiyyah • {todayInfo.dayName}, {getWibTodayDate()} ({todayInfo.expectedJp === 0 ? todayInfo.holidayNote || "Libur Sekolah" : `${todayInfo.expectedJp} JP Terjadwal`}) • {unitLabel}
             </p>
           </div>
 
-          {activeRole === "SUPER_ADMIN" && (
-            <div className="flex items-center gap-1.5">
-              {(["ALL", "Putra", "Putri"] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => setUnitFilter(u)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                    unitFilter === u
-                      ? "bg-[#1B4D3E] text-white"
-                      : "bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700 text-[#64748B]"
-                  }`}
-                >
-                  {u === "ALL" ? "Semua" : u}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Link
+              href="/kmi/analitik"
+              className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-[#065F46] dark:text-emerald-300 inline-flex items-center gap-1.5 hover:bg-emerald-100"
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Analitik & EWS</span>
+            </Link>
+            {(activeRole === "SUPER_ADMIN" || activeRole === "KMI") && (
+              <>
+                {(["ALL", "Putra", "Putri"] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setUnitFilter(u)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                      unitFilter === u
+                        ? "bg-[#1B4D3E] text-white"
+                        : "bg-white dark:bg-slate-800 border border-[#E2EBF4] dark:border-slate-700 text-[#64748B]"
+                    }`}
+                  >
+                    {u === "ALL" ? "Semua" : u}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
@@ -132,7 +141,7 @@ export default function KmiDashboardPage() {
               <Users className="w-4 h-4 text-[#1B4D3E]" />
             </div>
             <p className="text-xl font-black text-[#172033] dark:text-slate-100 mt-1">{scopedSantri.length}</p>
-            <p className="text-[11px] text-[#64748B]">Terisolasi sesuai unit aktif</p>
+            <p className="text-[11px] text-[#64748B]">{unitLabel}</p>
           </Card>
 
           <Card className="p-4">
@@ -248,9 +257,15 @@ export default function KmiDashboardPage() {
               <h2 className="text-xs sm:text-sm font-bold text-[#172033] dark:text-slate-100">
                 Pembinaan & SP Akademik KMI ({pembinaanList.length})
               </h2>
-              <Link href="/kmi/penilaian" className="text-[11px] font-bold text-[#1B4D3E] hover:underline">
-                Penilaian
-              </Link>
+              {activeRole !== "PENGASUHAN" ? (
+                <Link href="/kmi/penilaian" className="text-[11px] font-bold text-[#1B4D3E] hover:underline">
+                  Penilaian
+                </Link>
+              ) : (
+                <Link href="/kmi/analitik" className="text-[11px] font-bold text-[#1B4D3E] hover:underline">
+                  Analitik
+                </Link>
+              )}
             </div>
             {pembinaanList.length === 0 ? (
               <p className="text-xs text-[#64748B]">Tidak ada santri dalam status Pembinaan atau SP KMI.</p>
@@ -284,9 +299,11 @@ export default function KmiDashboardPage() {
             <h2 className="text-xs sm:text-sm font-bold text-[#172033] dark:text-slate-100">
               Jurnal Materi KBM Terbaru ({recentJurnal.length})
             </h2>
-            <Link href="/kmi/absen" className="text-[11px] font-bold text-[#1B4D3E] hover:underline">
-              Input / Lihat
-            </Link>
+            {activeRole !== "PENGASUHAN" && (
+              <Link href="/kmi/absen" className="text-[11px] font-bold text-[#1B4D3E] hover:underline">
+                Input / Lihat
+              </Link>
+            )}
           </div>
           {recentJurnal.length === 0 ? (
             <p className="text-xs text-[#64748B]">Belum ada jurnal materi KBM yang tercatat.</p>

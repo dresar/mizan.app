@@ -16,6 +16,7 @@ interface AddClassModalProps {
   waliIdVal: string;
   onWaliIdChange: (val: string) => void;
   availableTeachers: Array<{ id: string; name: string; gender?: string }>;
+  isSubmitting?: boolean;
 }
 
 export function AddClassModal({
@@ -28,7 +29,8 @@ export function AddClassModal({
   onGenderChange,
   waliIdVal,
   onWaliIdChange,
-  availableTeachers
+  availableTeachers,
+  isSubmitting = false
 }: AddClassModalProps) {
   if (!isOpen) return null;
 
@@ -45,8 +47,9 @@ export function AddClassModal({
           </div>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033]"
+            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033] disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -112,16 +115,18 @@ export function AddClassModal({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6]"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6] disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#143B2F] shadow-xs"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#143B2F] shadow-xs disabled:opacity-50"
             >
-              Simpan
+              {isSubmitting ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>
@@ -143,6 +148,7 @@ interface EditClassModalProps {
   waliIdVal: string;
   onWaliIdChange: (val: string) => void;
   availableTeachers: Array<{ id: string; name: string; gender?: string }>;
+  isSubmitting?: boolean;
 }
 
 export function EditClassModal({
@@ -156,7 +162,8 @@ export function EditClassModal({
   onGenderChange,
   waliIdVal,
   onWaliIdChange,
-  availableTeachers
+  availableTeachers,
+  isSubmitting = false
 }: EditClassModalProps) {
   if (!isOpen) return null;
 
@@ -173,8 +180,9 @@ export function EditClassModal({
           </div>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033]"
+            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033] disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -240,16 +248,18 @@ export function EditClassModal({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6]"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6] disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#143B2F] shadow-xs"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#143B2F] shadow-xs disabled:opacity-50"
             >
-              Simpan
+              {isSubmitting ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>
@@ -268,6 +278,7 @@ interface AssignWaliModalProps {
   waliIdVal: string;
   onWaliIdChange: (val: string) => void;
   availableTeachers: Array<{ id: string; name: string; gender?: string }>;
+  isSubmitting?: boolean;
 }
 
 export function AssignWaliModal({
@@ -278,7 +289,8 @@ export function AssignWaliModal({
   currentWaliName,
   waliIdVal,
   onWaliIdChange,
-  availableTeachers
+  availableTeachers,
+  isSubmitting = false
 }: AssignWaliModalProps) {
   if (!isOpen) return null;
 
@@ -295,8 +307,9 @@ export function AssignWaliModal({
           </div>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033]"
+            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033] disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -327,16 +340,18 @@ export function AssignWaliModal({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-blue-200">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6]"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-[#64748B] hover:bg-[#EEF2F6] disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#143B2F] shadow-xs"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#143B2F] shadow-xs disabled:opacity-50"
             >
-              Simpan
+              {isSubmitting ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>

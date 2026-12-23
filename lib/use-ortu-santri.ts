@@ -194,10 +194,11 @@ export function useOrtuSantri() {
         ? settings.waPengasuhanPutri
         : settings.waPengasuhanPutra;
     const raw = (selectedSantri.musyrifPhone || configured || "").trim();
-    const cleaned = raw.replace(/\D/g, "");
-    if (!cleaned) return "";
+    const digits = raw.replace(/\D/g, "");
+    if (!digits) return "";
+    const normalized = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
     const msg = `Assalamu'alaikum Pengasuhan, saya wali dari ${selectedSantri.name} (${selectedSantri.class}).`;
-    return `https://wa.me/${cleaned}?text=${encodeURIComponent(msg)}`;
+    return `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`;
   }, [selectedSantri, settings.waPengasuhanPutra, settings.waPengasuhanPutri]);
 
   return {

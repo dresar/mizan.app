@@ -38,6 +38,9 @@ export function KmiCategoriesView() {
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayKet, setHolidayKet] = useState("");
   const [holidayScope, setHolidayScope] = useState<"Semua" | "Putra" | "Putri">("Semua");
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [isSavingHoliday, setIsSavingHoliday] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const filteredCats = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -80,32 +83,63 @@ export function KmiCategoriesView() {
 
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedScore = parseFloat(defaultScore) || 0;
-    const payload = {
-      type: catType,
-      category: catGroup.trim() || "Akademik KMI",
-      indicatorText: indicatorText.trim(),
-      tingkat,
-      defaultScore: catType === "PELANGGARAN" ? -Math.abs(parsedScore) : Math.abs(parsedScore),
-    };
-    const res = editingId
-      ? await updateKmiCategoryItem({ id: editingId, ...payload })
-      : await addKmiCategory(payload);
-    if (res.success) resetForm();
+    if (isSavingCategory) return;
+    setIsSavingCategory(true);
+    try {
+      const parsedScore = parseFloat(defaultScore) || 0;
+      const payload = {
+        type: catType,
+        category: catGroup.trim() || "Akademik KMI",
+        indicatorText: indicatorText.trim(),
+        tingkat,
+        defaultScore: catType === "PELANGGARAN" ? -Math.abs(parsedScore) : Math.abs(parsedScore),
+      };
+      const res = editingId
+        ? await updateKmiCategoryItem({ id: editingId, ...payload })
+        : await addKmiCategory(payload);
+      if (res.success) resetForm();
+    } finally {
+      setIsSavingCategory(false);
+    }
   };
 
   const handleSaveHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!holidayDate || !holidayKet.trim()) return;
-    const res = await addKmiHoliday({
-      date: holidayDate,
-      keterangan: holidayKet.trim(),
-      scope: holidayScope,
-      createdBy: currentUser?.name || "KMI",
-    });
-    if (res.success) {
-      setHolidayDate("");
-      setHolidayKet("");
+    if (isSavingHoliday || !holidayDate || !holidayKet.trim()) return;
+    setIsSavingHoliday(true);
+    try {
+      const res = await addKmiHoliday({
+        date: holidayDate,
+        keterangan: holidayKet.trim(),
+        scope: holidayScope,
+        createdBy: currentUser?.name || "KMI",
+      });
+      if (res.success) {
+        setHolidayDate("");
+        setHolidayKet("");
+      }
+    } finally {
+      setIsSavingHoliday(false);
+    }
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await deleteKmiCategoryItem(id);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteHoliday = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await deleteKmiHolidayItem(id);
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -267,16 +301,18 @@ export function KmiCategoriesView() {
                 <div className="sm:col-span-2 lg:col-span-5 flex justify-end gap-2 pt-1">
                   <button
                     type="button"
+                    disabled={isSavingCategory}
                     onClick={resetForm}
-                    className="px-4 py-2 rounded-xl border border-[#E2EBF4] text-xs font-bold text-[#64748B] cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-[#E2EBF4] text-xs font-bold text-[#64748B] cursor-pointer disabled:opacity-50"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer"
+                    disabled={isSavingCategory}
+                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
-                    Simpan
+                    {isSavingCategory ? "Menyimpan..." : "Simpan"}
                   </button>
                 </div>
               </form>
@@ -314,19 +350,21 @@ export function KmiCategoriesView() {
                 <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
                   <button
                     type="button"
+                    disabled={busyId === cat.id}
                     onClick={() => handleEdit(cat)}
-                    className="px-2.5 py-1 rounded-lg border border-[#E2EBF4] text-[11px] font-bold text-[#172033] dark:text-slate-200 flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border border-[#E2EBF4] text-[11px] font-bold text-[#172033] dark:text-slate-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>Ubah</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteKmiCategoryItem(cat.id)}
-                    className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    disabled={busyId === cat.id}
+                    onClick={() => handleDeleteCategory(cat.id)}
+                    className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3 h-3" />
-                    <span>Hapus</span>
+                    <span>{busyId === cat.id ? "..." : "Hapus"}</span>
                   </button>
                 </div>
               </Card>
@@ -398,9 +436,10 @@ export function KmiCategoriesView() {
                 </select>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer"
+                  disabled={isSavingHoliday}
+                  className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
-                  Simpan
+                  {isSavingHoliday ? "..." : "Simpan"}
                 </button>
               </div>
             </form>
@@ -416,10 +455,11 @@ export function KmiCategoriesView() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => deleteKmiHolidayItem(h.id)}
-                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer shrink-0"
+                  disabled={busyId === h.id}
+                  onClick={() => handleDeleteHoliday(h.id)}
+                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer shrink-0 disabled:opacity-50"
                 >
-                  Hapus
+                  {busyId === h.id ? "..." : "Hapus"}
                 </button>
               </Card>
             ))}

@@ -123,8 +123,11 @@ function IndikatorFormContent() {
     setFormData((prev) => ({ ...prev, tingkat, score }));
   };
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     if (!formData.text.trim()) {
       showToast("Teks indikator tidak boleh kosong", "error");
@@ -136,6 +139,7 @@ function IndikatorFormContent() {
       return;
     }
 
+    setIsSubmitting(true);
     if (formData.id) {
       updateIndikatorItem(formData.id, {
         text: formData.text.trim(),
@@ -341,10 +345,11 @@ function IndikatorFormContent() {
                 </Link>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#1B4D3E] text-white hover:bg-[#153e32] shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#1B4D3E] text-white hover:bg-[#153e32] shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Simpan</span>
+                  <span>{isSubmitting ? "Menyimpan..." : "Simpan"}</span>
                 </button>
               </div>
             </div>

@@ -109,16 +109,24 @@ export default function AdminUsersPage() {
     return filteredUsers.slice(start, start + PAGE_SIZE);
   }, [filteredUsers, safePage]);
 
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
+
   const handleSavePassword = async (userId: string) => {
+    if (isSavingPassword) return;
     if (!newPasswordVal || newPasswordVal.length < 4) {
       showToast("Kata sandi minimal 4 karakter.", "error");
       return;
     }
 
-    const res = await updateUser(userId, { password: newPasswordVal });
-    if (res.success) {
-      setEditingPasswordUserId(null);
-      setNewPasswordVal("");
+    setIsSavingPassword(true);
+    try {
+      const res = await updateUser(userId, { password: newPasswordVal });
+      if (res.success) {
+        setEditingPasswordUserId(null);
+        setNewPasswordVal("");
+      }
+    } finally {
+      setIsSavingPassword(false);
     }
   };
 
@@ -527,18 +535,20 @@ export default function AdminUsersPage() {
                               />
                               <button
                                 type="button"
+                                disabled={isSavingPassword}
                                 onClick={() => handleSavePassword(user.id)}
-                                className="px-2.5 py-1 rounded-lg bg-[#1B4D3E] text-white text-xs font-bold"
+                                className="px-2.5 py-1 rounded-lg bg-[#1B4D3E] text-white text-xs font-bold disabled:opacity-50"
                               >
-                                Simpan
+                                {isSavingPassword ? "..." : "Simpan"}
                               </button>
                               <button
                                 type="button"
+                                disabled={isSavingPassword}
                                 onClick={() => {
                                   setEditingPasswordUserId(null);
                                   setNewPasswordVal("");
                                 }}
-                                className="px-2 py-1 rounded-lg text-[#64748B] hover:bg-[#EEF2F6] text-xs font-bold"
+                                className="px-2 py-1 rounded-lg text-[#64748B] hover:bg-[#EEF2F6] text-xs font-bold disabled:opacity-50"
                               >
                                 Batal
                               </button>
@@ -689,18 +699,20 @@ export default function AdminUsersPage() {
                           />
                           <button
                             type="button"
+                            disabled={isSavingPassword}
                             onClick={() => handleSavePassword(user.id)}
-                            className="px-2.5 py-1 rounded-lg bg-[#1B4D3E] text-white text-[11px] font-bold shrink-0"
+                            className="px-2.5 py-1 rounded-lg bg-[#1B4D3E] text-white text-[11px] font-bold shrink-0 disabled:opacity-50"
                           >
-                            Simpan
+                            {isSavingPassword ? "..." : "Simpan"}
                           </button>
                           <button
                             type="button"
+                            disabled={isSavingPassword}
                             onClick={() => {
                               setEditingPasswordUserId(null);
                               setNewPasswordVal("");
                             }}
-                            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033] text-xs font-bold"
+                            className="p-1 rounded-lg text-[#64748B] hover:text-[#172033] text-xs font-bold disabled:opacity-50"
                           >
                             Batal
                           </button>

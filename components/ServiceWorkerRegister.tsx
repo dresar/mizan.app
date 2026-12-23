@@ -94,10 +94,18 @@ export function ServiceWorkerRegister() {
     };
     document.addEventListener("visibilitychange", handleVisibilityUpdate);
 
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === "TRIGGER_OFFLINE_SYNC") {
+        window.dispatchEvent(new CustomEvent("mizan-trigger-offline-sync"));
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+
     return () => {
       window.removeEventListener("error", handleChunkError);
       window.removeEventListener("unhandledrejection", handleChunkError);
       document.removeEventListener("visibilitychange", handleVisibilityUpdate);
+      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
     };
   }, []);
 

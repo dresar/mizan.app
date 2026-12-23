@@ -55,6 +55,8 @@ function CatatKesehatanContent() {
     return accessibleSantriList.find((s) => s.id === formData.santriId);
   }, [accessibleSantriList, formData.santriId]);
 
+  const backUrl = currentUser?.role === "SUPER_ADMIN" ? "/admin/kesehatan" : "/bk/kesehatan";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
@@ -77,7 +79,7 @@ function CatatKesehatanContent() {
           catatan: formData.catatan.trim()
         });
         if (res.success) {
-          router.push("/bk/kesehatan");
+          router.push(backUrl);
         } else {
           setErrorMsg(res.message || "Gagal memperbarui rekam medis. Silakan coba lagi.");
           setIsSubmitting(false);
@@ -117,7 +119,7 @@ function CatatKesehatanContent() {
       });
 
       if (res.success) {
-        router.push("/bk/kesehatan");
+        router.push(backUrl);
       } else {
         setErrorMsg(res.message || "Gagal menyimpan rekam medis. Silakan coba lagi.");
         setIsSubmitting(false);
@@ -133,7 +135,7 @@ function CatatKesehatanContent() {
       <div className="max-w-3xl mx-auto space-y-5 pb-24 px-3 sm:px-0">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <Link
-            href="/bk/kesehatan"
+            href={backUrl}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#E2EBF4] text-xs font-bold text-[#64748B] hover:text-[#172033] hover:border-[#CBD5E1] transition-all shadow-2xs"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -325,7 +327,7 @@ function CatatKesehatanContent() {
 
             <div className="pt-3 border-t border-[#E2EBF4] flex items-center justify-end gap-3">
               <Link
-                href="/bk/kesehatan"
+                href={backUrl}
                 className="px-5 py-2.5 rounded-2xl bg-[#EEF2F6] hover:bg-[#E2EBF4] text-[#64748B] text-xs font-bold transition-all"
               >
                 Batal

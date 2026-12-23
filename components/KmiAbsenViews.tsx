@@ -72,8 +72,9 @@ export function KmiAbsenSesiGrid({
                   <button
                     key={st}
                     type="button"
+                    title={st}
                     onClick={() => setCellStatus(s.id, selectedJp, st)}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
+                    className={`px-1 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold border cursor-pointer transition-colors truncate ${
                       active
                         ? getKmiStatusBadgeClass(st)
                         : "bg-[#F8FAFC] dark:bg-slate-800 border-[#E2EBF4] dark:border-slate-700 text-[#64748B]"

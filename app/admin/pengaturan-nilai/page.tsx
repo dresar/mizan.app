@@ -28,23 +28,28 @@ import { KmiSettingsSection } from "@/components/KmiSettingsSection";
 
 export default function AdminPengaturanNilaiPage() {
   const { settings, updateSettings, userList, santriList, kelasList, showToast, getAuthHeaders } = useMizan();
-  const [formState, setFormState] = useState<AppSettings>(settings);
+  const [formState, setFormState] = useState<AppSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...settings
+  }));
   const [applyToSantri, setApplyToSantri] = useState(false);
   const [applyToIndicators, setApplyToIndicators] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string>(settings?.appLogoUrl || "/logo.png");
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
-  const [prevSettings, setPrevSettings] = useState(settings);
+  const normalizedSettings = { ...DEFAULT_SETTINGS, ...settings };
+  const serializedSettings = JSON.stringify(normalizedSettings);
+  const [prevSettingsJson, setPrevSettingsJson] = useState(serializedSettings);
 
-  if (settings && settings !== prevSettings) {
-    setPrevSettings(settings);
-    setFormState({
-      ...DEFAULT_SETTINGS,
-      ...settings
-    });
-    if (settings.appLogoUrl) {
-      setLogoPreview(settings.appLogoUrl);
+  if (settings && serializedSettings !== prevSettingsJson) {
+    const isDirty = JSON.stringify(formState) !== prevSettingsJson;
+    setPrevSettingsJson(serializedSettings);
+    if (!isDirty) {
+      setFormState(normalizedSettings);
+      if (settings.appLogoUrl) {
+        setLogoPreview(settings.appLogoUrl);
+      }
     }
   }
 

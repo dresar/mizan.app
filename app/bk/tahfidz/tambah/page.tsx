@@ -50,6 +50,8 @@ function BkTahfidzTambahContent() {
     }
   }, [editId, editingRecord]);
 
+  const backUrl = currentUser?.role === "SUPER_ADMIN" ? "/admin/tahfidz" : "/bk/tahfidz";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.surahName) return;
@@ -72,7 +74,7 @@ function BkTahfidzTambahContent() {
       });
       setIsSubmitting(false);
       if (res.success) {
-        router.push("/bk/tahfidz");
+        router.push(backUrl);
       }
       return;
     }
@@ -102,7 +104,7 @@ function BkTahfidzTambahContent() {
     });
     setIsSubmitting(false);
     if (res.success) {
-      router.push("/bk/tahfidz");
+      router.push(backUrl);
     }
   };
 
@@ -111,7 +113,7 @@ function BkTahfidzTambahContent() {
       <div className="max-w-2xl mx-auto space-y-4 pb-28">
         <div>
           <Link
-            href="/bk/tahfidz"
+            href={backUrl}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full mizan-btn-ghost text-xs font-bold"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -236,7 +238,7 @@ function BkTahfidzTambahContent() {
 
             <div className="pt-3 border-t border-[#E2E8F0] flex justify-end gap-2">
               <Link
-                href="/bk/tahfidz"
+                href={backUrl}
                 className="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#64748B] font-bold"
               >
                 Batal

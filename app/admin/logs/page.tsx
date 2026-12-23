@@ -251,7 +251,8 @@ export default function AdminLogsPage() {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
-        hour12: false
+        hour12: false,
+        timeZone: "Asia/Jakarta"
       });
     } catch {
       return ts.slice(11, 19) || ts;

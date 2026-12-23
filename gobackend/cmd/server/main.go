@@ -327,6 +327,7 @@ func main() {
 
 	api.Patch("/data", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.UpdateGuruStatus)
 	api.Get("/rekap/summary", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru), handlers.GetRekapSummary)
+	api.Get("/analytics/ews", middleware.RequireRoles(models.RoleSuperAdmin, models.RolePengasuhan, models.RoleGuru, models.RoleKMI), handlers.GetAnalyticsEws)
 	api.Post("/auth/update-password", handlers.UpdatePassword)
 
 	api.Get("/santri", handlers.GetSantri)

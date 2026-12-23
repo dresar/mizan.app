@@ -45,16 +45,18 @@ flowchart LR
 - `/`, `/login` — Login standar + panel Quick Login mode development (`lib/quick-accounts.ts`)
 - `/share/[id]` — Kartu statistik publik via link share
 - `/santri/profil` — Profil santri
+- `/sinkronisasi` — Pusat Mode Offline & Antrean Sinkronisasi PWA (semua role, IndexedDB queue + cache offline + ekspor `.xlsx`)
 
 ### B. Super Admin (`/admin/*`)
 - `/admin/dashboard` — Ringkasan eksekutif pondok & preview keaktifan pembina
+- `/admin/analitik` — Analitik Tren & Early Warning System (EWS) lintas unit Putra & Putri (14/30/60/90 hari + ekspor `.xlsx`)
 - `/admin/santri`, `/admin/santri/tambah`, `/admin/santri/edit`, `/admin/santri/impor` — Manajemen & impor massal santri (**Excel `.xlsx/.xls` & `.json`, tanpa CSV**)
 - `/admin/kelas`, `/admin/kelas/[id]` — Manajemen kelas (`1A–6A` Putra, `1B–6B` Putri) & daftar santri per kelas
 - `/admin/wali-kelas`, `/admin/wali-kelas/detail`, `/admin/wali-kelas/tugaskan` — Penugasan wali & pembina
 - `/admin/absensi`, `/admin/absensi/log`, `/admin/absensi/rekap`, `/admin/absensi/sesi/[id]` — Monitoring, upload foto sesi (`proof_url`), rekap bulanan server-side, & ekspor/impor `.xlsx`
 - `/admin/rapor`, `/admin/rapor/[id]` — Pratinjau & unduh Rapor PDF per santri / massal
 - `/admin/kesehatan`, `/admin/perizinan`, `/admin/tahfidz` — Rekap pengasuhan
-- `/admin/users`, `/admin/users/tambah`, `/admin/users/edit` — Kelola akun 5 role
+- `/admin/users`, `/admin/users/tambah`, `/admin/users/edit` — Kelola akun 6 role
 - `/admin/kategori-pelanggaran`, `/admin/kategori-pelanggaran/[id]`, `.../kategori`, `.../unsur`, `.../indikator` — Master Hasanah & Sayyi'ah
 - `/admin/pengaturan-nilai` — Konfigurasi bobot skor (`0,050`/`0,100`/dll.), semester aktif, batas jam input/sanggahan, & TTD rapor Putra/Putri
 - `/admin/keaktifan-guru` — Monitoring keaktifan input pembina
@@ -66,6 +68,7 @@ flowchart LR
 
 ### C. Pengasuhan / Guru BK (`/bk/*`)
 - `/bk`, `/bk/dashboard` — Beranda pengasuhan
+- `/bk/analitik` — Analitik Tren & Early Warning System (EWS) khusus unit gender pengasuhan
 - `/bk/nilai-materi` — Input Nilai Materi Rapor (`Ibadah`, `Bahasa`, `Pidato`, `Kepramukaan`) & kustomisasi sub materi (diakses `PENGASUHAN` & `SUPER_ADMIN`)
 - `/bk/penilaian` — Input penilaian Hasanah & Sayyi'ah
 - `/bk/absen` — Presensi sholat 7 waktu (`Subuh`..`Tahajjud`) + foto sesi (`/api/upload-proof`)
@@ -78,10 +81,11 @@ flowchart LR
 - `/bk/profil` — Profil BK
 
 ### D. Pembina / Guru (`/guru/*`)
-- `/guru/dashboard`, `/guru/santri`, `/guru/santri/[id]`, `/guru/santri/edit`, `/guru/input-penilaian`, `/guru/riwayat`, `/guru/absen` (redirect `/bk/absen`), `/guru/profil`
+- `/guru/dashboard`, `/guru/analitik`, `/guru/santri`, `/guru/santri/[id]`, `/guru/santri/edit`, `/guru/input-penilaian`, `/guru/riwayat`, `/guru/absen` (redirect `/bk/absen`), `/guru/profil`
 
 ### E. KMI — Modul Kurikulum & KBM (`/kmi/*`)
 - `/kmi/dashboard` — Ringkasan akademik, kehadiran, peringatan ujian & pembinaan
+- `/kmi/analitik` — Analitik Tren & Early Warning System (EWS) KMI lintas unit Putra & Putri
 - `/kmi/kurikulum` — Master mata pelajaran (kitab/agama/umum), jadwal KBM per hari/JP/kelas & guru pengampu
 - `/kmi/absen` — Absensi sesi KBM per mapel (Hadir/Terlambat/Izin/Sakit/Alpa), jurnal materi & matriks
 - `/kmi/penilaian` — Prestasi akademik & pelanggaran KBM terhubung mapel, tindak lanjut edukatif
@@ -107,13 +111,13 @@ flowchart LR
 - `gobackend/internal/middleware/` — `AuthRequired`, `OptionalAuth`, `RequireRoles`, security headers, rate limit.
 - `gobackend/internal/hub/` — WebSocket hub (`hub.go`, per-client `writePump` goroutine + buffered send).
 - `gobackend/internal/mcp/` — `server.go`, `tools_santri.go`, `tools_records.go`, `tools_sql.go` (memakai bobot dinamis `app_settings` dan upsert absensi/penilaian konsisten).
-- `gobackend/internal/models/` — `absensi.go`, `feedback.go`, `monitoring.go`, `nilai_materi.go`, `notification.go`, `penilaian.go`, `santri.go`, `user.go`.
+- `gobackend/internal/models/` — `absensi.go`, `analytics.go`, `feedback.go`, `monitoring.go`, `nilai_materi.go`, `notification.go`, `penilaian.go`, `santri.go`, `user.go`.
 - `gobackend/internal/utils/` — `response.go`, `score.go` (perhitungan status disiplin & pembulatan skor).
-- `gobackend/internal/handlers/` — `auth_handler.go`, `avatar_handler.go`, `backup_handler.go`, `categories_handler.go`, `classes_handler.go`, `data_handler.go`, `feedback_handler.go`, `logs_handler.go`, `monitoring_handler.go`, `nilai_materi_handler.go`, `notification_handler.go`, `penilaian_handler.go`, `absensi_handler.go`, `santri_handler.go`, `settings_handler.go`, `share_handler.go`, `users_handler.go`, `gender_scope.go`, `kmi_kurikulum_handler.go`, `kmi_absensi_handler.go`, `kmi_izin_handler.go`, `kmi_penilaian_handler.go`, `kmi_categories_handler.go`, `kmi_helpers.go`.
+- `gobackend/internal/handlers/` — `analytics_handler.go`, `auth_handler.go`, `avatar_handler.go`, `backup_handler.go`, `categories_handler.go`, `classes_handler.go`, `data_handler.go`, `feedback_handler.go`, `logs_handler.go`, `monitoring_handler.go`, `nilai_materi_handler.go`, `notification_handler.go`, `penilaian_handler.go`, `absensi_handler.go`, `santri_handler.go`, `settings_handler.go`, `share_handler.go`, `users_handler.go`, `gender_scope.go`, `kmi_kurikulum_handler.go`, `kmi_absensi_handler.go`, `kmi_izin_handler.go`, `kmi_penilaian_handler.go`, `kmi_categories_handler.go`, `kmi_helpers.go`.
 
 ### Endpoint API Utama (`/api/*`)
 - **Auth & Ortu:** `POST /auth/login`, `POST/GET /auth/logout`, `GET /auth/me`, `POST /auth/update-password`, `POST /auth/forgot-password`, `PATCH /ortu/profile`
-- **Core & Rekap:** `GET/PATCH /data`, `GET /rekap/summary`, `GET/POST/PATCH/PUT/DELETE /users`, `GET/POST/PATCH/PUT/DELETE /santri`, `GET/POST/PATCH/PUT/DELETE /classes`, `GET/POST /categories` (+ `/categories/unsur`, `/categories/indicator`), `GET/POST/PUT/DELETE /absensi`, `GET/POST/PUT/PATCH/DELETE /penilaian`, `GET/POST/PUT /settings`
+- **Core, Rekap & Analitik:** `GET/PATCH /data`, `GET /rekap/summary`, `GET /analytics/ews` (`days`, `gender`, `class`), `GET/POST/PATCH/PUT/DELETE /users`, `GET/POST/PATCH/PUT/DELETE /santri`, `GET/POST/PATCH/PUT/DELETE /classes`, `GET/POST /categories` (+ `/categories/unsur`, `/categories/indicator`), `GET/POST/PUT/DELETE /absensi`, `GET/POST/PUT/PATCH/DELETE /penilaian`, `GET/POST/PUT /settings`
 - **Monitoring & Nilai Materi:** `/monitoring/tahfidz`, `/monitoring/kesehatan`, `/monitoring/perizinan` (+ `/approve`, `/settings`, `/santri-lock`, `/verify`), `/monitoring/sambangan` (+ `/approve`), `/monitoring/catatan-musyrif`, `/monitoring/keaktifan`, `/monitoring/nilai-materi/config`, `/monitoring/nilai-materi` (+ `/batch`)
 - **Upload, Logs, Feedback & Share:** `POST /upload-avatar`, `POST /upload-proof`, `GET/POST /share`, `GET/POST/PATCH/DELETE /feedback` (+ `POST /feedback/analyze`), `GET/POST/PATCH/DELETE /notifications`, `GET/POST/DELETE /logs` (+ `/logs/stats`), `GET /admin/backup`, `POST /broadcast`
 - **KMI Kurikulum & KBM:** `GET/POST/PUT/DELETE /kmi/mapel`, `GET/POST/PUT/DELETE /kmi/jadwal`, `GET /kmi/jurnal`, `GET/POST/PUT/DELETE /kmi/absensi`, `GET/POST/PATCH/DELETE /kmi/izin`, `GET/POST/DELETE /kmi/penilaian`, `GET/POST/PUT/DELETE /kmi/categories`, `GET/POST/DELETE /kmi/holidays`
@@ -133,7 +137,9 @@ flowchart LR
 
 ## 6. Modul Kunci Frontend (`lib/` & `components/`)
 
-- `lib/mizan-context.tsx` — Context global (auth, polling 30s, mutasi state + `getAuthHeaders()`).
+- `lib/mizan-context.tsx` — Context global (auth, polling 30s, IndexedDB offline snapshot & antrean sinkronisasi PWA, mutasi state + `getAuthHeaders()`).
+- `lib/offline-queue.ts` & `public/sw.js` — Engine Mode Offline IndexedDB (`mizan_offline_db`), Background Sync, cross-tab `BroadcastChannel`, warm-caching rute, dan ekspor cadangan `.xlsx`.
+- `lib/analytics-types.ts`, `lib/analytics-export.ts` & `components/AnalyticsEwsView.tsx` — Modul Analitik Tren & Early Warning System (EWS) interaktif, fallback kalkulasi lokal saat offline, dan ekspor laporan 5-sheet `.xlsx`.
 - `lib/date-utils.ts` — Helper tanggal & waktu lokal WIB (`getWIBDate()`, `getWIBTime()`, `parseWIBTimestamp()`, `isVideoProof()`).
 - `lib/mock-data.ts` — Tipe data TypeScript & konfigurasi default (`DEFAULT_SETTINGS`, `DEFAULT_NILAI_MATERI_CONFIG`, `INITIAL_CATEGORIES`, `formatScore()`).
 - `lib/quick-accounts.ts` — Daftar akun quick login mode development.

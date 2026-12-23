@@ -66,10 +66,14 @@ export default function BkNilaiMateriPage() {
     return nilaiMateriConfig && nilaiMateriConfig.length > 0 ? nilaiMateriConfig : DEFAULT_NILAI_MATERI_CONFIG;
   }, [nilaiMateriConfig]);
 
-  const [syncedConfig, setSyncedConfig] = useState(activeConfig);
-  if (activeConfig !== syncedConfig) {
-    setSyncedConfig(activeConfig);
-    setDraftConfig(activeConfig.map((m) => ({ ...m, subMateri: [...m.subMateri] })));
+  const activeConfigJson = JSON.stringify(activeConfig);
+  const [syncedConfigJson, setSyncedConfigJson] = useState(activeConfigJson);
+  if (activeConfigJson !== syncedConfigJson) {
+    const isConfigDirty = JSON.stringify(draftConfig) !== syncedConfigJson;
+    setSyncedConfigJson(activeConfigJson);
+    if (!isConfigDirty) {
+      setDraftConfig(activeConfig.map((m) => ({ ...m, subMateri: [...m.subMateri] })));
+    }
   }
 
   const userGender = currentUser?.gender;
@@ -104,38 +108,45 @@ export default function BkNilaiMateriPage() {
     [accessibleSantriList, selectedSantriId]
   );
 
-  const [syncedScoresDeps, setSyncedScoresDeps] = useState({
+  const buildScoresFromServer = (sId: string, sem: string) => {
+    if (!sId) return {};
+    const existing = (nilaiMateriList || []).filter(
+      (n) => n.santriId === sId && (!sem || n.semester === sem)
+    );
+    const nextScores: Record<string, { nilai: string; catatan: string }> = {};
+    activeConfig.forEach((m) => {
+      m.subMateri.forEach((sub) => {
+        const key = `${m.name}::${sub}`;
+        const found = existing.find((e) => e.materi === m.name && e.subMateri === sub);
+        nextScores[key] = {
+          nilai: found ? String(found.nilai) : "",
+          catatan: found?.catatan || ""
+        };
+      });
+    });
+    return nextScores;
+  };
+
+  const serverScores = buildScoresFromServer(selectedSantriId, semester);
+  const serverScoresJson = JSON.stringify(serverScores);
+  const [syncedScoresMeta, setSyncedScoresMeta] = useState({
     selectedSantriId: "",
     semester: "",
-    nilaiMateriList,
-    activeConfig
+    serverScoresJson: "{}"
   });
 
   if (
-    selectedSantriId !== syncedScoresDeps.selectedSantriId ||
-    semester !== syncedScoresDeps.semester ||
-    nilaiMateriList !== syncedScoresDeps.nilaiMateriList ||
-    activeConfig !== syncedScoresDeps.activeConfig
+    selectedSantriId !== syncedScoresMeta.selectedSantriId ||
+    semester !== syncedScoresMeta.semester ||
+    serverScoresJson !== syncedScoresMeta.serverScoresJson
   ) {
-    setSyncedScoresDeps({ selectedSantriId, semester, nilaiMateriList, activeConfig });
-    if (!selectedSantriId) {
-      setScores({});
-    } else {
-      const existing = (nilaiMateriList || []).filter(
-        (n) => n.santriId === selectedSantriId && (!semester || n.semester === semester)
-      );
-      const nextScores: Record<string, { nilai: string; catatan: string }> = {};
-      activeConfig.forEach((m) => {
-        m.subMateri.forEach((sub) => {
-          const key = `${m.name}::${sub}`;
-          const found = existing.find((e) => e.materi === m.name && e.subMateri === sub);
-          nextScores[key] = {
-            nilai: found ? String(found.nilai) : "",
-            catatan: found?.catatan || ""
-          };
-        });
-      });
-      setScores(nextScores);
+    const selectionChanged =
+      selectedSantriId !== syncedScoresMeta.selectedSantriId ||
+      semester !== syncedScoresMeta.semester;
+    const isScoresDirty = JSON.stringify(scores) !== syncedScoresMeta.serverScoresJson;
+    setSyncedScoresMeta({ selectedSantriId, semester, serverScoresJson });
+    if (selectionChanged || !isScoresDirty) {
+      setScores(serverScores);
     }
   }
 

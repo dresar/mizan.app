@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect } from "react";
+import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
+import { WifiOff, RefreshCw, CloudUpload } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { Header } from "@/components/Header";
 import { Sidebar } from "@/components/Sidebar";
@@ -15,7 +17,7 @@ interface RoleShellProps {
 }
 
 const KMI_GURU_ROUTES = ["/kmi/penilaian"];
-const KMI_PENGASUHAN_ROUTES = ["/kmi/dashboard", "/kmi/santri", "/kmi/rekap"];
+const KMI_PENGASUHAN_ROUTES = ["/kmi/dashboard", "/kmi/santri", "/kmi/rekap", "/kmi/analitik"];
 
 function matchesRoute(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(route + "/");
@@ -24,13 +26,27 @@ function matchesRoute(pathname: string, route: string): boolean {
 export function RoleShell({ children }: RoleShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { currentUser, activeRole, isAuthenticated, isAuthLoading } = useMizan();
+  const {
+    currentUser,
+    activeRole,
+    isAuthenticated,
+    isAuthLoading,
+    isOnline,
+    pendingSyncCount,
+    failedSyncCount,
+    isSyncingQueue,
+    syncOfflineQueue
+  } = useMizan();
 
   useEffect(() => {
     if (isAuthLoading) return;
 
     if (!isAuthenticated || !currentUser?.id || !activeRole) {
       router.replace("/login");
+      return;
+    }
+
+    if (matchesRoute(pathname, "/sinkronisasi")) {
       return;
     }
 
@@ -92,6 +108,9 @@ export function RoleShell({ children }: RoleShellProps) {
         }
       } else if (
         pathname === "/bk/nilai-materi" ||
+        pathname === "/bk/analitik" ||
+        pathname === "/bk/absen" ||
+        pathname.startsWith("/bk/santri") ||
         pathname.startsWith("/bk/tahfidz/tambah") ||
         pathname.startsWith("/bk/kesehatan/catat")
       ) {
@@ -121,11 +140,7 @@ export function RoleShell({ children }: RoleShellProps) {
           router.replace("/admin/dashboard");
         }
       } else if (activeRole === "PENGASUHAN") {
-        if (
-          pathname === "/guru/input-penilaian" ||
-          pathname === "/guru/dashboard" ||
-          pathname === "/guru/profil"
-        ) {
+        if (!pathname.startsWith("/guru/santri")) {
           router.replace("/bk/dashboard");
         }
       }
@@ -135,10 +150,11 @@ export function RoleShell({ children }: RoleShellProps) {
   useEffect(() => {
     if (!isAuthenticated || !activeRole) return;
 
-    const routes: string[] = [];
+    const routes: string[] = ["/sinkronisasi"];
     if (activeRole === "SUPER_ADMIN") {
       routes.push(
         "/admin/dashboard",
+        "/admin/analitik",
         "/admin/santri",
         "/admin/kelas",
         "/admin/wali-kelas",
@@ -154,6 +170,7 @@ export function RoleShell({ children }: RoleShellProps) {
         "/admin/kmi-kategori",
         "/admin/kmi-kurikulum",
         "/kmi/dashboard",
+        "/kmi/analitik",
         "/kmi/kurikulum",
         "/kmi/absen",
         "/kmi/izin",
@@ -170,6 +187,7 @@ export function RoleShell({ children }: RoleShellProps) {
     } else if (activeRole === "KMI") {
       routes.push(
         "/kmi/dashboard",
+        "/kmi/analitik",
         "/kmi/kurikulum",
         "/kmi/absen",
         "/kmi/izin",
@@ -182,6 +200,7 @@ export function RoleShell({ children }: RoleShellProps) {
     } else if (activeRole === "PENGASUHAN") {
       routes.push(
         "/bk/dashboard",
+        "/bk/analitik",
         "/bk/kesehatan",
         "/bk/perizinan",
         "/bk/tahfidz",
@@ -193,12 +212,14 @@ export function RoleShell({ children }: RoleShellProps) {
         "/bk/history",
         "/bk/profil",
         "/kmi/dashboard",
+        "/kmi/analitik",
         "/kmi/santri",
         "/kmi/rekap"
       );
     } else if (activeRole === "GURU") {
       routes.push(
         "/guru/dashboard",
+        "/guru/analitik",
         "/guru/santri",
         "/guru/input-penilaian",
         "/bk/keaktifan",
@@ -229,6 +250,9 @@ export function RoleShell({ children }: RoleShellProps) {
   }
 
   const isAuthorized = (() => {
+    if (matchesRoute(pathname, "/sinkronisasi")) {
+      return true;
+    }
     if (activeRole === "SATPAM") {
       return pathname.startsWith("/satpam");
     }
@@ -253,6 +277,7 @@ export function RoleShell({ children }: RoleShellProps) {
       }
       if (
         pathname === "/bk/nilai-materi" ||
+        pathname === "/bk/analitik" ||
         pathname.startsWith("/bk/tahfidz/tambah") ||
         pathname.startsWith("/bk/kesehatan/catat")
       ) {
@@ -261,6 +286,9 @@ export function RoleShell({ children }: RoleShellProps) {
       return activeRole === "PENGASUHAN" || activeRole === "SUPER_ADMIN";
     }
     if (pathname.startsWith("/guru")) {
+      if (pathname.startsWith("/guru/santri")) {
+        return activeRole === "GURU" || activeRole === "SUPER_ADMIN" || activeRole === "PENGASUHAN";
+      }
       return activeRole === "GURU" || activeRole === "SUPER_ADMIN";
     }
     return true;
@@ -279,12 +307,61 @@ export function RoleShell({ children }: RoleShellProps) {
     );
   }
 
+  const totalQueued = pendingSyncCount + failedSyncCount;
+  const showOfflineBanner = (!isOnline || totalQueued > 0) && !matchesRoute(pathname, "/sinkronisasi");
+
   return (
     <div className="min-h-screen flex flex-col bg-transparent relative text-[#172033] dark:text-[#f1f5f9] transition-colors duration-200">
       <Header />
       <div className="flex-1 flex w-full">
         <Sidebar />
         <main className="relative z-10 flex-1 min-w-0 p-3 sm:p-4 md:px-7 md:py-6 lg:px-9 lg:py-7 pb-36 md:pb-12 w-full overflow-x-hidden">
+          {showOfflineBanner && (
+            <div
+              role="status"
+              className={`mb-4 px-3.5 py-2.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                !isOnline
+                  ? "bg-amber-50/95 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200"
+                  : failedSyncCount > 0
+                  ? "bg-rose-50/95 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200"
+                  : "bg-sky-50/95 dark:bg-sky-950/50 border-sky-300 dark:border-sky-800 text-sky-900 dark:text-sky-200"
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {!isOnline ? (
+                  <WifiOff className="w-4 h-4 shrink-0" />
+                ) : (
+                  <CloudUpload className="w-4 h-4 shrink-0" />
+                )}
+                <p className="font-semibold leading-snug">
+                  {!isOnline
+                    ? `Mode Offline aktif.${totalQueued > 0 ? ` ${totalQueued} data tersimpan di antrean lokal.` : " Input absensi & penilaian tetap aman disimpan sementara di perangkat."}`
+                    : failedSyncCount > 0
+                    ? `${failedSyncCount} item antrean offline gagal disinkronkan${pendingSyncCount > 0 ? ` & ${pendingSyncCount} menunggu` : ""}.`
+                    : `${pendingSyncCount} data antrean offline siap disinkronkan ke server.`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {isOnline && pendingSyncCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void syncOfflineQueue()}
+                    disabled={isSyncingQueue}
+                    className="px-3 py-1 rounded-xl bg-[#1B4D3E] text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-[#153e32] disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isSyncingQueue ? "animate-spin" : ""}`} />
+                    <span>{isSyncingQueue ? "Mengirim..." : "Sinkronkan"}</span>
+                  </button>
+                )}
+                <Link
+                  href="/sinkronisasi"
+                  className="px-3 py-1 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-current/20 text-[11px] font-bold hover:opacity-85 transition-opacity"
+                >
+                  Kelola Antrean
+                </Link>
+              </div>
+            </div>
+          )}
           <PageTransition>
             {children}
           </PageTransition>

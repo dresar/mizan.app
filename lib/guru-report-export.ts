@@ -83,7 +83,7 @@ export async function generateGuruReportPdf(rows: GuruReportRow[], periodLabel: 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Periode Evaluasi: ${periodLabel} • Dicetak Otomatis pada ${new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}`, pageWidth / 2, 37.5, { align: "center" });
+  doc.text(`Periode Evaluasi: ${periodLabel} • Dicetak Otomatis pada ${new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })}`, pageWidth / 2, 37.5, { align: "center" });
 
   const totalTeachers = rows.length;
   const aktifCount = rows.filter((r) => r.statusKeaktifan === "Aktif Lapor").length;
@@ -218,7 +218,7 @@ export async function generateGuruReportPdf(rows: GuruReportRow[], periodLabel: 
   doc.text("Pimpinan Pesantren Raudhatussalam Mahato", margin + 15, signY + 4);
   doc.text("Ust. H. Ahmad Syukri, Lc.", margin + 15, signY + 16);
 
-  doc.text("Mahato, " + new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }), pageWidth - margin - 50, signY);
+  doc.text("Mahato, " + new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }), pageWidth - margin - 50, signY);
   doc.text("Koordinator Bagian Pengasuhan Santri", pageWidth - margin - 50, signY + 4);
   doc.text("Ust. Muhammad Fatihuddin, S.Pd.I.", pageWidth - margin - 50, signY + 16);
 

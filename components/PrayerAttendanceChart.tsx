@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AbsensiRecord, WaktuSholat } from "@/lib/mock-data";
 import { Card } from "@/components/ui/Card";
+import { getWIBDate } from "@/lib/date-utils";
 
 interface PrayerAttendanceChartProps {
   absensiList: AbsensiRecord[];
@@ -44,10 +45,7 @@ export function PrayerAttendanceChart({
 }: PrayerAttendanceChartProps) {
   const [prayerMode, setPrayerMode] = useState<"5_WAKTU" | "7_WAKTU">("5_WAKTU");
 
-  const todayStr = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }, []);
+  const todayStr = useMemo(() => getWIBDate(), []);
 
   const availableDates = useMemo(() => {
     const set = new Set<string>();

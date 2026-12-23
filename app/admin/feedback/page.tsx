@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   MessageSquare,
@@ -34,9 +34,12 @@ export default function AdminFeedbackPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const didInitialRefreshRef = useRef(false);
 
   useEffect(() => {
-    refreshData();
+    if (didInitialRefreshRef.current) return;
+    didInitialRefreshRef.current = true;
+    void refreshData();
   }, [refreshData]);
 
   const stats = useMemo(() => {

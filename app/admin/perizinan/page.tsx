@@ -81,14 +81,22 @@ export default function AdminPerizinanPage() {
     return list;
   }, [sambanganList, genderFilter, searchQuery]);
 
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const handleDeleteConfirmed = async () => {
-    if (!deleteConfirmId) return;
-    if (deleteTargetType === "IZIN") {
-      await deletePerizinan(deleteConfirmId);
-    } else {
-      await deleteSambangan(deleteConfirmId);
+    if (!deleteConfirmId || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const res =
+        deleteTargetType === "IZIN"
+          ? await deletePerizinan(deleteConfirmId)
+          : await deleteSambangan(deleteConfirmId);
+      if (res.success) {
+        setDeleteConfirmId(null);
+      }
+    } finally {
+      setIsDeleting(false);
     }
-    setDeleteConfirmId(null);
   };
 
   return (
@@ -235,17 +243,19 @@ export default function AdminPerizinanPage() {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setDeleteConfirmId(null)}
-                className="px-3 py-1 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-50"
+                className="px-3 py-1 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={handleDeleteConfirmed}
-                className="px-3 py-1 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700"
+                className="px-3 py-1 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50"
               >
-                Hapus
+                {isDeleting ? "Menghapus..." : "Hapus"}
               </button>
             </div>
           </div>

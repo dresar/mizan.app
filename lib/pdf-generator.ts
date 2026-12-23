@@ -985,7 +985,7 @@ export async function generateNotaPoinPdf(
   doc.setFontSize(8);
   doc.setTextColor(23, 32, 51);
 
-  doc.text(`Mahato, ${new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}`, pageWidth - margin - 50, signY);
+  doc.text(`Mahato, ${new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })}`, pageWidth - margin - 50, signY);
 
   const col1 = margin + 10;
   const col2 = pageWidth / 2 - 20;
@@ -1053,7 +1053,7 @@ export async function generateSuratPeringatanPdf(
   doc.setFontSize(8.5);
   doc.setTextColor(23, 32, 51);
 
-  const todayStr = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  const todayStr = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
   const docCode = spLevel.replace(/\s+/g, "");
   const yearNow = new Date().getFullYear();
 

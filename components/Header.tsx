@@ -17,7 +17,10 @@ import {
   MessageSquarePlus,
   Sun,
   Moon,
-  Monitor
+  Monitor,
+  Wifi,
+  WifiOff,
+  RefreshCw
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { Avatar } from "@/components/ui/Avatar";
@@ -40,7 +43,10 @@ export default function Header() {
     markAllNotificationsAsRead,
     theme,
     setTheme,
-    showToast
+    isOnline,
+    pendingSyncCount,
+    failedSyncCount,
+    isSyncingQueue
   } = useMizan();
   const appLogo = settings?.appLogoUrl || "/logo.png";
 
@@ -60,6 +66,7 @@ export default function Header() {
   }, [notificationList, activeRole, currentUser?.id]);
 
   const unreadCount = notifications.filter((n) => !readNotifIds.includes(n.id)).length;
+  const totalQueuedCount = pendingSyncCount + failedSyncCount;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -93,11 +100,13 @@ export default function Header() {
   if (activeRole === "SUPER_ADMIN") dashboardHref = "/admin/dashboard";
   if (activeRole === "PENGASUHAN") dashboardHref = "/bk/dashboard";
   if (activeRole === "KMI") dashboardHref = "/kmi/dashboard";
+  if (activeRole === "SATPAM") dashboardHref = "/satpam";
 
   let profileHref = "/guru/profil";
   if (activeRole === "SUPER_ADMIN") profileHref = "/admin/profil";
   if (activeRole === "PENGASUHAN") profileHref = "/bk/profil";
   if (activeRole === "KMI") profileHref = "/kmi/profil";
+  if (activeRole === "SATPAM") profileHref = "/satpam";
 
   const roleTitle =
     activeRole === "SUPER_ADMIN"
@@ -106,6 +115,8 @@ export default function Header() {
       ? "Pengasuhan (BK)"
       : activeRole === "KMI"
       ? "Kurikulum (KMI)"
+      : activeRole === "SATPAM"
+      ? "Petugas Gerbang"
       : "Pembina Santri";
 
   return (
@@ -134,6 +145,50 @@ export default function Header() {
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <Link
+            href="/sinkronisasi"
+            prefetch={true}
+            className={`relative p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-2xl border transition-all flex items-center gap-1.5 text-[11px] font-bold shrink-0 ${
+              !isOnline
+                ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700"
+                : failedSyncCount > 0
+                ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800"
+                : totalQueuedCount > 0
+                ? "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800"
+                : "bg-[#FAF7EE] dark:bg-slate-800 text-[#065F46] dark:text-emerald-400 border-[#C5A059]/30 dark:border-slate-700 hover:bg-[#FAF7EE]/80"
+            }`}
+            aria-label="Status Koneksi & Antrean Sinkronisasi"
+            title={
+              !isOnline
+                ? `Mode Offline (${totalQueuedCount} antrean lokal)`
+                : totalQueuedCount > 0
+                ? `${totalQueuedCount} data menunggu sinkronisasi`
+                : "Online • Mode Offline PWA Siap"
+            }
+          >
+            {isSyncingQueue ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : isOnline ? (
+              <Wifi className="w-3.5 h-3.5" />
+            ) : (
+              <WifiOff className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden lg:inline">
+              {!isOnline
+                ? "Offline"
+                : isSyncingQueue
+                ? "Sinkron..."
+                : totalQueuedCount > 0
+                ? `Antrean (${totalQueuedCount})`
+                : "Online"}
+            </span>
+            {totalQueuedCount > 0 && (
+              <span className="lg:hidden absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-amber-600 text-white text-[9px] font-bold flex items-center justify-center border-2 border-white dark:border-slate-800 font-mono">
+                {totalQueuedCount}
+              </span>
+            )}
+          </Link>
+
           <button
             type="button"
             onClick={() => openFeedbackModal("SARAN")}

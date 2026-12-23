@@ -33,7 +33,8 @@ export function ShareModal({
     penilaianList,
     absensiList,
     kelasList,
-    showToast
+    showToast,
+    getAuthHeaders
   } = useMizan();
 
   const [shareType, setShareType] = useState<"SHOLAT" | "PELANGGARAN" | "PRESTASI" | "KELAS" | "SANTRI" | "USTADZ">(initialType);
@@ -290,7 +291,8 @@ export function ShareModal({
     try {
       const res = await fetch("/api/share", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           title: cardData.title,
           type: cardData.type,
@@ -300,14 +302,16 @@ export function ShareModal({
         })
       });
 
-      const resData = await res.json();
-      if (resData.success && resData.share) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success && resData.share) {
         const publicUrl = `${window.location.origin}/share/${resData.share.id}`;
         setGeneratedShare({
           id: resData.share.id,
           url: publicUrl
         });
         showToast("Tautan publik berhasil dibuat", "success");
+      } else {
+        showToast(resData.message || resData.error || "Gagal membuat tautan publik", "error");
       }
     } catch {
       showToast("Gagal membuat tautan", "error");

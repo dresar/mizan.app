@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Award, CalendarCheck, Download, Info, Ticket, Trash2 } from "lucide-react";
@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/Card";
 function KmiSantriDetailInner() {
   const params = useSearchParams();
   const id = params.get("id") || "";
+  const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
 
   const {
     activeRole,
@@ -35,10 +36,20 @@ function KmiSantriDetailInner() {
     deleteKmiPenilaianItem,
   } = useMizan();
 
+  const handleDeletePenilaian = async (itemId: string) => {
+    if (busyDeleteId) return;
+    setBusyDeleteId(itemId);
+    try {
+      await deleteKmiPenilaianItem(itemId);
+    } finally {
+      setBusyDeleteId(null);
+    }
+  };
+
   const santri = useMemo(() => santriList.find((s) => s.id === id), [santriList, id]);
 
   const forbidden =
-    activeRole === "KMI" &&
+    (activeRole === "PENGASUHAN" || activeRole === "GURU") &&
     santri &&
     currentUser?.gender &&
     santri.gender !== currentUser.gender;
@@ -221,11 +232,12 @@ function KmiSantriDetailInner() {
                   {activeRole !== "PENGASUHAN" && (
                     <button
                       type="button"
-                      onClick={() => deleteKmiPenilaianItem(p.id)}
-                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                      disabled={busyDeleteId === p.id}
+                      onClick={() => handleDeletePenilaian(p.id)}
+                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
                     >
                       <Trash2 className="w-3 h-3" />
-                      <span>Hapus</span>
+                      <span>{busyDeleteId === p.id ? "..." : "Hapus"}</span>
                     </button>
                   )}
                 </div>

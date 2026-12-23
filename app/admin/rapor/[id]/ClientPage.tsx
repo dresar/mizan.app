@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Download,
@@ -61,6 +61,7 @@ function getPredikatAdab(score: number): { label: string; badgeCls: string } {
 
 export default function ClassRaporDetailPage() {
   const params = useParams();
+  const pathname = usePathname();
   const router = useRouter();
   const {
     kelasList,
@@ -73,7 +74,13 @@ export default function ClassRaporDetailPage() {
     showToast
   } = useMizan();
 
-  const rawId = (params?.id as string) || "1A";
+  const pathSegments = pathname?.split("/").filter(Boolean) || [];
+  const pathSlug =
+    pathSegments.length >= 3 && pathSegments[0] === "admin" && pathSegments[1] === "rapor"
+      ? pathSegments[2]
+      : "";
+  const paramId = (params?.id as string) || "";
+  const rawId = (pathSlug && pathSlug !== "detail" ? pathSlug : paramId && paramId !== "detail" ? paramId : "") || "1A";
   const classId = decodeURIComponent(rawId).trim().toUpperCase();
 
   const [searchQuery, setSearchQuery] = useState("");

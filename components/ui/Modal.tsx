@@ -89,7 +89,7 @@ export function Modal({
           <div className="p-4 overflow-y-auto flex-1">{children}</div>
 
           {footer && (
-            <div className="p-3.5 bg-[#FAF7F2] dark:bg-slate-850 border-t border-[#EEF2F6] dark:border-slate-800 flex items-center justify-end gap-2">
+            <div className="p-3.5 bg-[#FAF7F2] dark:bg-slate-800/80 border-t border-[#EEF2F6] dark:border-slate-800 flex items-center justify-end gap-2">
               {footer}
             </div>
           )}

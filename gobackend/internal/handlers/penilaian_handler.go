@@ -181,6 +181,12 @@ func CreatePenilaian(h *hub.Hub) fiber.Handler {
 			return utils.SendError(c, fiber.StatusForbidden, "Akses ditolak: Santri berada di luar unit gender Anda")
 		}
 
+		var exists bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM penilaian WHERE id = $1)", p.ID).Scan(&exists); err == nil && exists {
+			p.CreatedAt = utils.FormatWIBDateTime(utils.NowWIB())
+			return utils.SendSuccess(c, p, "Penilaian sudah tersinkronisasi")
+		}
+
 		sm := loadSettingsMap(ctx, tx)
 		maxScore := maxScoreFromMap(sm)
 		effectiveDelta := p.Score
