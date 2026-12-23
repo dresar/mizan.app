@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   Role,
   UserProfile,
@@ -77,8 +77,22 @@ import {
   putKmiJadwal,
   deleteKmiJadwalApi
 } from "./kmi-api";
+import {
+  OfflineQueueItem,
+  listOfflineQueue,
+  enqueueOfflineMutation,
+  updateOfflineQueueItem,
+  removeOfflineQueueItem,
+  clearOfflineQueue,
+  saveOfflineSnapshot,
+  loadOfflineSnapshot,
+  subscribeOfflineQueueUpdates,
+  isOfflineNetworkFailure,
+  requestWarmCacheRoutes
+} from "./offline-queue";
 
 export type { UserProfile, MizanNotification } from "./mock-data";
+export type { OfflineQueueItem } from "./offline-queue";
 
 export interface ToastItem {
   id: string;
@@ -134,7 +148,7 @@ interface MizanContextType {
   submitSanggahan: (penilaianId: string, reason: string) => Promise<{ success: boolean; message: string }>;
   resolveSanggahan: (penilaianId: string, decision: "TERIMA" | "TOLAK", staffName?: string, notes?: string) => Promise<{ success: boolean; message: string }>;
   absensiList: AbsensiRecord[];
-  batchAddAbsensi: (records: Omit<AbsensiRecord, "id" | "createdAt">[], proofUrl?: string) => void;
+  batchAddAbsensi: (records: Omit<AbsensiRecord, "id" | "createdAt">[], proofUrl?: string) => Promise<{ success: boolean; message: string; queued?: boolean }>;
   updateAbsensi: (id: string, status: StatusAbsensi, notes?: string) => Promise<{ success: boolean; message: string }>;
   deleteAbsensi: (id: string) => Promise<{ success: boolean; message: string }>;
   deleteAbsensiBulk: (ids: string[]) => Promise<{ success: boolean; message: string }>;
@@ -262,6 +276,19 @@ interface MizanContextType {
   addKmiJadwal: (payload: Parameters<typeof postKmiJadwal>[0]) => Promise<{ success: boolean; message: string }>;
   updateKmiJadwalItem: (payload: Parameters<typeof putKmiJadwal>[0]) => Promise<{ success: boolean; message: string }>;
   deleteKmiJadwalItem: (id: string) => Promise<{ success: boolean; message: string }>;
+  isOnline: boolean;
+  offlineQueue: OfflineQueueItem[];
+  pendingSyncCount: number;
+  failedSyncCount: number;
+  isSyncingQueue: boolean;
+  lastSyncedAt: string | null;
+  lastCacheSavedAt: string | null;
+  syncOfflineQueue: () => Promise<{ synced: number; failed: number; remaining: number }>;
+  retryOfflineItem: (id: string) => Promise<void>;
+  removeOfflineItem: (id: string) => Promise<void>;
+  clearFailedOfflineItems: () => Promise<void>;
+  clearAllOfflineItems: () => Promise<void>;
+  warmOfflineCache: (routes?: string[]) => Promise<boolean>;
 }
 
 const MizanContext = createContext<MizanContextType | undefined>(undefined);
@@ -320,6 +347,12 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   const [kmiJurnalList, setKmiJurnalList] = useState<KmiJurnalRecord[]>([]);
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
+  const [isSyncingQueue, setIsSyncingQueue] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [lastCacheSavedAt, setLastCacheSavedAt] = useState<string | null>(null);
+  const syncingQueueRef = useRef<boolean>(false);
 
   useEffect(() => {
     setGlobalKmiData(kmiAbsensiList, kmiPenilaianList, kmiHolidays);
@@ -517,6 +550,9 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const data = await res.json();
+      if (res.status === 503 || data.offline) {
+        throw new Error("Offline");
+      }
       if (data.success) {
         setIsDbConnected(true);
         if (data.santri) setSantriList(data.santri);
@@ -634,39 +670,78 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
             fetch("/api/monitoring/nilai-materi/config", { headers, credentials: "include" }),
             fetch("/api/monitoring/nilai-materi", { headers, credentials: "include" })
           ]);
+          let snapTahfidz: TahfidzRecord[] | undefined;
+          let snapKesehatan: KesehatanRecord[] | undefined;
+          let snapPerizinan: PerizinanRecord[] | undefined;
+          let snapSambangan: SambanganRecord[] | undefined;
+          let snapCatatan: CatatanMusyrif[] | undefined;
+          let snapKeaktifan: KeaktifanRecord[] | undefined;
+          let snapNmCfg: NilaiMateriConfigItem[] | undefined;
+          let snapNm: NilaiMateriRecord[] | undefined;
+          let snapKmiAbs: KmiAbsensiRecord[] | undefined;
+          let snapKmiIzin: KmiIzinSekolahRecord[] | undefined;
+          let snapKmiPen: KmiPenilaianRecord[] | undefined;
+          let snapKmiCat: KmiCategoryRecord[] | undefined;
+          let snapKmiHol: KmiHolidayRecord[] | undefined;
+          let snapKmiMapel: KmiMapelRecord[] | undefined;
+          let snapKmiJadwal: KmiJadwalRecord[] | undefined;
+          let snapKmiJurnal: KmiJurnalRecord[] | undefined;
+
           if (tRes.status === "fulfilled" && tRes.value.ok) {
             const td = await tRes.value.json();
-            if (td.success && Array.isArray(td.tahfidz)) setTahfidzList(td.tahfidz);
+            if (td.success && Array.isArray(td.tahfidz)) {
+              setTahfidzList(td.tahfidz);
+              snapTahfidz = td.tahfidz;
+            }
           }
           if (kRes.status === "fulfilled" && kRes.value.ok) {
             const kd = await kRes.value.json();
-            if (kd.success && Array.isArray(kd.kesehatan)) setKesehatanList(kd.kesehatan);
+            if (kd.success && Array.isArray(kd.kesehatan)) {
+              setKesehatanList(kd.kesehatan);
+              snapKesehatan = kd.kesehatan;
+            }
           }
           if (pRes.status === "fulfilled" && pRes.value.ok) {
             const pd = await pRes.value.json();
-            if (pd.success && Array.isArray(pd.perizinan)) setPerizinanList(pd.perizinan);
+            if (pd.success && Array.isArray(pd.perizinan)) {
+              setPerizinanList(pd.perizinan);
+              snapPerizinan = pd.perizinan;
+            }
           }
           if (sRes.status === "fulfilled" && sRes.value.ok) {
             const sd = await sRes.value.json();
-            if (sd.success && Array.isArray(sd.sambangan)) setSambanganList(sd.sambangan);
+            if (sd.success && Array.isArray(sd.sambangan)) {
+              setSambanganList(sd.sambangan);
+              snapSambangan = sd.sambangan;
+            }
           }
           if (cRes.status === "fulfilled" && cRes.value.ok) {
             const cd = await cRes.value.json();
-            if (cd.success && Array.isArray(cd.catatanMusyrif)) setCatatanMusyrifList(cd.catatanMusyrif);
+            if (cd.success && Array.isArray(cd.catatanMusyrif)) {
+              setCatatanMusyrifList(cd.catatanMusyrif);
+              snapCatatan = cd.catatanMusyrif;
+            }
           }
           if (keRes.status === "fulfilled" && keRes.value.ok) {
             const ked = await keRes.value.json();
-            if (ked.success && Array.isArray(ked.keaktifan)) setKeaktifanList(ked.keaktifan);
+            if (ked.success && Array.isArray(ked.keaktifan)) {
+              setKeaktifanList(ked.keaktifan);
+              snapKeaktifan = ked.keaktifan;
+            }
           }
           if (nmCfgRes.status === "fulfilled" && nmCfgRes.value.ok) {
             const nmCfg = await nmCfgRes.value.json();
-            if (nmCfg.success && Array.isArray(nmCfg.config)) setNilaiMateriConfig(nmCfg.config);
+            if (nmCfg.success && Array.isArray(nmCfg.config)) {
+              setNilaiMateriConfig(nmCfg.config);
+              snapNmCfg = nmCfg.config;
+            }
           }
           if (nmRes.status === "fulfilled" && nmRes.value.ok) {
             const nmData = await nmRes.value.json();
             if (nmData.success && Array.isArray(nmData.nilaiMateri)) {
               setNilaiMateriList(nmData.nilaiMateri);
               setGlobalNilaiMateriList(nmData.nilaiMateri);
+              snapNm = nmData.nilaiMateri;
             }
           }
           if (authUser && authUser.role !== "SATPAM") {
@@ -681,15 +756,60 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
               fetchKmiJadwal(),
               canReadAbsensi ? fetchKmiJurnal() : Promise.resolve([])
             ]);
-            if (kaRes.status === "fulfilled") setKmiAbsensiList(kaRes.value);
-            if (kiRes.status === "fulfilled") setKmiIzinList(kiRes.value);
-            if (kpRes.status === "fulfilled") setKmiPenilaianList(kpRes.value);
-            if (kcRes.status === "fulfilled") setKmiCategories(kcRes.value);
-            if (khRes.status === "fulfilled") setKmiHolidays(khRes.value);
-            if (kmRes.status === "fulfilled") setKmiMapelList(kmRes.value);
-            if (kjRes.status === "fulfilled") setKmiJadwalList(kjRes.value);
-            if (kjrRes.status === "fulfilled") setKmiJurnalList(kjrRes.value);
+            if (kaRes.status === "fulfilled") {
+              setKmiAbsensiList(kaRes.value);
+              snapKmiAbs = kaRes.value;
+            }
+            if (kiRes.status === "fulfilled") {
+              setKmiIzinList(kiRes.value);
+              snapKmiIzin = kiRes.value;
+            }
+            if (kpRes.status === "fulfilled") {
+              setKmiPenilaianList(kpRes.value);
+              snapKmiPen = kpRes.value;
+            }
+            if (kcRes.status === "fulfilled") {
+              setKmiCategories(kcRes.value);
+              snapKmiCat = kcRes.value;
+            }
+            if (khRes.status === "fulfilled") {
+              setKmiHolidays(khRes.value);
+              snapKmiHol = khRes.value;
+            }
+            if (kmRes.status === "fulfilled") {
+              setKmiMapelList(kmRes.value);
+              snapKmiMapel = kmRes.value;
+            }
+            if (kjRes.status === "fulfilled") {
+              setKmiJadwalList(kjRes.value);
+              snapKmiJadwal = kjRes.value;
+            }
+            if (kjrRes.status === "fulfilled") {
+              setKmiJurnalList(kjrRes.value);
+              snapKmiJurnal = kjrRes.value;
+            }
           }
+
+          const savedAt = await saveOfflineSnapshot("main", {
+            ...data,
+            ...(snapTahfidz ? { tahfidzList: snapTahfidz } : {}),
+            ...(snapKesehatan ? { kesehatanList: snapKesehatan } : {}),
+            ...(snapPerizinan ? { perizinanList: snapPerizinan } : {}),
+            ...(snapSambangan ? { sambanganList: snapSambangan } : {}),
+            ...(snapCatatan ? { catatanMusyrifList: snapCatatan } : {}),
+            ...(snapKeaktifan ? { keaktifanList: snapKeaktifan } : {}),
+            ...(snapNmCfg ? { nilaiMateriConfig: snapNmCfg } : {}),
+            ...(snapNm ? { nilaiMateriList: snapNm } : {}),
+            ...(snapKmiAbs ? { kmiAbsensiList: snapKmiAbs } : {}),
+            ...(snapKmiIzin ? { kmiIzinList: snapKmiIzin } : {}),
+            ...(snapKmiPen ? { kmiPenilaianList: snapKmiPen } : {}),
+            ...(snapKmiCat ? { kmiCategories: snapKmiCat } : {}),
+            ...(snapKmiHol ? { kmiHolidays: snapKmiHol } : {}),
+            ...(snapKmiMapel ? { kmiMapelList: snapKmiMapel } : {}),
+            ...(snapKmiJadwal ? { kmiJadwalList: snapKmiJadwal } : {}),
+            ...(snapKmiJurnal ? { kmiJurnalList: snapKmiJurnal } : {})
+          });
+          setLastCacheSavedAt(savedAt);
         } catch {
           void 0;
         }
@@ -697,26 +817,55 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setIsDbConnected(false);
       try {
-        const offlineRaw = localStorage.getItem("mizan_offline_data_v1");
-        if (offlineRaw) {
-          const offlineData = JSON.parse(offlineRaw);
-          if (offlineData.santri) setSantriList(offlineData.santri);
-          if (offlineData.users) setUserList(offlineData.users);
-          if (offlineData.kelasList && offlineData.kelasList.length > 0) {
-          setKelasList(offlineData.kelasList);
-        } else if (offlineData.classList && offlineData.classList.length > 0) {
-          setKelasList(offlineData.classList.map((c: string | { name: string }) => (typeof c === "string" ? c : c.name)));
-        } else if (offlineData.santri && offlineData.santri.length > 0) {
-          setKelasList(Array.from(new Set(offlineData.santri.map((s: { class: string }) => s.class))).sort() as string[]);
+        const idbSnap = await loadOfflineSnapshot("main");
+        if (idbSnap?.savedAt) {
+          setLastCacheSavedAt(idbSnap.savedAt);
         }
-          if (offlineData.classList) setClassList(offlineData.classList);
-          if (offlineData.guruList) setGuruList(offlineData.guruList);
-          if (offlineData.categories && Array.isArray(offlineData.categories) && offlineData.categories.length > 0) {
-            setCategories(offlineData.categories);
+        let offlineData: Record<string, unknown> | null = idbSnap?.data || null;
+        if (!offlineData) {
+          const offlineRaw = localStorage.getItem("mizan_offline_data_v1");
+          if (offlineRaw) {
+            offlineData = JSON.parse(offlineRaw);
           }
-          if (offlineData.penilaianList) setPenilaianList(offlineData.penilaianList);
-          if (offlineData.absensiList) setAbsensiList(offlineData.absensiList);
-          if (offlineData.settings) setSettings(offlineData.settings);
+        }
+        if (offlineData) {
+          const od = offlineData as Record<string, any>;
+          if (Array.isArray(od.santri)) setSantriList(od.santri);
+          if (Array.isArray(od.users)) setUserList(od.users);
+          if (Array.isArray(od.kelasList) && od.kelasList.length > 0) {
+            setKelasList(od.kelasList);
+          } else if (Array.isArray(od.classList) && od.classList.length > 0) {
+            setKelasList(od.classList.map((c: string | { name: string }) => (typeof c === "string" ? c : c.name)));
+          } else if (Array.isArray(od.santri) && od.santri.length > 0) {
+            setKelasList(Array.from(new Set(od.santri.map((s: { class: string }) => s.class))).sort() as string[]);
+          }
+          if (Array.isArray(od.classList)) setClassList(od.classList);
+          if (Array.isArray(od.guruList)) setGuruList(od.guruList);
+          if (Array.isArray(od.categories) && od.categories.length > 0) {
+            setCategories(od.categories);
+          }
+          if (Array.isArray(od.penilaianList)) setPenilaianList(od.penilaianList);
+          if (Array.isArray(od.absensiList)) setAbsensiList(od.absensiList);
+          if (od.settings) setSettings(od.settings);
+          if (Array.isArray(od.tahfidzList)) setTahfidzList(od.tahfidzList);
+          if (Array.isArray(od.kesehatanList)) setKesehatanList(od.kesehatanList);
+          if (Array.isArray(od.perizinanList)) setPerizinanList(od.perizinanList);
+          if (Array.isArray(od.sambanganList)) setSambanganList(od.sambanganList);
+          if (Array.isArray(od.catatanMusyrifList)) setCatatanMusyrifList(od.catatanMusyrifList);
+          if (Array.isArray(od.keaktifanList)) setKeaktifanList(od.keaktifanList);
+          if (Array.isArray(od.nilaiMateriConfig)) setNilaiMateriConfig(od.nilaiMateriConfig);
+          if (Array.isArray(od.nilaiMateriList)) {
+            setNilaiMateriList(od.nilaiMateriList);
+            setGlobalNilaiMateriList(od.nilaiMateriList);
+          }
+          if (Array.isArray(od.kmiAbsensiList)) setKmiAbsensiList(od.kmiAbsensiList);
+          if (Array.isArray(od.kmiIzinList)) setKmiIzinList(od.kmiIzinList);
+          if (Array.isArray(od.kmiPenilaianList)) setKmiPenilaianList(od.kmiPenilaianList);
+          if (Array.isArray(od.kmiCategories)) setKmiCategories(od.kmiCategories);
+          if (Array.isArray(od.kmiHolidays)) setKmiHolidays(od.kmiHolidays);
+          if (Array.isArray(od.kmiMapelList)) setKmiMapelList(od.kmiMapelList);
+          if (Array.isArray(od.kmiJadwalList)) setKmiJadwalList(od.kmiJadwalList);
+          if (Array.isArray(od.kmiJurnalList)) setKmiJurnalList(od.kmiJurnalList);
         }
       } catch {
         void 0;
@@ -725,6 +874,213 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       setIsAuthLoading(false);
     }
   };
+
+  const reloadOfflineQueue = useCallback(async () => {
+    const items = await listOfflineQueue();
+    setOfflineQueue(items);
+    return items;
+  }, []);
+
+  const syncOfflineQueue = useCallback(async (): Promise<{ synced: number; failed: number; remaining: number }> => {
+    if (syncingQueueRef.current) {
+      const current = await listOfflineQueue();
+      return { synced: 0, failed: 0, remaining: current.length };
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      const current = await listOfflineQueue();
+      return { synced: 0, failed: 0, remaining: current.length };
+    }
+
+    syncingQueueRef.current = true;
+    setIsSyncingQueue(true);
+    let synced = 0;
+    let failed = 0;
+
+    try {
+      const queue = await listOfflineQueue();
+      const targets = queue.filter((item) => item.status === "PENDING" || item.status === "SYNCING");
+
+      for (const item of targets) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          break;
+        }
+        await updateOfflineQueueItem(item.id, { status: "SYNCING" });
+        setOfflineQueue(await listOfflineQueue());
+
+        try {
+          const res = await fetch(item.endpoint, {
+            method: item.method,
+            headers: getAuthHeaders(true),
+            credentials: "include",
+            body: JSON.stringify(item.payload)
+          });
+
+          if (res.status === 401) {
+            await updateOfflineQueueItem(item.id, {
+              status: "PENDING",
+              lastError: "Sesi login berakhir, silakan masuk kembali"
+            });
+            showToast("Sesi berakhir saat sinkronisasi. Silakan login kembali.", "error");
+            break;
+          }
+
+          if (res.status === 503 || res.status >= 500 || res.status === 408 || res.status === 429) {
+            const errJson = await res.json().catch(() => ({}));
+            await updateOfflineQueueItem(item.id, {
+              status: "PENDING",
+              retryCount: item.retryCount + 1,
+              lastError: errJson.message || errJson.error || `Server sibuk (${res.status})`
+            });
+            continue;
+          }
+
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success !== false) {
+            await removeOfflineQueueItem(item.id);
+            synced++;
+          } else {
+            await updateOfflineQueueItem(item.id, {
+              status: "FAILED",
+              retryCount: item.retryCount + 1,
+              lastError: json.message || json.error || `Ditolak server (${res.status})`
+            });
+            failed++;
+          }
+        } catch (err) {
+          await updateOfflineQueueItem(item.id, {
+            status: "PENDING",
+            retryCount: item.retryCount + 1,
+            lastError: err instanceof Error ? err.message : "Koneksi terputus"
+          });
+          break;
+        }
+      }
+
+      const after = await listOfflineQueue();
+      setOfflineQueue(after);
+
+      if (synced > 0) {
+        const nowStr = new Date().toISOString();
+        setLastSyncedAt(nowStr);
+        try {
+          localStorage.setItem("mizan_last_sync_at", nowStr);
+        } catch {
+          void 0;
+        }
+        showToast(`${synced} data antrean offline berhasil disinkronkan`, "success");
+        await refreshData();
+      } else if (failed > 0) {
+        showToast(`${failed} item antrean gagal disinkronkan. Cek halaman Sinkronisasi.`, "error");
+      }
+
+      return { synced, failed, remaining: after.length };
+    } finally {
+      syncingQueueRef.current = false;
+      setIsSyncingQueue(false);
+    }
+  }, [getAuthHeaders]);
+
+  const retryOfflineItem = useCallback(async (id: string) => {
+    await updateOfflineQueueItem(id, { status: "PENDING", lastError: "" });
+    await reloadOfflineQueue();
+    await syncOfflineQueue();
+  }, [reloadOfflineQueue, syncOfflineQueue]);
+
+  const removeOfflineItem = useCallback(async (id: string) => {
+    await removeOfflineQueueItem(id);
+    await reloadOfflineQueue();
+    showToast("Item dihapus dari antrean offline", "info");
+  }, [reloadOfflineQueue]);
+
+  const clearFailedOfflineItems = useCallback(async () => {
+    await clearOfflineQueue("FAILED");
+    await reloadOfflineQueue();
+    showToast("Antrean gagal telah dibersihkan", "info");
+  }, [reloadOfflineQueue]);
+
+  const clearAllOfflineItems = useCallback(async () => {
+    await clearOfflineQueue();
+    await reloadOfflineQueue();
+    showToast("Seluruh antrean offline dibersihkan", "info");
+  }, [reloadOfflineQueue]);
+
+  const warmOfflineCache = useCallback(async (customRoutes?: string[]) => {
+    const defaultRoutes = customRoutes && customRoutes.length > 0
+      ? customRoutes
+      : [
+          "/sinkronisasi",
+          ...(activeRole === "SUPER_ADMIN"
+            ? ["/admin/dashboard", "/admin/analitik", "/admin/santri", "/admin/absensi", "/bk/absen", "/bk/penilaian", "/kmi/dashboard", "/kmi/analitik", "/kmi/absen"]
+            : activeRole === "PENGASUHAN"
+            ? ["/bk/dashboard", "/bk/analitik", "/bk/absen", "/bk/penilaian", "/bk/santri", "/bk/tahfidz", "/bk/kesehatan", "/bk/keaktifan"]
+            : activeRole === "KMI"
+            ? ["/kmi/dashboard", "/kmi/analitik", "/kmi/absen", "/kmi/penilaian", "/kmi/santri", "/kmi/rekap"]
+            : activeRole === "GURU"
+            ? ["/guru/dashboard", "/guru/analitik", "/guru/santri", "/guru/input-penilaian", "/guru/riwayat", "/bk/keaktifan", "/kmi/penilaian"]
+            : activeRole === "SATPAM"
+            ? ["/satpam"]
+            : ["/ortu/dashboard"])
+        ];
+    const ok = await requestWarmCacheRoutes(defaultRoutes);
+    await refreshData();
+    if (ok) {
+      showToast(`Cache offline diperbarui (${defaultRoutes.length} halaman siap luar jaringan)`, "success");
+    }
+    return ok;
+  }, [activeRole]);
+
+  const pendingSyncCount = useMemo(
+    () => offlineQueue.filter((i) => i.status === "PENDING" || i.status === "SYNCING").length,
+    [offlineQueue]
+  );
+
+  const failedSyncCount = useMemo(
+    () => offlineQueue.filter((i) => i.status === "FAILED").length,
+    [offlineQueue]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+    try {
+      const savedSync = localStorage.getItem("mizan_last_sync_at");
+      if (savedSync) setLastSyncedAt(savedSync);
+    } catch {
+      void 0;
+    }
+    void reloadOfflineQueue();
+    void loadOfflineSnapshot("main").then((snap) => {
+      if (snap?.savedAt) setLastCacheSavedAt(snap.savedAt);
+    });
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      showToast("Koneksi kembali online • memeriksa antrean sinkronisasi...", "info");
+      void syncOfflineQueue();
+      void refreshData();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      showToast("Mode Offline aktif • input data akan disimpan ke antrean lokal", "info");
+    };
+    const handleSwTrigger = () => {
+      void syncOfflineQueue();
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("mizan-trigger-offline-sync", handleSwTrigger);
+    const unsubQueue = subscribeOfflineQueueUpdates(() => {
+      void reloadOfflineQueue();
+    });
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("mizan-trigger-offline-sync", handleSwTrigger);
+      unsubQueue();
+    };
+  }, [reloadOfflineQueue, syncOfflineQueue]);
 
   useEffect(() => {
     const initTimer = setTimeout(() => {
@@ -800,17 +1156,17 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     return santriList;
   }, [activeRole, currentUser, isAuthenticated, santriList]);
 
-  const showToast = (message: string, type: "success" | "error" | "info" = "success") => {
+  const showToast = useCallback((message: string, type: "success" | "error" | "info" = "success") => {
     const id = "toast-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6);
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
-  };
+  }, []);
 
-  const dismissToast = (id: string) => {
+  const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
   const loginUser = (user: UserProfile, token?: string) => {
     setCurrentUser(user);
@@ -991,17 +1347,44 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
+    const bodyPayload: Record<string, unknown> = {
+      ...record,
+      id,
+      createdAt: isoString,
+      dateKey
+    };
+
+    const enqueuePenilaian = async () => {
+      await enqueueOfflineMutation({
+        clientId: id,
+        category: "PENILAIAN",
+        label: `${record.type === "HASANAH" ? "Hasanah" : "Sayyi'ah"} • ${record.santriName} (${record.unsurName})`,
+        endpoint: "/api/penilaian",
+        method: "POST",
+        payload: bodyPayload,
+        actorName: currentUser?.name || record.guruName,
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Disimpan di antrean offline • akan otomatis terkirim saat online";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueuePenilaian();
+    }
+
     try {
       const res = await fetch("/api/penilaian", {
         method: "POST",
         headers: getAuthHeaders(true),
         credentials: "include",
-        body: JSON.stringify({
-          ...record,
-          createdAt: isoString,
-          dateKey
-        })
+        body: JSON.stringify(bodyPayload)
       });
+      if (res.status === 503) {
+        return enqueuePenilaian();
+      }
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         const msg = data.message || "Catatan penilaian berhasil disimpan";
@@ -1013,7 +1396,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       showToast(errMsg, "error");
       await refreshData();
       return { success: false, message: errMsg };
-    } catch {
+    } catch (err) {
+      if (isOfflineNetworkFailure(err)) {
+        return enqueuePenilaian();
+      }
       const errMsg = "Gagal menyimpan penilaian ke server";
       showToast(errMsg, "error");
       await refreshData();
@@ -1098,7 +1484,10 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const batchAddAbsensi = (records: Omit<AbsensiRecord, "id" | "createdAt">[], proofUrl?: string) => {
+  const batchAddAbsensi = async (
+    records: Omit<AbsensiRecord, "id" | "createdAt">[],
+    proofUrl?: string
+  ): Promise<{ success: boolean; message: string; queued?: boolean }> => {
     const timestamp = getWIBTime();
     const newItems: AbsensiRecord[] = records.map((r, idx) => ({
       ...r,
@@ -1125,25 +1514,59 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       );
     });
 
-    fetch("/api/absensi", {
-      method: "POST",
-      headers: getAuthHeaders(true),
-      credentials: "include",
-      body: JSON.stringify({ records, ...(proofUrl ? { proofUrl } : {}) })
-    })
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
-          showToast(`Absensi ${records.length} santri disimpan`, "success");
-        } else {
-          showToast(data.message || "Gagal menyimpan absensi", "error");
-        }
-        await refreshData();
-      })
-      .catch(async () => {
-        showToast("Gagal menyimpan absensi ke server", "error");
-        await refreshData();
+    const firstRec = records[0];
+    const bodyPayload: Record<string, unknown> = { records, ...(proofUrl ? { proofUrl } : {}) };
+
+    const enqueueAbsensi = async () => {
+      await enqueueOfflineMutation({
+        category: "ABSENSI_SHOLAT",
+        label: `Absensi Sholat ${firstRec?.waktuSholat || "Sholat"} Kelas ${firstRec?.santriClass || "-"} (${records.length} santri, ${firstRec?.date || getWIBDate()})`,
+        endpoint: "/api/absensi",
+        method: "POST",
+        payload: bodyPayload,
+        actorName: currentUser?.name || firstRec?.guruName || "Petugas",
+        actorRole: activeRole || currentUser?.role || ""
       });
+      await reloadOfflineQueue();
+      const msg = `Absensi ${records.length} santri disimpan di antrean offline`;
+      showToast(msg, "info");
+      return { success: true, message: msg, queued: true };
+    };
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueAbsensi();
+    }
+
+    try {
+      const res = await fetch("/api/absensi", {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        credentials: "include",
+        body: JSON.stringify(bodyPayload)
+      });
+      if (res.status === 503) {
+        return enqueueAbsensi();
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const msg = `Absensi ${records.length} santri disimpan`;
+        showToast(msg, "success");
+        await refreshData();
+        return { success: true, message: msg };
+      }
+      const errMsg = data.message || "Gagal menyimpan absensi";
+      showToast(errMsg, "error");
+      await refreshData();
+      return { success: false, message: errMsg };
+    } catch (err) {
+      if (isOfflineNetworkFailure(err)) {
+        return enqueueAbsensi();
+      }
+      const errMsg = "Gagal menyimpan absensi ke server";
+      showToast(errMsg, "error");
+      await refreshData();
+      return { success: false, message: errMsg };
+    }
   };
 
   const updateAbsensi = async (id: string, status: StatusAbsensi, notes?: string): Promise<{ success: boolean; message: string }> => {
@@ -2148,13 +2571,36 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addTahfidz = async (payload: Omit<TahfidzRecord, "id" | "createdAt">): Promise<{ success: boolean; message: string }> => {
+    const clientId = `thf-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const bodyPayload: Record<string, unknown> = { ...payload, id: clientId };
+    const enqueueTahfidz = async () => {
+      setTahfidzList((prev) => [{ ...payload, id: clientId, createdAt: formatWIBDateTime(new Date()) }, ...prev]);
+      await enqueueOfflineMutation({
+        clientId,
+        category: "TAHFIDZ",
+        label: `Tahfidz • ${payload.santriName} (${payload.surahName} Juz ${payload.juz})`,
+        endpoint: "/api/monitoring/tahfidz",
+        method: "POST",
+        payload: bodyPayload,
+        actorName: currentUser?.name || payload.ustadzName || "Ustadz",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Setoran tahfidz disimpan di antrean offline";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueTahfidz();
+    }
     try {
       const res = await fetch("/api/monitoring/tahfidz", {
         method: "POST",
         headers: getAuthHeaders(true),
         credentials: "include",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(bodyPayload)
       });
+      if (res.status === 503) return enqueueTahfidz();
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         showToast(data.message || "Setoran tahfidz berhasil disimpan", "success");
@@ -2165,6 +2611,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       showToast(errMsg, "error");
       return { success: false, message: errMsg };
     } catch (e: unknown) {
+      if (isOfflineNetworkFailure(e)) return enqueueTahfidz();
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
       return { success: false, message: msg };
@@ -2243,13 +2690,36 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addKesehatan = async (payload: Omit<KesehatanRecord, "id" | "createdAt">): Promise<{ success: boolean; message: string }> => {
+    const clientId = `med-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const bodyPayload: Record<string, unknown> = { ...payload, id: clientId };
+    const enqueueKesehatan = async () => {
+      setKesehatanList((prev) => [{ ...payload, id: clientId, createdAt: formatWIBDateTime(new Date()) }, ...prev]);
+      await enqueueOfflineMutation({
+        clientId,
+        category: "KESEHATAN",
+        label: `Poskestren • ${payload.santriName} (${payload.keluhan})`,
+        endpoint: "/api/monitoring/kesehatan",
+        method: "POST",
+        payload: bodyPayload,
+        actorName: currentUser?.name || payload.petugasNama || "Petugas",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Rekam poskestren disimpan di antrean offline";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueKesehatan();
+    }
     try {
       const res = await fetch("/api/monitoring/kesehatan", {
         method: "POST",
         headers: getAuthHeaders(true),
         credentials: "include",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(bodyPayload)
       });
+      if (res.status === 503) return enqueueKesehatan();
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         showToast(data.message || "Rekam poskestren berhasil disimpan", "success");
@@ -2260,6 +2730,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       showToast(errMsg, "error");
       return { success: false, message: errMsg };
     } catch (e: unknown) {
+      if (isOfflineNetworkFailure(e)) return enqueueKesehatan();
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
       return { success: false, message: msg };
@@ -2599,13 +3070,36 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addCatatanMusyrif = async (payload: Omit<CatatanMusyrif, "id" | "createdAt">): Promise<{ success: boolean; message: string }> => {
+    const clientId = `not-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const bodyPayload: Record<string, unknown> = { ...payload, id: clientId };
+    const enqueueCatatan = async () => {
+      setCatatanMusyrifList((prev) => [{ ...payload, id: clientId, createdAt: formatWIBDateTime(new Date()) }, ...prev]);
+      await enqueueOfflineMutation({
+        clientId,
+        category: "CATATAN_MUSYRIF",
+        label: `Catatan Musyrif • ${payload.santriName} (${payload.periode})`,
+        endpoint: "/api/monitoring/catatan-musyrif",
+        method: "POST",
+        payload: bodyPayload,
+        actorName: currentUser?.name || payload.musyrifName || "Musyrif",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Catatan musyrif disimpan di antrean offline";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueCatatan();
+    }
     try {
       const res = await fetch("/api/monitoring/catatan-musyrif", {
         method: "POST",
         headers: getAuthHeaders(true),
         credentials: "include",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(bodyPayload)
       });
+      if (res.status === 503) return enqueueCatatan();
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         showToast(data.message || "Catatan musyrif disimpan", "success");
@@ -2616,6 +3110,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       showToast(errMsg, "error");
       return { success: false, message: errMsg };
     } catch (e: unknown) {
+      if (isOfflineNetworkFailure(e)) return enqueueCatatan();
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
       return { success: false, message: msg };
@@ -2672,13 +3167,36 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addKeaktifan = async (payload: Omit<KeaktifanRecord, "id" | "createdAt">): Promise<{ success: boolean; message: string }> => {
+    const clientId = `kkt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const bodyPayload: Record<string, unknown> = { ...payload, id: clientId };
+    const enqueueKeaktifan = async () => {
+      setKeaktifanList((prev) => [{ ...payload, id: clientId, createdAt: formatWIBDateTime(new Date()) }, ...prev]);
+      await enqueueOfflineMutation({
+        clientId,
+        category: "KEAKTIFAN",
+        label: `Keaktifan • ${payload.santriName} (${payload.namaKegiatan})`,
+        endpoint: "/api/monitoring/keaktifan",
+        method: "POST",
+        payload: bodyPayload,
+        actorName: currentUser?.name || payload.pembinaName || "Pembina",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Keaktifan santri disimpan di antrean offline";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueKeaktifan();
+    }
     try {
       const res = await fetch("/api/monitoring/keaktifan", {
         method: "POST",
         headers: getAuthHeaders(true),
         credentials: "include",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(bodyPayload)
       });
+      if (res.status === 503) return enqueueKeaktifan();
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         showToast(data.message || "Keaktifan santri disimpan", "success");
@@ -2689,6 +3207,7 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
       showToast(errMsg, "error");
       return { success: false, message: errMsg };
     } catch (e: unknown) {
+      if (isOfflineNetworkFailure(e)) return enqueueKeaktifan();
       const msg = e instanceof Error ? e.message : "Kesalahan jaringan";
       showToast(msg, "error");
       return { success: false, message: msg };
@@ -2835,14 +3354,103 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
     return res;
   };
 
-  const saveKmiAbsensiBatch = (payload: Parameters<typeof postKmiAbsensiBatch>[0]) => runKmiMutation(() => postKmiAbsensiBatch(payload));
+  const saveKmiAbsensiBatch = async (payload: Parameters<typeof postKmiAbsensiBatch>[0]) => {
+    const enqueueKmiAbs = async () => {
+      await enqueueOfflineMutation({
+        category: "KMI_ABSENSI",
+        label: `Absen KBM Kelas ${payload.class} JP ${payload.jpSlot || 1} • ${payload.mapelName || "KMI"} (${payload.records.length} santri)`,
+        endpoint: "/api/kmi/absensi",
+        method: "POST",
+        payload: payload as unknown as Record<string, unknown>,
+        actorName: currentUser?.name || payload.petugasName || "Petugas KMI",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = `Absensi KBM (${payload.records.length} santri) disimpan di antrean offline`;
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueKmiAbs();
+    }
+    const res = await postKmiAbsensiBatch(payload);
+    if (!res.success && isOfflineNetworkFailure(res.message)) {
+      return enqueueKmiAbs();
+    }
+    showToast(res.message, res.success ? "success" : "error");
+    if (res.success) {
+      await refreshData();
+    }
+    return res;
+  };
   const updateKmiAbsensiItem = (payload: Parameters<typeof putKmiAbsensi>[0]) => runKmiMutation(() => putKmiAbsensi(payload));
   const deleteKmiAbsensiItem = (id: string) => runKmiMutation(() => deleteKmiAbsensiApi(id));
-  const addKmiIzin = (payload: Parameters<typeof postKmiIzin>[0]) => runKmiMutation(() => postKmiIzin(payload));
+  const addKmiIzin = async (payload: Parameters<typeof postKmiIzin>[0]) => {
+    const enqueueKmiIzin = async () => {
+      const target = santriList.find((s) => s.id === payload.santriId);
+      await enqueueOfflineMutation({
+        category: "KMI_IZIN",
+        label: `Izin KMI (${payload.status}) • ${target?.name || payload.santriId} (${payload.date})`,
+        endpoint: "/api/kmi/izin",
+        method: "POST",
+        payload: payload as unknown as Record<string, unknown>,
+        actorName: currentUser?.name || payload.petugasName || "Petugas KMI",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Izin sekolah KMI disimpan di antrean offline";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueKmiIzin();
+    }
+    const res = await postKmiIzin(payload);
+    if (!res.success && isOfflineNetworkFailure(res.message)) {
+      return enqueueKmiIzin();
+    }
+    showToast(res.message, res.success ? "success" : "error");
+    if (res.success) {
+      await refreshData();
+    }
+    return res;
+  };
   const approveKmiIzinItem = (id: string, approvalStatus: Extract<KmiApprovalStatus, "DISETUJUI" | "DITOLAK">) =>
     runKmiMutation(() => patchApproveKmiIzin(id, approvalStatus));
   const deleteKmiIzinItem = (id: string) => runKmiMutation(() => deleteKmiIzinApi(id));
-  const addKmiPenilaian = (payload: Parameters<typeof postKmiPenilaian>[0]) => runKmiMutation(() => postKmiPenilaian(payload));
+  const addKmiPenilaian = async (payload: Parameters<typeof postKmiPenilaian>[0]) => {
+    const clientId = payload.id || `kmip-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const nextPayload = { ...payload, id: clientId };
+    const enqueueKmiPen = async () => {
+      const target = santriList.find((s) => s.id === payload.santriId);
+      await enqueueOfflineMutation({
+        clientId,
+        category: "KMI_PENILAIAN",
+        label: `KMI ${payload.type} • ${target?.name || payload.santriId} (${payload.indicatorText})`,
+        endpoint: "/api/kmi/penilaian",
+        method: "POST",
+        payload: nextPayload as unknown as Record<string, unknown>,
+        actorName: currentUser?.name || payload.petugasName || "Petugas KMI",
+        actorRole: activeRole || currentUser?.role || ""
+      });
+      await reloadOfflineQueue();
+      const msg = "Penilaian KMI disimpan di antrean offline";
+      showToast(msg, "info");
+      return { success: true, message: msg };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return enqueueKmiPen();
+    }
+    const res = await postKmiPenilaian(nextPayload);
+    if (!res.success && isOfflineNetworkFailure(res.message)) {
+      return enqueueKmiPen();
+    }
+    showToast(res.message, res.success ? "success" : "error");
+    if (res.success) {
+      await refreshData();
+    }
+    return res;
+  };
   const deleteKmiPenilaianItem = (id: string) => runKmiMutation(() => deleteKmiPenilaianApi(id));
   const addKmiCategory = (payload: Parameters<typeof postKmiCategory>[0]) => runKmiMutation(() => postKmiCategory(payload));
   const updateKmiCategoryItem = (payload: Parameters<typeof putKmiCategory>[0]) => runKmiMutation(() => putKmiCategory(payload));
@@ -3001,7 +3609,20 @@ export function MizanProvider({ children }: { children: React.ReactNode }) {
         theme,
         resolvedTheme,
         setTheme,
-        toggleTheme
+        toggleTheme,
+        isOnline,
+        offlineQueue,
+        pendingSyncCount,
+        failedSyncCount,
+        isSyncingQueue,
+        lastSyncedAt,
+        lastCacheSavedAt,
+        syncOfflineQueue,
+        retryOfflineItem,
+        removeOfflineItem,
+        clearFailedOfflineItems,
+        clearAllOfflineItems,
+        warmOfflineCache
       }}
     >
       {children}

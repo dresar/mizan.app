@@ -192,40 +192,44 @@ export default function PengasuhanPerizinanPage() {
     if (!santri) return;
 
     setIsSubmitting(true);
-    if (editingIzinId) {
-      await updatePerizinan({
-        id: editingIzinId,
-        jenisIzin: izinForm.jenisIzin,
-        alasan: izinForm.alasan,
-        tglKeluar: izinForm.tglKeluar,
-        tglKembali: izinForm.tglKembali,
-        status: izinForm.status,
-        buktiSuratUrl: izinForm.buktiSuratUrl
-      });
-      setIsSubmitting(false);
-      setIsIzinFormOpen(false);
-      setEditingIzinId(null);
-    } else {
-      const res = await addPerizinan({
-        santriId: santri.id,
-        santriName: santri.name,
-        santriClass: santri.class,
-        gender: santri.gender,
-        jenisIzin: izinForm.jenisIzin,
-        alasan: izinForm.alasan,
-        tglKeluar: izinForm.tglKeluar,
-        tglKembali: izinForm.tglKembali,
-        diajukanOleh: currentUser?.name || "Pengasuhan",
-        disetujuiOleh: currentUser?.name || "Pengasuhan",
-        buktiSuratUrl: izinForm.buktiSuratUrl,
-        bypassLock
-      });
-      setIsSubmitting(false);
-      if (res.success) {
-        setIsIzinFormOpen(false);
-        setEditingIzinId(null);
-        setBypassLock(false);
+    try {
+      if (editingIzinId) {
+        const res = await updatePerizinan({
+          id: editingIzinId,
+          jenisIzin: izinForm.jenisIzin,
+          alasan: izinForm.alasan,
+          tglKeluar: izinForm.tglKeluar,
+          tglKembali: izinForm.tglKembali,
+          status: izinForm.status,
+          buktiSuratUrl: izinForm.buktiSuratUrl
+        });
+        if (res.success) {
+          setIsIzinFormOpen(false);
+          setEditingIzinId(null);
+        }
+      } else {
+        const res = await addPerizinan({
+          santriId: santri.id,
+          santriName: santri.name,
+          santriClass: santri.class,
+          gender: santri.gender,
+          jenisIzin: izinForm.jenisIzin,
+          alasan: izinForm.alasan,
+          tglKeluar: izinForm.tglKeluar,
+          tglKembali: izinForm.tglKembali,
+          diajukanOleh: currentUser?.name || "Pengasuhan",
+          disetujuiOleh: currentUser?.name || "Pengasuhan",
+          buktiSuratUrl: izinForm.buktiSuratUrl,
+          bypassLock
+        });
+        if (res.success) {
+          setIsIzinFormOpen(false);
+          setEditingIzinId(null);
+          setBypassLock(false);
+        }
       }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -264,50 +268,61 @@ export default function PengasuhanPerizinanPage() {
     if (!santri && !editingSambangId) return;
 
     setIsSubmitting(true);
-    if (editingSambangId) {
-      await updateSambangan(editingSambangId, {
-        waliName: sambangForm.waliName.trim() || santri?.waliName || "Wali Santri",
-        tanggalSambang: sambangForm.tanggalSambang,
-        sesiWaktu: sambangForm.sesiWaktu,
-        jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
-        status: sambangForm.status,
-        catatan: sambangForm.catatan
-      });
-    } else if (santri) {
-      await addSambangan({
-        santriId: santri.id,
-        santriName: santri.name,
-        gender: santri.gender,
-        waliName: sambangForm.waliName || santri.waliName || "Wali Santri",
-        tanggalSambang: sambangForm.tanggalSambang,
-        sesiWaktu: sambangForm.sesiWaktu,
-        jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
-        catatan: sambangForm.catatan
-      });
+    try {
+      let res: { success: boolean; message: string } = { success: false, message: "" };
+      if (editingSambangId) {
+        res = await updateSambangan(editingSambangId, {
+          waliName: sambangForm.waliName.trim() || santri?.waliName || "Wali Santri",
+          tanggalSambang: sambangForm.tanggalSambang,
+          sesiWaktu: sambangForm.sesiWaktu,
+          jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
+          status: sambangForm.status,
+          catatan: sambangForm.catatan
+        });
+      } else if (santri) {
+        res = await addSambangan({
+          santriId: santri.id,
+          santriName: santri.name,
+          gender: santri.gender,
+          waliName: sambangForm.waliName || santri.waliName || "Wali Santri",
+          tanggalSambang: sambangForm.tanggalSambang,
+          sesiWaktu: sambangForm.sesiWaktu,
+          jumlahPengunjung: Number(sambangForm.jumlahPengunjung) || 2,
+          catatan: sambangForm.catatan
+        });
+      }
+      if (res.success) {
+        setIsSambangFormOpen(false);
+        setEditingSambangId(null);
+        setSambangForm({
+          santriId: "",
+          waliName: "",
+          tanggalSambang: "",
+          sesiWaktu: "Sesi Pagi (09:00 - 11:30)",
+          jumlahPengunjung: 2,
+          status: "MENUNGGU",
+          catatan: ""
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
-    setIsSambangFormOpen(false);
-    setEditingSambangId(null);
-    setSambangForm({
-      santriId: "",
-      waliName: "",
-      tanggalSambang: "",
-      sesiWaktu: "Sesi Pagi (09:00 - 11:30)",
-      jumlahPengunjung: 2,
-      status: "MENUNGGU",
-      catatan: ""
-    });
   };
 
   const handleDeleteItem = async () => {
-    if (!deleteConfirmId) return;
-    if (deleteTargetType === "IZIN") {
-      await deletePerizinan(deleteConfirmId);
-    } else {
-      await deleteSambangan(deleteConfirmId);
+    if (!deleteConfirmId || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const res =
+        deleteTargetType === "IZIN"
+          ? await deletePerizinan(deleteConfirmId)
+          : await deleteSambangan(deleteConfirmId);
+      if (res.success) {
+        setDeleteConfirmId(null);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-    setDeleteConfirmId(null);
   };
 
   return (

@@ -28,7 +28,9 @@ import {
   Activity,
   Sparkles,
   LogOut,
-  X
+  X,
+  TrendingUp,
+  CloudUpload
 } from "lucide-react";
 import { useMizan } from "@/lib/mizan-context";
 import { Avatar } from "@/components/ui/Avatar";
@@ -68,10 +70,20 @@ function saveScrollTop(val: number, isMobile: boolean) {
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { activeRole, currentUser, isMobileNavOpen, setIsMobileNavOpen, settings, logoutUser } = useMizan();
+  const {
+    activeRole,
+    currentUser,
+    isMobileNavOpen,
+    setIsMobileNavOpen,
+    settings,
+    logoutUser,
+    pendingSyncCount,
+    failedSyncCount
+  } = useMizan();
   const appLogo = settings?.appLogoUrl || "/logo.png";
   const desktopNavRef = useRef<HTMLElement>(null);
   const mobileNavRef = useRef<HTMLElement>(null);
+  const totalQueuedSync = pendingSyncCount + failedSyncCount;
 
   useIsomorphicLayoutEffect(() => {
     const nav = desktopNavRef.current;
@@ -135,11 +147,14 @@ export function Sidebar() {
     setIsMobileNavOpen(false);
   }, [pathname, setIsMobileNavOpen]);
 
+  const syncDesc = totalQueuedSync > 0 ? `${totalQueuedSync} antrean menunggu kirim` : "Cache PWA & antrean lokal";
+
   let navItems: { label: string; href: string; icon: React.ReactNode; description: string }[] = [];
 
   if (activeRole === "SUPER_ADMIN") {
     navItems = [
       { label: "Dashboard", href: "/admin/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Monitoring santri" },
+      { label: "Analitik & EWS", href: "/admin/analitik", icon: <TrendingUp className="w-4 h-4" />, description: "Tren & peringatan dini SP/KMI" },
       { label: "Data Santri", href: "/admin/santri", icon: <Users className="w-4 h-4" />, description: "Rekap santri putra & putri" },
       { label: "Data Kelas", href: "/admin/kelas", icon: <GraduationCap className="w-4 h-4" />, description: "Wali kelas & anggota" },
       { label: "Wali & Pembina", href: "/admin/wali-kelas", icon: <UserCheck className="w-4 h-4" />, description: "Kelola wali & pembina" },
@@ -154,6 +169,7 @@ export function Sidebar() {
       { label: "Manajemen Akun", href: "/admin/users", icon: <User className="w-4 h-4" />, description: "Semua peran termasuk guru & wali santri" },
       { label: "Master Kategori", href: "/admin/kategori-pelanggaran", icon: <Sliders className="w-4 h-4" />, description: "Hasanah & Sayyi'ah" },
       { label: "Dashboard KMI", href: "/kmi/dashboard", icon: <GraduationCap className="w-4 h-4" />, description: "Pantau akademik & JP KMI" },
+      { label: "Analitik KMI", href: "/kmi/analitik", icon: <TrendingUp className="w-4 h-4" />, description: "Tren KBM & risiko ujian" },
       { label: "Absen Sekolah KMI", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Absensi JP KMI Putra/Putri" },
       { label: "Izin Sekolah KMI", href: "/kmi/izin", icon: <Ticket className="w-4 h-4" />, description: "Approval izin & info pondok" },
       { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KMI" },
@@ -163,6 +179,7 @@ export function Sidebar() {
       { label: "Pengaturan Nilai", href: "/admin/pengaturan-nilai", icon: <Settings className="w-4 h-4" />, description: "Konfigurasi bobot" },
       { label: "Pusat Notifikasi", href: "/admin/notifikasi", icon: <Bell className="w-4 h-4" />, description: "Kelola peringatan & info" },
       { label: "Feedback & Bug", href: "/admin/feedback", icon: <MessageSquarePlus className="w-4 h-4" />, description: "Masukan & analisis bug" },
+      { label: "Sinkronisasi Offline", href: "/sinkronisasi", icon: <CloudUpload className="w-4 h-4" />, description: syncDesc },
       { label: "Log Real-Time", href: "/admin/logs", icon: <Activity className="w-4 h-4" />, description: "Audit & log sistem" },
       { label: "Dokumentasi", href: "/admin/dokumentasi", icon: <BookMarked className="w-4 h-4" />, description: "Alur kerja & tanya sistem" },
       { label: "Profil Admin", href: "/admin/profil", icon: <User className="w-4 h-4" />, description: "Data akun & keamanan" }
@@ -170,6 +187,7 @@ export function Sidebar() {
   } else if (activeRole === "PENGASUHAN") {
     navItems = [
       { label: "Beranda Pengasuhan", href: "/bk/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Pusat monitoring BK" },
+      { label: "Analitik & EWS", href: "/bk/analitik", icon: <TrendingUp className="w-4 h-4" />, description: "Deteksi dini risiko santri" },
       { label: "Poskestren / Kesehatan", href: "/bk/kesehatan", icon: <HeartPulse className="w-4 h-4" />, description: "Rekam medis santri" },
       { label: "Perizinan & Mudif", href: "/bk/perizinan", icon: <Ticket className="w-4 h-4" />, description: "Approval, mudif & QR gate" },
       { label: "Hafalan & Tahfidz", href: "/bk/tahfidz", icon: <BookOpen className="w-4 h-4" />, description: "Setoran & capaian juz" },
@@ -181,13 +199,16 @@ export function Sidebar() {
       { label: "Absen Sholat", href: "/bk/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Presensi 7 waktu sholat" },
       { label: "Riwayat & Log", href: "/bk/history", icon: <Clock className="w-4 h-4" />, description: "Catatan sikap & presensi" },
       { label: "Dashboard KMI", href: "/kmi/dashboard", icon: <GraduationCap className="w-4 h-4" />, description: "Monitoring akademik KMI" },
+      { label: "Analitik KMI", href: "/kmi/analitik", icon: <TrendingUp className="w-4 h-4" />, description: "Tren & risiko ujian KMI" },
       { label: "Data Santri KMI", href: "/kmi/santri", icon: <Users className="w-4 h-4" />, description: "Kehadiran & pelanggaran KBM" },
       { label: "Rekap KMI", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Rekap kelayakan ujian" },
+      { label: "Sinkronisasi Offline", href: "/sinkronisasi", icon: <CloudUpload className="w-4 h-4" />, description: syncDesc },
       { label: "Profil Pengasuhan", href: "/bk/profil", icon: <User className="w-4 h-4" />, description: "Data akun BK" }
     ];
   } else if (activeRole === "KMI") {
     navItems = [
       { label: "Beranda KMI", href: "/kmi/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Ringkasan skor & hadir KBM" },
+      { label: "Analitik & EWS", href: "/kmi/analitik", icon: <TrendingUp className="w-4 h-4" />, description: "Tren KBM & peringatan ujian" },
       { label: "Kurikulum & Jadwal", href: "/kmi/kurikulum", icon: <BookOpen className="w-4 h-4" />, description: "Mapel, jadwal & guru pengampu" },
       { label: "Absen KBM", href: "/kmi/absen", icon: <CalendarCheck className="w-4 h-4" />, description: "Presensi per mapel & jurnal" },
       { label: "Izin Sekolah KMI", href: "/kmi/izin", icon: <Ticket className="w-4 h-4" />, description: "Approval izin KMI mandiri" },
@@ -195,21 +216,25 @@ export function Sidebar() {
       { label: "Data Santri KMI", href: "/kmi/santri", icon: <Users className="w-4 h-4" />, description: "Skor KMI & syarat ujian" },
       { label: "Rekap & Ekspor", href: "/kmi/rekap", icon: <FileText className="w-4 h-4" />, description: "Kelengkapan ujian, Excel & PDF" },
       { label: "Kategori & Libur", href: "/kmi/kategori", icon: <Sliders className="w-4 h-4" />, description: "Indikator & kalender KMI" },
+      { label: "Sinkronisasi Offline", href: "/sinkronisasi", icon: <CloudUpload className="w-4 h-4" />, description: syncDesc },
       { label: "Profil KMI", href: "/kmi/profil", icon: <User className="w-4 h-4" />, description: "Akun bagian kurikulum" }
     ];
   } else if (activeRole === "SATPAM") {
     navItems = [
-      { label: "Pos Jaga Gerbang", href: "/satpam", icon: <ShieldCheck className="w-4 h-4" />, description: "Scan QR Izin Santri" }
+      { label: "Pos Jaga Gerbang", href: "/satpam", icon: <ShieldCheck className="w-4 h-4" />, description: "Scan QR Izin Santri" },
+      { label: "Sinkronisasi Offline", href: "/sinkronisasi", icon: <CloudUpload className="w-4 h-4" />, description: syncDesc }
     ];
   } else {
     navItems = [
       { label: "Beranda Pembina", href: "/guru/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, description: "Ringkasan kelas" },
+      { label: "Analitik & EWS", href: "/guru/analitik", icon: <TrendingUp className="w-4 h-4" />, description: "Tren & deteksi dini santri" },
       { label: "Daftar Santri", href: "/guru/santri", icon: <Users className="w-4 h-4" />, description: "Profil & capaian santri" },
       { label: "Input Penilaian", href: "/guru/input-penilaian", icon: <PenTool className="w-4 h-4" />, description: "Pencatatan adab & sikap" },
       { label: "Keaktifan Santri", href: "/bk/keaktifan", icon: <Sparkles className="w-4 h-4" />, description: "Kegiatan & ekstrakurikuler" },
       { label: "Catatan Musyrif", href: "/bk/catatan-musyrif", icon: <FileText className="w-4 h-4" />, description: "Catatan asrama & kamar" },
       { label: "Riwayat Penilaian", href: "/guru/riwayat", icon: <Clock className="w-4 h-4" />, description: "Daftar catatan santri" },
       { label: "Penilaian KMI", href: "/kmi/penilaian", icon: <Award className="w-4 h-4" />, description: "Prestasi & pelanggaran KBM" },
+      { label: "Sinkronisasi Offline", href: "/sinkronisasi", icon: <CloudUpload className="w-4 h-4" />, description: syncDesc },
       { label: "Profil Pembina", href: "/guru/profil", icon: <User className="w-4 h-4" />, description: "Data akun & tugas" }
     ];
   }

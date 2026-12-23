@@ -154,7 +154,7 @@ function PengasuhanPenilaianContent() {
   const isOverdueReport = useMemo(() => {
     if (!incidentDate || !incidentTime) return false;
     try {
-      const incDateTime = new Date(`${incidentDate}T${incidentTime}:00`);
+      const incDateTime = new Date(`${incidentDate}T${incidentTime}:00+07:00`);
       const diffHours = (nowMs - incDateTime.getTime()) / (1000 * 60 * 60);
       return diffHours > inputLimitHours;
     } catch {

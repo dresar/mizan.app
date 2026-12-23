@@ -269,7 +269,7 @@ function BkKeaktifanTambahContent() {
               <button
                 type="submit"
                 disabled={isSubmitting || (!editId && !form.santriId) || !form.namaKegiatan.trim()}
-                className="btn-primary px-6 py-2.5 text-xs font-bold rounded-xl disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                className="mizan-btn-primary px-6 py-2.5 text-xs font-bold rounded-xl disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 <span>{editId ? "Simpan Perubahan" : "Simpan"}</span>

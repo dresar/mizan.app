@@ -161,6 +161,7 @@ func CreateTahfidz(h *hub.Hub) fiber.Handler {
 				target_juz, realisasi_juz, catatan_ustadz,
 				ustadz_id, ustadz_name, date
 			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+			ON CONFLICT (id) DO NOTHING
 		`, t.ID, t.SantriID, t.SantriName, t.Gender, t.SurahName,
 			t.AyatStart, t.AyatEnd, t.Halaman, t.Juz, t.Predikat,
 			t.TargetJuz, t.RealisasiJuz, t.CatatanUstadz,
@@ -426,6 +427,7 @@ func CreateKesehatan(h *hub.Hub) fiber.Handler {
 				keluhan, diagnosa, tindakan_obat, status_rawat,
 				petugas_nama, catatan
 			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			ON CONFLICT (id) DO NOTHING
 		`, k.ID, k.SantriID, k.SantriName, k.Gender, k.Tanggal,
 			k.Keluhan, k.Diagnosa, k.TindakanObat, k.StatusRawat,
 			k.PetugasNama, k.Catatan)
@@ -1309,6 +1311,7 @@ func CreateCatatanMusyrif(h *hub.Hub) fiber.Handler {
 				musyrif_name, periode, adab_sosial_skor, kemandirian_skor,
 				kebersihan_kamar_skor, catatan_perkembangan, rekomendasi_untuk_wali
 			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			ON CONFLICT (id) DO NOTHING
 		`, m.ID, m.SantriID, m.SantriName, m.Gender, m.MusyrifID,
 			m.MusyrifName, m.Periode, m.AdabSosialSkor, m.KemandirianSkor,
 			m.KebersihanKamarSkor, m.CatatanPerkembangan, m.RekomendasiUntukWali)
@@ -1648,6 +1651,7 @@ func CreateKeaktifan(h *hub.Hub) fiber.Handler {
 				nama_kegiatan, kategori, peran, tingkat, tanggal,
 				poin_apresiasi, catatan, pembina_id, pembina_name, created_at
 			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW())
+			ON CONFLICT (id) DO NOTHING
 		`, k.ID, k.SantriID, k.SantriName, k.SantriClass, k.Gender,
 			k.NamaKegiatan, k.Kategori, k.Peran, k.Tingkat, k.Tanggal,
 			k.PoinApresiasi, k.Catatan, k.PembinaID, k.PembinaName)

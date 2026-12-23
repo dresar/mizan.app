@@ -9,6 +9,7 @@ import type {
   KmiPenilaianRecord,
 } from "./kmi-types";
 import { calculateKmiMapelStats, calculateKmiStatsForSantri, formatKmiScore3 } from "./kmi-utils";
+import { getWIBDate } from "./date-utils";
 import { KOP_SURAT_BASE64 } from "./kop-surat-base64";
 
 export function exportKmiRekapExcel(
@@ -118,7 +119,7 @@ export function exportKmiRekapExcel(
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jurnalRows), "Jurnal KBM");
 
   const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, "_");
-  XLSX.writeFile(wb, `Rekap_KMI_${safeLabel}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `Rekap_KMI_${safeLabel}_${getWIBDate()}.xlsx`);
 }
 
 export function exportKmiRekapPdf(
@@ -152,7 +153,7 @@ export function exportKmiRekapPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Dicetak / Diunduh: ${new Date().toLocaleDateString("id-ID")} | Semester: ${settings?.activeSemester || "Ganjil 2026/2027"}`, pageWidth / 2, y, {
+  doc.text(`Dicetak / Diunduh: ${new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" })} | Semester: ${settings?.activeSemester || "Ganjil 2026/2027"}`, pageWidth / 2, y, {
     align: "center",
   });
 
@@ -233,7 +234,7 @@ export function exportKmiRekapPdf(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `Rekap_KMI_${unitTitle.replace(/[^a-zA-Z0-9]/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  a.download = `Rekap_KMI_${unitTitle.replace(/[^a-zA-Z0-9]/g, "_")}_${getWIBDate()}.pdf`;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {

@@ -253,11 +253,14 @@ export default function SantriProfilPage() {
                   <div className="flex items-center justify-between text-[10px] text-[#8A968F] pt-1 border-t border-[#E5DECE]/60">
                     <span>Oleh: {item.guruName}</span>
                     <div className="flex items-center gap-2">
-                      {item.type === "SAYYIAH" && !item.dueProcessStatus && (
+                      {item.type === "SAYYIAH" &&
+                        item.dueProcessStatus !== "DIBATALKAN" &&
+                        item.dueProcessStatus !== "SANGGAHAN" &&
+                        !item.sanggahanDecision && (
                         <button
                           type="button"
                           onClick={() => setSanggahTarget(item)}
-                          className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold hover:bg-amber-200"
+                          className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold hover:bg-amber-200 cursor-pointer"
                         >
                           Sanggah
                         </button>

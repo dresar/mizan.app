@@ -210,7 +210,7 @@ export default function KmiAbsenPage() {
     if (records.length === 0) return;
     setIsSaving(true);
     try {
-      await saveKmiAbsensiBatch({
+      const res = await saveKmiAbsensiBatch({
         date: selectedDate,
         jpSlot: activeJp,
         class: activeClass,
@@ -225,7 +225,9 @@ export default function KmiAbsenPage() {
         petugasName: currentUser?.name || "KMI",
         records,
       });
-      setDraftState({ scope: "", map: {} });
+      if (res.success) {
+        setDraftState({ scope: "", map: {} });
+      }
     } finally {
       setIsSaving(false);
     }

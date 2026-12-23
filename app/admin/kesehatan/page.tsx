@@ -20,6 +20,7 @@ export default function AdminKesehatanPage() {
   const [genderFilter, setGenderFilter] = useState<"ALL" | "Putra" | "Putri">("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const filteredRecords = useMemo(() => {
     let list = kesehatanList;
@@ -42,9 +43,16 @@ export default function AdminKesehatanPage() {
   }, [kesehatanList, genderFilter, statusFilter, searchQuery]);
 
   const handleDeleteConfirmed = async () => {
-    if (!deleteConfirmId) return;
-    await deleteKesehatan(deleteConfirmId);
-    setDeleteConfirmId(null);
+    if (!deleteConfirmId || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const res = await deleteKesehatan(deleteConfirmId);
+      if (res.success) {
+        setDeleteConfirmId(null);
+      }
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -100,7 +108,8 @@ export default function AdminKesehatanPage() {
                 { key: "Rawat Jalan", label: "Rawat Jalan" },
                 { key: "Istirahat di Kamar", label: "Kamar" },
                 { key: "Rawat Inap Klinik", label: "Klinik" },
-                { key: "Rujuk RS", label: "Rujuk RS" }
+                { key: "Rujuk RS", label: "Rujuk RS" },
+                { key: "Sembuh", label: "Sembuh" }
               ].map((st) => (
                 <button
                   key={st.key}
@@ -128,17 +137,19 @@ export default function AdminKesehatanPage() {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setDeleteConfirmId(null)}
-                className="px-3 py-1 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-50"
+                className="px-3 py-1 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={handleDeleteConfirmed}
-                className="px-3 py-1 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700"
+                className="px-3 py-1 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50"
               >
-                Hapus
+                {isDeleting ? "Menghapus..." : "Hapus"}
               </button>
             </div>
           </div>

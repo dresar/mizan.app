@@ -404,14 +404,16 @@ export function OrtuShell({
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#A8833E] ${isRefreshing ? "animate-spin" : ""}`} />
           </button>
-          <button
-            type="button"
-            onClick={onClearSelection}
-            className="px-2.5 py-1.5 rounded-xl border border-[#E2EBF4] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#172033] dark:text-slate-100 text-xs font-bold hover:bg-[#FAF7EE] dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
-          >
-            <User className="w-3.5 h-3.5 text-[#1B4D3E] dark:text-emerald-400" />
-            <span className="hidden sm:inline">Ganti</span>
-          </button>
+          {santriList.length > 1 && (
+            <button
+              type="button"
+              onClick={onClearSelection}
+              className="px-2.5 py-1.5 rounded-xl border border-[#E2EBF4] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#172033] dark:text-slate-100 text-xs font-bold hover:bg-[#FAF7EE] dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <User className="w-3.5 h-3.5 text-[#1B4D3E] dark:text-emerald-400" />
+              <span className="hidden sm:inline">Ganti</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}

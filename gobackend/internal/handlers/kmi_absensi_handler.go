@@ -232,9 +232,11 @@ func CreateKmiAbsensi(h *hub.Hub) fiber.Handler {
 			if err != nil {
 				return utils.SendError(c, fiber.StatusInternalServerError, err.Error())
 			}
-			sessionMapelID = mapelID
-			sessionMapelName = mapelName
-			sessionJadwalID = jadwalID
+			if slot == payload.JpSlot {
+				sessionMapelID = mapelID
+				sessionMapelName = mapelName
+				sessionJadwalID = jadwalID
+			}
 
 			touchedSantri[rec.SantriID] += scoreDelta
 			savedCount++

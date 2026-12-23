@@ -51,6 +51,9 @@ export function KmiKurikulumView() {
   const [jadwalGuruId, setJadwalGuruId] = useState("");
   const [jadwalActive, setJadwalActive] = useState(true);
   const [jadwalClassFilter, setJadwalClassFilter] = useState("ALL");
+  const [isSavingMapel, setIsSavingMapel] = useState(false);
+  const [isSavingJadwal, setIsSavingJadwal] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const classOptions = useMemo(() => {
     const fromClassList = classList
@@ -150,18 +153,24 @@ export function KmiKurikulumView() {
 
   const handleSaveMapel = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      code: mapelCode.trim().toUpperCase(),
-      name: mapelName.trim(),
-      kelompok: mapelKelompok,
-      tingkat: mapelTingkat,
-      gender: lockedGender || mapelGender,
-      isActive: mapelActive,
-    };
-    const res = editingMapelId
-      ? await updateKmiMapelItem({ id: editingMapelId, ...payload })
-      : await addKmiMapel(payload);
-    if (res.success) resetMapelForm();
+    if (isSavingMapel) return;
+    setIsSavingMapel(true);
+    try {
+      const payload = {
+        code: mapelCode.trim().toUpperCase(),
+        name: mapelName.trim(),
+        kelompok: mapelKelompok,
+        tingkat: mapelTingkat,
+        gender: lockedGender || mapelGender,
+        isActive: mapelActive,
+      };
+      const res = editingMapelId
+        ? await updateKmiMapelItem({ id: editingMapelId, ...payload })
+        : await addKmiMapel(payload);
+      if (res.success) resetMapelForm();
+    } finally {
+      setIsSavingMapel(false);
+    }
   };
 
   const resetJadwalForm = () => {
@@ -188,28 +197,56 @@ export function KmiKurikulumView() {
 
   const handleSaveJadwal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingJadwal) return;
     const slotNum = Number(jadwalSlot);
-    if (!jadwalClass || !jadwalMapelId || !Number.isFinite(slotNum) || slotNum <= 0) return;
+    const effectiveClass = jadwalClass || classOptions[0]?.name || "";
+    if (!effectiveClass || !jadwalMapelId || !Number.isFinite(slotNum) || slotNum <= 0) return;
     const mapel = kmiMapelList.find((m) => m.id === jadwalMapelId);
     if (!mapel) return;
-    const guru = userList.find((u) => u.id === jadwalGuruId);
-    const payload = {
-      dayOfWeek: jadwalDay,
-      jpSlot: slotNum,
-      class: jadwalClass,
-      gender: lockedGender || selectedClassGender,
-      mapelId: mapel.id,
-      mapelName: mapel.name,
-      guruId: guru?.id || "",
-      guruName: guru?.name || "",
-      academicYear: settings?.kmiAcademicYear || "",
-      semester: settings?.activeSemester || "",
-      isActive: jadwalActive,
-    };
-    const res = editingJadwalId
-      ? await updateKmiJadwalItem({ id: editingJadwalId, ...payload })
-      : await addKmiJadwal(payload);
-    if (res.success) resetJadwalForm();
+    setIsSavingJadwal(true);
+    try {
+      const guru = userList.find((u) => u.id === jadwalGuruId);
+      const matchedCls = classOptions.find((c) => c.name === effectiveClass);
+      const payload = {
+        dayOfWeek: jadwalDay,
+        jpSlot: slotNum,
+        class: effectiveClass,
+        gender: lockedGender || matchedCls?.gender || selectedClassGender,
+        mapelId: mapel.id,
+        mapelName: mapel.name,
+        guruId: guru?.id || "",
+        guruName: guru?.name || "",
+        academicYear: settings?.kmiAcademicYear || "",
+        semester: settings?.activeSemester || "",
+        isActive: jadwalActive,
+      };
+      const res = editingJadwalId
+        ? await updateKmiJadwalItem({ id: editingJadwalId, ...payload })
+        : await addKmiJadwal(payload);
+      if (res.success) resetJadwalForm();
+    } finally {
+      setIsSavingJadwal(false);
+    }
+  };
+
+  const handleDeleteMapel = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await deleteKmiMapelItem(id);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteJadwal = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await deleteKmiJadwalItem(id);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -359,16 +396,18 @@ export function KmiKurikulumView() {
                 <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-1">
                   <button
                     type="button"
+                    disabled={isSavingMapel}
                     onClick={resetMapelForm}
-                    className="px-4 py-2 rounded-xl border border-[#E2EBF4] text-xs font-bold text-[#64748B] cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-[#E2EBF4] text-xs font-bold text-[#64748B] cursor-pointer disabled:opacity-50"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer"
+                    disabled={isSavingMapel}
+                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
-                    Simpan
+                    {isSavingMapel ? "Menyimpan..." : "Simpan"}
                   </button>
                 </div>
               </form>
@@ -403,19 +442,21 @@ export function KmiKurikulumView() {
                 <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
                   <button
                     type="button"
+                    disabled={busyId === m.id}
                     onClick={() => handleEditMapel(m)}
-                    className="px-2.5 py-1 rounded-lg border border-[#E2EBF4] text-[11px] font-bold text-[#172033] dark:text-slate-200 flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border border-[#E2EBF4] text-[11px] font-bold text-[#172033] dark:text-slate-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>Ubah</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteKmiMapelItem(m.id)}
-                    className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    disabled={busyId === m.id}
+                    onClick={() => handleDeleteMapel(m.id)}
+                    className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3 h-3" />
-                    <span>Hapus</span>
+                    <span>{busyId === m.id ? "..." : "Hapus"}</span>
                   </button>
                 </div>
               </Card>
@@ -551,16 +592,18 @@ export function KmiKurikulumView() {
                 <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-1">
                   <button
                     type="button"
+                    disabled={isSavingJadwal}
                     onClick={resetJadwalForm}
-                    className="px-4 py-2 rounded-xl border border-[#E2EBF4] text-xs font-bold text-[#64748B] cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-[#E2EBF4] text-xs font-bold text-[#64748B] cursor-pointer disabled:opacity-50"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer"
+                    disabled={isSavingJadwal}
+                    className="px-4 py-2 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
-                    Simpan
+                    {isSavingJadwal ? "Menyimpan..." : "Simpan"}
                   </button>
                 </div>
               </form>
@@ -610,19 +653,21 @@ export function KmiKurikulumView() {
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
+                          disabled={busyId === j.id}
                           onClick={() => handleEditJadwal(j)}
-                          className="px-2.5 py-1 rounded-lg border border-[#E2EBF4] text-[11px] font-bold text-[#172033] dark:text-slate-200 flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg border border-[#E2EBF4] text-[11px] font-bold text-[#172033] dark:text-slate-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Pencil className="w-3 h-3" />
                           Ubah
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteKmiJadwalItem(j.id)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          disabled={busyId === j.id}
+                          onClick={() => handleDeleteJadwal(j.id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="w-3 h-3" />
-                          Hapus
+                          {busyId === j.id ? "..." : "Hapus"}
                         </button>
                       </div>
                     </td>

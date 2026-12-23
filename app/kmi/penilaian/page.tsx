@@ -91,6 +91,17 @@ export default function KmiPenilaianPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"ALL" | KmiPenilaianType>("ALL");
   const [page, setPage] = useState(1);
+  const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
+
+  const handleDeletePenilaian = async (id: string) => {
+    if (busyDeleteId) return;
+    setBusyDeleteId(id);
+    try {
+      await deleteKmiPenilaianItem(id);
+    } finally {
+      setBusyDeleteId(null);
+    }
+  };
 
   useEffect(() => {
     const handler = (event: MouseEvent) => {
@@ -692,11 +703,12 @@ export default function KmiPenilaianPage() {
                 )}
                 <button
                   type="button"
-                  onClick={() => deleteKmiPenilaianItem(item.id)}
-                  className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  disabled={busyDeleteId === item.id}
+                  onClick={() => handleDeletePenilaian(item.id)}
+                  className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <Trash2 className="w-3 h-3" />
-                  <span>Hapus</span>
+                  <span>{busyDeleteId === item.id ? "..." : "Hapus"}</span>
                 </button>
               </div>
             </Card>

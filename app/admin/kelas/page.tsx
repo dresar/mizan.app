@@ -57,6 +57,7 @@ export default function AdminKelasPage() {
   const [isEditingWali, setIsEditingWali] = useState(false);
   const [targetWaliClass, setTargetWaliClass] = useState<EnrichedClassItem | null>(null);
   const [quickWaliId, setQuickWaliId] = useState("");
+  const [isSubmittingModal, setIsSubmittingModal] = useState(false);
 
   const [deleteModalState, setDeleteModalState] = useState<{
     isOpen: boolean;
@@ -159,7 +160,7 @@ export default function AdminKelasPage() {
 
   const handleSaveEditClass = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetEditClass) return;
+    if (!targetEditClass || isSubmittingModal) return;
 
     const cleanNew = editClassName.trim().toUpperCase();
     if (!cleanNew) {
@@ -167,20 +168,25 @@ export default function AdminKelasPage() {
       return;
     }
 
-    const teacher = userList.find((u) => u.id === editWaliId);
-    const res = await updateClass(targetEditClass.name, {
-      newName: cleanNew,
-      gender: editGender,
-      waliKelas: teacher?.name || "",
-      guruId: editWaliId,
-      pendampingWali: targetEditClass.pendampingWali,
-      pendampingId: targetEditClass.pendampingId,
-      asistenWali: targetEditClass.asistenWali
-    });
+    setIsSubmittingModal(true);
+    try {
+      const teacher = userList.find((u) => u.id === editWaliId);
+      const res = await updateClass(targetEditClass.name, {
+        newName: cleanNew,
+        gender: editGender,
+        waliKelas: teacher?.name || "",
+        guruId: editWaliId,
+        pendampingWali: targetEditClass.pendampingWali,
+        pendampingId: targetEditClass.pendampingId,
+        asistenWali: targetEditClass.asistenWali
+      });
 
-    if (res.success) {
-      setIsEditingClass(false);
-      setTargetEditClass(null);
+      if (res.success) {
+        setIsEditingClass(false);
+        setTargetEditClass(null);
+      }
+    } finally {
+      setIsSubmittingModal(false);
     }
   };
 
@@ -193,43 +199,54 @@ export default function AdminKelasPage() {
 
   const handleSaveQuickWali = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetWaliClass) return;
+    if (!targetWaliClass || isSubmittingModal) return;
 
-    const teacher = userList.find((u) => u.id === quickWaliId);
-    const res = await updateClass(targetWaliClass.name, {
-      waliKelas: teacher?.name || "",
-      guruId: quickWaliId,
-      pendampingWali: targetWaliClass.pendampingWali,
-      pendampingId: targetWaliClass.pendampingId,
-      asistenWali: targetWaliClass.asistenWali
-    });
+    setIsSubmittingModal(true);
+    try {
+      const teacher = userList.find((u) => u.id === quickWaliId);
+      const res = await updateClass(targetWaliClass.name, {
+        waliKelas: teacher?.name || "",
+        guruId: quickWaliId,
+        pendampingWali: targetWaliClass.pendampingWali,
+        pendampingId: targetWaliClass.pendampingId,
+        asistenWali: targetWaliClass.asistenWali
+      });
 
-    if (res.success) {
-      setIsEditingWali(false);
-      setTargetWaliClass(null);
+      if (res.success) {
+        setIsEditingWali(false);
+        setTargetWaliClass(null);
+      }
+    } finally {
+      setIsSubmittingModal(false);
     }
   };
 
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingModal) return;
     const clean = newClassName.trim().toUpperCase();
     if (!clean) {
       showToast("Nama kelas wajib diisi", "error");
       return;
     }
 
-    const teacher = userList.find((u) => u.id === newWaliId);
-    const res = await addClass(
-      clean,
-      newClassGender,
-      teacher?.name || "",
-      newWaliId
-    );
+    setIsSubmittingModal(true);
+    try {
+      const teacher = userList.find((u) => u.id === newWaliId);
+      const res = await addClass(
+        clean,
+        newClassGender,
+        teacher?.name || "",
+        newWaliId
+      );
 
-    if (res.success) {
-      setNewClassName("");
-      setNewWaliId("");
-      setIsAddingClass(false);
+      if (res.success) {
+        setNewClassName("");
+        setNewWaliId("");
+        setIsAddingClass(false);
+      }
+    } finally {
+      setIsSubmittingModal(false);
     }
   };
 
@@ -505,6 +522,7 @@ export default function AdminKelasPage() {
           waliIdVal={newWaliId}
           onWaliIdChange={setNewWaliId}
           availableTeachers={availableTeachers}
+          isSubmitting={isSubmittingModal}
         />
 
         <EditClassModal
@@ -522,6 +540,7 @@ export default function AdminKelasPage() {
           waliIdVal={editWaliId}
           onWaliIdChange={setEditWaliId}
           availableTeachers={availableTeachers}
+          isSubmitting={isSubmittingModal}
         />
 
         <AssignWaliModal
@@ -536,6 +555,7 @@ export default function AdminKelasPage() {
           waliIdVal={quickWaliId}
           onWaliIdChange={setQuickWaliId}
           availableTeachers={availableTeachers}
+          isSubmitting={isSubmittingModal}
         />
       </div>
 

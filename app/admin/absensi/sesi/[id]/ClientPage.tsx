@@ -148,7 +148,7 @@ export default function SessionDetailClientPage() {
       } catch {
         void 0;
       }
-      await fetch("/api/absensi", {
+      const putRes = await fetch("/api/absensi", {
         method: "PUT",
         headers: getAuthHeaders(true),
         credentials: "include",
@@ -159,6 +159,11 @@ export default function SessionDetailClientPage() {
           proofUrl: uploadedUrl
         })
       });
+      const putJson = await putRes.json().catch(() => ({}));
+      if (!putRes.ok || putJson.success === false) {
+        showToast(putJson.message || "Gagal menautkan foto bukti sesi", "error");
+        return;
+      }
       await refreshData();
       showToast("Foto bukti sesi berhasil disimpan");
     } catch {

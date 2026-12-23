@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { Award } from "lucide-react";
 import { Pagination } from "@/components/ui/Pagination";
 import { PenilaianRecord } from "@/lib/mock-data";
+import { parseWIBTimestamp } from "@/lib/date-utils";
 
 export interface ClassLogsTableProps {
   classNameTitle: string;
@@ -28,6 +29,17 @@ export function ClassLogsTable({ classNameTitle, logs }: ClassLogsTableProps) {
   }, [filteredLogs, safeLogPage]);
 
   const formatDecimal = (val: number) => val.toFixed(3).replace(".", ",");
+  const formatLogDate = (raw?: string) => {
+    const ts = parseWIBTimestamp(raw);
+    if (!Number.isNaN(ts)) {
+      return new Intl.DateTimeFormat("id-ID", {
+        day: "2-digit",
+        month: "short",
+        timeZone: "Asia/Jakarta"
+      }).format(new Date(ts));
+    }
+    return raw || "-";
+  };
 
   return (
     <div className="mizan-card p-4 sm:p-5 bg-white border border-[#E2EBF4] space-y-3.5">
@@ -86,10 +98,7 @@ export function ClassLogsTable({ classNameTitle, logs }: ClassLogsTableProps) {
               {paginatedLogs.map((record) => (
                 <tr key={record.id} className="hover:bg-[#F8FAFC] transition-colors">
                   <td className="py-2 px-3 font-mono text-[11px] text-[#64748B] whitespace-nowrap">
-                    {new Date(record.createdAt).toLocaleDateString("id-ID", {
-                      day: "2-digit",
-                      month: "short"
-                    })}
+                    {formatLogDate(record.createdAt)}
                   </td>
                   <td className="py-2 px-3 font-bold text-[#172033] whitespace-nowrap">
                     {record.santriName}

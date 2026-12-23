@@ -256,6 +256,28 @@ export default function PengasuhanDashboardPage() {
           </Link>
         </div>
 
+        <Link
+          href="/bk/analitik"
+          className="mizan-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-emerald-200/80 dark:border-emerald-900/60 hover:border-[#1B4D3E] transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#1B4D3E] dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-xs sm:text-sm font-bold text-[#172033] dark:text-slate-100 group-hover:text-[#1B4D3E] transition-colors">
+                Analitik Tren & Early Warning System (EWS)
+              </h2>
+              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                Pantau grafik tren 14–90 hari, deteksi dini santri mendekati SP, dan risiko ketidaklayakan ujian KMI.
+              </p>
+            </div>
+          </div>
+          <span className="px-3.5 py-1.5 rounded-xl bg-[#1B4D3E] text-white text-xs font-bold shrink-0 self-start sm:self-auto">
+            Buka EWS
+          </span>
+        </Link>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card className="p-4 sm:p-5 space-y-3 bg-white">
             <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">

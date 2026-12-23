@@ -7,7 +7,7 @@ import { RoleShell } from "@/components/RoleShell";
 import { Card } from "@/components/ui/Card";
 
 export default function KmiProfilPage() {
-  const { currentUser, showToast } = useMizan();
+  const { currentUser, showToast, getAuthHeaders } = useMizan();
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -20,14 +20,15 @@ export default function KmiProfilPage() {
     }
     setIsSaving(true);
     try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      const tok = typeof window !== "undefined" ? localStorage.getItem("mizan_token") : "";
-      if (tok) headers["Authorization"] = `Bearer ${tok}`;
       const res = await fetch("/api/auth/update-password", {
         method: "POST",
         credentials: "include",
-        headers,
-        body: JSON.stringify({ oldPassword, newPassword }),
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({
+          userId: currentUser?.id,
+          oldPassword,
+          newPassword
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
@@ -37,6 +38,8 @@ export default function KmiProfilPage() {
       } else {
         showToast(json.message || "Gagal memperbarui kata sandi", "error");
       }
+    } catch {
+      showToast("Kendala jaringan saat memperbarui kata sandi", "error");
     } finally {
       setIsSaving(false);
     }

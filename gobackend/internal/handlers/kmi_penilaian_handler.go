@@ -218,7 +218,18 @@ func CreateKmiPenilaian(h *hub.Hub) fiber.Handler {
 			updatedBy = body.PetugasName
 		}
 
-		id := fmt.Sprintf("kmip-%d-%s", time.Now().UnixNano(), body.SantriID)
+		id := strings.TrimSpace(body.ID)
+		if id == "" {
+			id = fmt.Sprintf("kmip-%d-%s", time.Now().UnixNano(), body.SantriID)
+		}
+		var alreadyExists bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM kmi_penilaian WHERE id = $1)", id).Scan(&alreadyExists); err == nil && alreadyExists {
+			body.ID = id
+			body.SantriName = sName
+			body.SantriClass = sClass
+			body.Gender = sGender
+			return utils.SendSuccess(c, body, "Penilaian KMI sudah tersinkronisasi")
+		}
 		category := strings.TrimSpace(body.Category)
 		if category == "" {
 			category = "Akademik KMI"

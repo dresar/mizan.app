@@ -31,13 +31,16 @@ export default function AdminDashboardPage() {
     const updateTime = () => {
       const now = new Date();
       const dateStr = now.toLocaleDateString("id-ID", {
+        timeZone: "Asia/Jakarta",
         weekday: "short",
         day: "numeric",
         month: "short"
       });
       const timeStr = now.toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Jakarta",
         hour: "2-digit",
-        minute: "2-digit"
+        minute: "2-digit",
+        hour12: false
       }).replace(/\./g, ":");
       setCurrentDateTime(`${dateStr} • ${timeStr} WIB`);
     };
@@ -103,7 +106,14 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Link
+              href="/admin/analitik"
+              className="px-3.5 py-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[#065F46] dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:bg-emerald-100 transition-colors"
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Analitik & EWS</span>
+            </Link>
             <a
               href="/api/admin/backup?download=1"
               className="px-3.5 py-2 rounded-2xl bg-[#FAF7EE] border border-[#C5A059]/40 text-[#854D0E] text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:bg-[#FEFCE8] transition-colors"

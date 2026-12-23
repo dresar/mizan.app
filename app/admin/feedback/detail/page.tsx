@@ -52,6 +52,8 @@ function FeedbackDetailContent() {
   }
   const [isUpdating, setIsUpdating] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [localAnalysis, setLocalAnalysis] = useState<AIAnalysisResult | null>(null);
   const [isCopied, setIsCopied] = useState(false);
 
@@ -125,9 +127,18 @@ function FeedbackDetailContent() {
   };
 
   const handleDelete = async () => {
-    if (!item) return;
-    await deleteFeedback(item.id);
-    router.push("/admin/feedback");
+    if (!item || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const res = await deleteFeedback(item.id);
+      if (res.success) {
+        router.push("/admin/feedback");
+      } else {
+        setConfirmDelete(false);
+      }
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -175,14 +186,36 @@ function FeedbackDetailContent() {
                     <p className="text-[11px] text-[#64748B]">ID: {item.id}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Hapus</span>
-                </button>
+                {confirmDelete ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setConfirmDelete(false)}
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#64748B] bg-[#EEF2F6] hover:bg-[#E2E8F0] disabled:opacity-50 cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={handleDelete}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{isDeleting ? "Menghapus..." : "Ya, Hapus"}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                )}
               </div>
 
               <p className="text-xs sm:text-sm text-[#334155] whitespace-pre-wrap leading-relaxed bg-[#F8FAFC] p-3.5 rounded-2xl border border-[#E2EBF4]">

@@ -57,7 +57,7 @@ function FeedbackModalContent({ initialType }: { initialType: FeedbackType }) {
 
     setIsSubmitting(true);
     try {
-      await addFeedback({
+      const res = await addFeedback({
         type,
         category,
         title: title.trim(),
@@ -67,7 +67,11 @@ function FeedbackModalContent({ initialType }: { initialType: FeedbackType }) {
         userName: currentUser?.name || "Pengguna",
         userRole: activeRole || "GUEST"
       });
-      setIsFeedbackModalOpen(false);
+      if (res.success) {
+        setTitle("");
+        setDescription("");
+        setIsFeedbackModalOpen(false);
+      }
     } catch {
       showToast("Gagal mengirim", "error");
     } finally {
@@ -85,7 +89,7 @@ function FeedbackModalContent({ initialType }: { initialType: FeedbackType }) {
           className="w-full max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 rounded-3xl border border-[#E2EBF4] dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden text-[#172033] dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2EBF4] dark:border-slate-800 bg-[#FAF7EE]/60 dark:bg-slate-850">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2EBF4] dark:border-slate-800 bg-[#FAF7EE]/60 dark:bg-slate-800/80">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-[#1B4D3E]/10 dark:bg-emerald-950/60 text-[#1B4D3E] dark:text-emerald-400 flex items-center justify-center font-bold">
                 {type === "BUG" ? <Bug className="w-4 h-4" /> : <Lightbulb className="w-4 h-4 text-[#C5A059]" />}

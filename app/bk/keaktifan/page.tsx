@@ -77,7 +77,7 @@ export default function PengasuhanKeaktifanPage() {
 
             <Link
               href="/bk/keaktifan/tambah"
-              className="btn-primary text-xs px-4 py-2.5 flex items-center gap-1.5 rounded-xl font-bold"
+              className="mizan-btn-primary text-xs px-4 py-2.5 flex items-center gap-1.5 rounded-xl font-bold"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah</span>

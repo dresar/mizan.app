@@ -47,7 +47,7 @@ export default function TambahNotifikasiPage() {
 
     setIsSubmitting(true);
     try {
-      await addNotification({
+      const res = await addNotification({
         title: formData.title.trim(),
         message: formData.message.trim(),
         category: formData.category,
@@ -58,8 +58,9 @@ export default function TambahNotifikasiPage() {
         time: "Baru saja"
       });
 
-      showToast("Notifikasi berhasil disiarkan", "success");
-      router.push("/admin/notifikasi");
+      if (res.success) {
+        router.push("/admin/notifikasi");
+      }
     } catch {
       showToast("Gagal menyimpan notifikasi", "error");
     } finally {

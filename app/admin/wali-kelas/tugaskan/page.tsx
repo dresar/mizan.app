@@ -81,7 +81,7 @@ function TugaskanContent() {
     try {
       const oldClass = selectedTeacher.assignedClass;
       await updateUser(selectedTeacher.id, {
-        assignedClass: assignedClass || undefined
+        assignedClass: assignedClass || ""
       });
 
       if (assignedClass) {

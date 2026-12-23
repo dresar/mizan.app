@@ -146,7 +146,7 @@ export function NotificationDrawer({
         </div>
       </div>
 
-      <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-slate-800 flex items-center gap-2 bg-[#F8FAFC] dark:bg-slate-850 shrink-0 text-xs">
+      <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-slate-800 flex items-center gap-2 bg-[#F8FAFC] dark:bg-slate-800/80 shrink-0 text-xs">
         <button
           type="button"
           onClick={() => setActiveTab("ALL")}
@@ -252,7 +252,7 @@ export function NotificationDrawer({
       </div>
 
       <div
-        className={`p-3 border-t border-[#F1F5F9] dark:border-slate-800 bg-[#FAF7EE]/40 dark:bg-slate-850 flex items-center justify-between shrink-0 ${
+        className={`p-3 border-t border-[#F1F5F9] dark:border-slate-800 bg-[#FAF7EE]/40 dark:bg-slate-800/80 flex items-center justify-between shrink-0 ${
           isMobileView ? "pb-8" : "pb-3"
         }`}
       >

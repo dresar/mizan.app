@@ -29,8 +29,9 @@ import { StatusAbsensi, WaktuSholat } from "@/lib/mock-data";
 import { getWIBDate, getWIBTime } from "@/lib/date-utils";
 
 function getAutoPrayerTime(date = new Date()): WaktuSholat {
-  const hours = date.getHours();
-  const minutes = date.getMinutes();
+  const [hStr, mStr] = getWIBTime(date).split(":");
+  const hours = parseInt(hStr, 10) || 0;
+  const minutes = parseInt(mStr, 10) || 0;
   const timeVal = hours * 60 + minutes;
 
   if (timeVal >= 180 && timeVal < 375) return "Subuh";
@@ -54,7 +55,7 @@ const PRAYER_TIMES: WaktuSholat[] = [
 
 export default function PengasuhanAbsenPage() {
   const router = useRouter();
-  const { accessibleSantriList, kelasList, currentUser, batchAddAbsensi, showToast, settings, getAuthHeaders } = useMizan();
+  const { accessibleSantriList, kelasList, classList, currentUser, batchAddAbsensi, showToast, settings, getAuthHeaders } = useMizan();
 
   const [selectedPrayer, setSelectedPrayer] = useState<WaktuSholat>(() => getAutoPrayerTime());
   const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
@@ -65,12 +66,17 @@ export default function PengasuhanAbsenPage() {
 
   const availableClasses = useMemo(() => {
     const list = kelasList.length > 0 ? kelasList : ["1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B", "5A", "5B", "6A", "6B"];
-    if (isSuperAdmin) return list;
-    if (userGender === "Putri") {
-      return list.filter((c) => c.endsWith("B"));
-    }
-    return list.filter((c) => c.endsWith("A"));
-  }, [kelasList, isSuperAdmin, userGender]);
+    const genderMap = new Map<string, "Putra" | "Putri">();
+    (classList || []).forEach((c) => {
+      if (c.name && c.gender) genderMap.set(c.name.toUpperCase(), c.gender);
+    });
+    const filtered = list.filter((c) => {
+      const mapped = genderMap.get(c.toUpperCase());
+      if (mapped) return mapped === effectiveGender;
+      return effectiveGender === "Putri" ? c.endsWith("B") : c.endsWith("A");
+    });
+    return filtered.length > 0 ? filtered : list;
+  }, [kelasList, classList, effectiveGender]);
 
   const [selectedClass, setSelectedClass] = useState<string>(
     userGender === "Putri" ? "1B" : "1A"
@@ -82,6 +88,7 @@ export default function PengasuhanAbsenPage() {
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [attendancePhoto, setAttendancePhoto] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -192,7 +199,8 @@ export default function PengasuhanAbsenPage() {
       }));
   }, [studentsInClass, attendanceMap]);
 
-  const handleConfirmSave = () => {
+  const handleConfirmSave = async () => {
+    if (isSaving) return;
     if (studentsInClass.length === 0) {
       showToast("Tidak ada data santri dalam kelas ini.", "error");
       return;
@@ -220,8 +228,13 @@ export default function PengasuhanAbsenPage() {
       };
     });
 
-    batchAddAbsensi(records, attendancePhoto || undefined);
-    setShowReviewModal(false);
+    setIsSaving(true);
+    try {
+      await batchAddAbsensi(records, attendancePhoto || undefined);
+      setShowReviewModal(false);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -673,17 +686,19 @@ export default function PengasuhanAbsenPage() {
               <div className="flex gap-2 pt-1">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => setShowReviewModal(false)}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-[#64748B] bg-[#EEF2F6] hover:bg-[#E2E8F0]"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-[#64748B] bg-[#EEF2F6] hover:bg-[#E2E8F0] disabled:opacity-50"
                 >
                   Periksa
                 </button>
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={handleConfirmSave}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#153e32]"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1B4D3E] hover:bg-[#153e32] disabled:opacity-50"
                 >
-                  Simpan
+                  {isSaving ? "Menyimpan..." : "Simpan"}
                 </button>
               </div>
             </div>
